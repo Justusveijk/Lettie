@@ -108,12 +108,19 @@ export function toCloudApiPayload(msg: Outbound): Record<string, unknown> {
   switch (msg.type) {
     case "text":
       return { ...base, type: "text", text: { body: truncate(msg.body, 4096), preview_url: false } };
+    case "image":
+      return {
+        ...base,
+        type: "image",
+        image: msg.caption ? { link: msg.link, caption: truncate(msg.caption, 1024) } : { link: msg.link },
+      };
     case "buttons":
       return {
         ...base,
         type: "interactive",
         interactive: {
           type: "button",
+          ...(msg.headerImage ? { header: { type: "image", image: { link: msg.headerImage } } } : {}),
           body: { text: truncate(msg.body, 1024) },
           action: {
             buttons: msg.buttons.slice(0, 3).map((b) => ({

@@ -72,6 +72,7 @@ Plus `npm run launch:check -- https://<domain>` all green: real services, filled
 ## Going live: settings on Vercel production
 
 - Everything in `.env.example` filled in, `LETTIE_SIMULATOR=false`, `LETTIE_PAUSED=false`.
+- The production domain must be public (not behind Vercel Authentication), and `NEXT_PUBLIC_BASE_URL` must point to it. WhatsApp fetches Lettie's picture cards from `/cards/*.png`; behind a login they would not show. Change the card texts in `design/cards/card.html` and run `npm run cards`.
 - Meta webhook subscribed to the `messages` field, pointing at the production URL.
 - Mollie live key; Mollie webhook needs no extra setup (Lettie sends its URL with each payment).
 - Vercel Schedules `send-reminders` and `maintenance` show as active in the project's Schedules tab.

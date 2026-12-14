@@ -8,7 +8,7 @@ import type { ScamVerdict } from "./types";
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie! 👋\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nDe eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
+    `Hallo, ik ben Lettie!\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nDe eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
   consentYes: "Ja, graag",
   consentNo: "Nee, dank u",
   consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
@@ -52,16 +52,16 @@ const nl = {
   paymentDone: "Gelukt! Uw abonnement is actief. U kunt nu onbeperkt vragen stellen.",
   notAllowedCountry: "",
   scamLabel: {
-    scam_signs: "🚩 Tekenen van oplichting gevonden",
-    be_careful: "⚠️ Wees voorzichtig",
-    no_warning_signs: "✅ Geen waarschuwingstekens gevonden",
+    scam_signs: "*Tekenen van oplichting gevonden*",
+    be_careful: "*Wees voorzichtig*",
+    no_warning_signs: "*Geen waarschuwingstekens gevonden*",
   } satisfies Record<ScamVerdict, string>,
   scamFooter:
     "Twijfelt u? Bel het bedrijf zelf, op het nummer van uw pas of afschrift. Nooit het nummer uit het bericht.",
   shopLabel: {
-    scam_signs: "🚩 Niet bestellen: tekenen van een nepwinkel",
-    be_careful: "⚠️ Wees voorzichtig met deze winkel",
-    no_warning_signs: "✅ Geen waarschuwingstekens gevonden",
+    scam_signs: "*Niet bestellen: tekenen van een nepwinkel*",
+    be_careful: "*Wees voorzichtig met deze winkel*",
+    no_warning_signs: "*Geen waarschuwingstekens gevonden*",
   } satisfies Record<ScamVerdict, string>,
   shopFooter: "Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.",
   footer: "Lettie geeft uitleg, geen juridisch of financieel advies.",
@@ -71,7 +71,7 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie! 👋\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
+    `Hi, I'm Lettie!\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
   consentYes: "Yes, please",
   consentNo: "No, thanks",
   consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",
@@ -111,16 +111,16 @@ const en: Messages = {
   notAllowedCountry:
     "Hi, I'm Lettie. On WhatsApp I can only help people with a Dutch or Belgian number for now. In the US, please use asklettie.com.",
   scamLabel: {
-    scam_signs: "🚩 Scam signs found",
-    be_careful: "⚠️ Be careful",
-    no_warning_signs: "✅ No warning signs found",
+    scam_signs: "*Scam signs found*",
+    be_careful: "*Be careful*",
+    no_warning_signs: "*No warning signs found*",
   },
   scamFooter:
     "Not sure? Call the company yourself, on the number from your card or statement. Never the number in the message.",
   shopLabel: {
-    scam_signs: "🚩 Don't order: signs of a fake shop",
-    be_careful: "⚠️ Be careful with this shop",
-    no_warning_signs: "✅ No warning signs found",
+    scam_signs: "*Don't order: signs of a fake shop*",
+    be_careful: "*Be careful with this shop*",
+    no_warning_signs: "*No warning signs found*",
   },
   shopFooter: "Not sure? Buy it from a shop you know, or pay afterwards or by credit card.",
   footer: "Lettie explains; it doesn't give legal or financial advice.",

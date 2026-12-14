@@ -121,13 +121,32 @@ describe("free checks and paywall", () => {
 });
 
 describe("scam checks", () => {
+  it("never sends emoji in Lettie's own texts", async () => {
+    const { t } = await import("../src/lib/i18n");
+    const all = JSON.stringify([t("nl"), t("en")], (_k, v) => (typeof v === "function" ? v(3) : v));
+    expect(all).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it("sends the card first and the answer separately when the answer is too long for a caption", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Lang verhaal. ".repeat(100) };
+    await handleInbound(ctx.deps, text(NL, "Klik hier"));
+    const out = ctx.wa.drain();
+    expect(out.map((o) => o.type)).toEqual(["image", "text"]);
+    expect(out[0]).not.toHaveProperty("caption");
+  });
+
   it("puts the verdict label on top, without a repeated footer when the signs are clear", async () => {
     const ctx = setup();
     await consented(ctx);
     ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Er wordt haast gemaakt en er staat een link in." };
     await handleInbound(ctx.deps, text(NL, "Uw pas wordt geblokkeerd, klik hier"));
-    const [body] = bodies(ctx.wa.drain());
-    expect(body.startsWith("🚩 Tekenen van oplichting gevonden")).toBe(true);
+    const out = ctx.wa.drain();
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ type: "image", link: "http://localhost:3000/cards/nl-scam.png" });
+    const [body] = bodies(out);
+    expect(body.startsWith("*Tekenen van oplichting gevonden*")).toBe(true);
     expect(body).not.toContain("nummer van uw pas of afschrift");
   });
 
@@ -139,8 +158,10 @@ describe("scam checks", () => {
     expect(bodies(ctx.wa.drain())[0]).toContain("nummer van uw pas of afschrift");
     ctx.analyzer.next = { kind: "scam_check", verdict: "no_warning_signs", reply: "Dit lijkt een gewone herinnering van uw tandarts." };
     await handleInbound(ctx.deps, text(NL, "Herinnering tandarts dinsdag"));
-    const body = bodies(ctx.wa.drain())[0];
-    expect(body.startsWith("✅")).toBe(true);
+    const out = ctx.wa.drain();
+    expect(out[0]).toMatchObject({ type: "image", link: "http://localhost:3000/cards/nl-ok.png" });
+    const body = bodies(out)[0];
+    expect(body.startsWith("*Geen waarschuwingstekens gevonden*")).toBe(true);
     expect(body).not.toContain("nummer van uw pas of afschrift");
   });
 

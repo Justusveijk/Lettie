@@ -207,3 +207,18 @@
   border-color: #00a884;
   font-weight: 700;
 }
+
+.card {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.compose button svg {
+  display: block;
+}
