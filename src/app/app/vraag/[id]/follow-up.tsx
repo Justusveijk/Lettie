@@ -22,7 +22,15 @@ export function FollowUp({ checkId, first }: { checkId: string; first: boolean }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ checkId, question }),
       });
-      const json = (await res.json().catch(() => ({}))) as { status?: string };
+      const json = (await res.json().catch(() => ({}))) as { status?: string; reason?: string };
+      if (json.status === "busy") {
+        setError(
+          json.reason === "service_busy"
+            ? "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw?"
+            : "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens?",
+        );
+        return;
+      }
       if (json.status !== "ok") throw new Error();
       setQ("");
       router.refresh();
