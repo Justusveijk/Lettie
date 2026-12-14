@@ -144,6 +144,10 @@ function truncate(s: string, max: number): string {
 
 // ---------- real client ----------
 
+/** Letters are photos or short PDFs. Anything bigger is refused before it reaches the AI (and the bill). */
+export const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+const META_MEDIA_HOSTS = ["fbsbx.com", "fbcdn.net", "facebook.com", "whatsapp.net"];
+
 export class MetaWhatsAppClient implements WhatsAppClient {
   constructor(
     private token: string,
@@ -176,10 +180,19 @@ export class MetaWhatsAppClient implements WhatsAppClient {
   async downloadMedia(mediaId: string): Promise<Media> {
     const meta = await this.fetchImpl(this.url(mediaId), { headers: { Authorization: `Bearer ${this.token}` } });
     if (!meta.ok) throw new Error(`media lookup failed ${meta.status}`);
-    const { url, mime_type } = (await meta.json()) as { url: string; mime_type: string };
+    const { url, mime_type, file_size } = (await meta.json()) as { url: string; mime_type: string; file_size?: number };
+    if (file_size && file_size > MAX_MEDIA_BYTES) throw new Error(`media too large (${file_size} bytes)`);
+    // Our bearer token goes only to Meta's own hosts, never to a URL someone else could steer.
+    const host = new URL(url).hostname;
+    if (new URL(url).protocol !== "https:" || !META_MEDIA_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+      throw new Error("unexpected media host");
+    }
     const file = await this.fetchImpl(url, { headers: { Authorization: `Bearer ${this.token}` } });
     if (!file.ok) throw new Error(`media download failed ${file.status}`);
-    return { data: Buffer.from(await file.arrayBuffer()), mimeType: mime_type };
+    if (Number(file.headers.get("content-length") ?? 0) > MAX_MEDIA_BYTES) throw new Error("media too large");
+    const data = Buffer.from(await file.arrayBuffer());
+    if (data.length > MAX_MEDIA_BYTES) throw new Error("media too large");
+    return { data, mimeType: mime_type };
   }
 }
 

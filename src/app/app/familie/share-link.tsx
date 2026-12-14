@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** Shows a link with a QR code, a copy button and a "send with WhatsApp" button. */
-export function ShareLink({ url, message }: { url: string; message: string }) {
+export function ShareLink({ url, message, days = 14 }: { url: string; message: string; days?: number }) {
   const [svg, setSvg] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
@@ -36,7 +36,7 @@ export function ShareLink({ url, message }: { url: string; message: string }) {
         </button>
       </div>
       {svg && <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />}
-      <p className="hint">Of laat de QR-code scannen met de camera van de telefoon. De link werkt 14 dagen en één keer.</p>
+      <p className="hint">Of laat de QR-code scannen met de camera van de telefoon. De link werkt {days} dagen en één keer.</p>
     </div>
   );
 }

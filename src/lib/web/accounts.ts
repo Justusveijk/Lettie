@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { config } from "../config";
 import { createPendingFamily } from "../families";
+import { freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
 import { newId } from "../privacy";
 import type { LoginToken } from "../store/types";
 import type { User } from "../types";
@@ -8,7 +9,8 @@ import type { WebDeps } from "./deps";
 
 /**
  * Web sign-in without passwords:
- *  - email + 6-digit code (15 minutes, 5 tries, 5 codes an hour);
+ *  - email + 6-digit code (15 minutes, 5 tries counted atomically, 5 codes an hour and 10 a day
+ *    per address, 10 an hour per network address);
  *  - a family invite link that creates an account for a parent who has no email;
  *  - a new sign-in link a family member can make for such a parent (managedByFamily).
  * Only hashes of codes, links and session tokens are stored.
@@ -18,7 +20,9 @@ export const SESSION_DAYS = 180; // older people should not have to sign in agai
 const CODE_MINUTES = 15;
 const CODE_TRIES = 5;
 const CODES_PER_HOUR = 5;
-const LINK_DAYS = 14;
+const INVITE_DAYS = 14;
+/** A sign-in link made by family for a parent: short-lived, one use, and a new one voids the old. */
+const MEMBER_LINK_DAYS = 3;
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -44,11 +48,21 @@ const now = (deps: WebDeps) => deps.now?.() ?? new Date();
 
 export type RequestCodeResult = { ok: true; email: string; devCode?: string } | { ok: false; reason: "invalid" | "rate" };
 
-export async function requestEmailCode(deps: WebDeps, rawEmail: string): Promise<RequestCodeResult> {
+export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { ipKey?: string } = {}): Promise<RequestCodeResult> {
   const email = normalizeEmail(rawEmail);
   if (!email) return { ok: false, reason: "invalid" };
   const t = now(deps);
   if ((await deps.store.countEmailCodes(email, new Date(t.getTime() - 60 * MIN))) >= CODES_PER_HOUR) {
+    return { ok: false, reason: "rate" };
+  }
+  // Stop mail bombing: someone typing a victim's address over and over, or many addresses from one place.
+  const perIp = LIMITS.codesPerIpPerHour;
+  const perMail = LIMITS.codesPerEmailPerDay;
+  if (
+    (opts.ipKey && !(await withinLimit(deps.store, `code-ip:${opts.ipKey}`, perIp.window, perIp.limit))) ||
+    !(await withinLimit(deps.store, `code-mail:${hashKey(email)}`, perMail.window, perMail.limit))
+  ) {
+    deps.log?.("security_rate_limited", { gate: "email_code" });
     return { ok: false, reason: "rate" };
   }
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -86,11 +100,14 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
   const t = now(deps);
   if (!token || new Date(token.expiresAt) < t) return { ok: false, reason: "expired" };
   if (token.attempts >= CODE_TRIES) return { ok: false, reason: "too_many" };
+  // Every guess first claims one of the 5 tries, atomically. Without this, 1,000 guesses sent at
+  // the same moment would all read "0 tries so far" and the limit would mean nothing.
+  if (!(await deps.store.bumpLoginAttempts(token.id, token.attempts))) return { ok: false, reason: "wrong" };
   if (token.secretHash !== hashSecret(`${email}:${code}`)) {
-    await deps.store.updateLoginToken(token.id, { attempts: token.attempts + 1 });
+    if (token.attempts + 1 >= CODE_TRIES) deps.log?.("security_code_locked");
     return { ok: false, reason: token.attempts + 1 >= CODE_TRIES ? "too_many" : "wrong" };
   }
-  await deps.store.updateLoginToken(token.id, { usedAt: t.toISOString() });
+  if (!(await deps.store.claimLoginToken(token.id, t.toISOString()))) return { ok: false, reason: "expired" };
 
   const existing = await deps.store.getUserByEmail(email);
   if (existing) return { ok: true, user: existing, isNew: false };
@@ -102,7 +119,7 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
     lang: "nl",
     // The sign-in form asks for agreement before a code is sent.
     consentAt: t.toISOString(),
-    freeUsed: 0,
+    freeUsed: await freeUsedBefore(deps.store, { email }),
     familyId: null,
     remindersOff: false,
     lastInboundAt: null,
@@ -147,12 +164,13 @@ export async function endSession(deps: WebDeps, token: string | undefined) {
 async function makeToken(deps: WebDeps, data: Pick<LoginToken, "kind" | "userId" | "familyId" | "name" | "createdBy">) {
   const secret = newSecret();
   const t = now(deps);
+  const days = data.kind === "link" ? MEMBER_LINK_DAYS : INVITE_DAYS;
   await deps.store.createLoginToken({
     id: newId(),
     secretHash: hashSecret(secret),
     email: null,
     attempts: 0,
-    expiresAt: new Date(t.getTime() + LINK_DAYS * DAY).toISOString(),
+    expiresAt: new Date(t.getTime() + days * DAY).toISOString(),
     usedAt: null,
     createdAt: t.toISOString(),
     ...data,
@@ -178,11 +196,16 @@ export async function ensureFamily(deps: WebDeps, user: User) {
   return { user: updated, family };
 }
 
-export type InviteResult = { ok: true; secret: string } | { ok: false; reason: "name" | "full" };
+export type InviteResult = { ok: true; secret: string } | { ok: false; reason: "name" | "full" | "rate" };
 
 export async function createInvite(deps: WebDeps, inviter: User, rawName: string): Promise<InviteResult> {
   const name = rawName.trim().slice(0, 40);
   if (!name) return { ok: false, reason: "name" };
+  const { window, limit } = LIMITS.invitesPerUserPerDay;
+  if (!(await withinLimit(deps.store, `invite:${inviter.id}`, window, limit))) {
+    deps.log?.("security_rate_limited", { gate: "invite" });
+    return { ok: false, reason: "rate" };
+  }
   const { family } = await ensureFamily(deps, inviter);
   if ((await deps.store.countFamilyMembers(family.id)) >= config.familySeats) return { ok: false, reason: "full" };
   const secret = await makeToken(deps, { kind: "invite", familyId: family.id, name, createdBy: inviter.id, userId: null });
@@ -214,12 +237,13 @@ export async function redeemInvite(
   const token = await usableToken(deps, secret, "invite");
   if (!token?.familyId) return { ok: false, reason: "invalid" };
   if (opts.existing?.familyId === token.familyId) {
-    await deps.store.updateLoginToken(token.id, { usedAt: now(deps).toISOString() });
+    await deps.store.claimLoginToken(token.id, now(deps).toISOString());
     return { ok: true, user: opts.existing };
   }
   if ((await deps.store.countFamilyMembers(token.familyId)) >= config.familySeats) return { ok: false, reason: "full" };
   const t = now(deps).toISOString();
-  await deps.store.updateLoginToken(token.id, { usedAt: t });
+  // One invite, one account: two taps at once (or a forwarded link) can't both create one.
+  if (!(await deps.store.claimLoginToken(token.id, t))) return { ok: false, reason: "invalid" };
   let user: User;
   if (opts.existing) {
     user = await deps.store.updateUser(opts.existing.id, { familyId: token.familyId, shareWithFamily: opts.shareWithFamily });
@@ -253,6 +277,13 @@ export async function createMemberLink(deps: WebDeps, helper: User, memberId: st
   if (!member || !helper.familyId || member.familyId !== helper.familyId || !member.managedByFamily || member.allowFamilyLink === false || member.id === helper.id) {
     return null;
   }
+  const { window, limit } = LIMITS.memberLinksPerUserPerDay;
+  if (!(await withinLimit(deps.store, `member-link:${helper.id}`, window, limit))) {
+    deps.log?.("security_rate_limited", { gate: "member_link" });
+    return null;
+  }
+  // Only the newest link works: making a new one voids any older one still lying around in a chat.
+  await deps.store.revokeMemberLinks(member.id);
   deps.log?.("web_member_link_created");
   return makeToken(deps, { kind: "link", userId: member.id, familyId: null, name: null, createdBy: helper.id });
 }
@@ -260,6 +291,9 @@ export async function createMemberLink(deps: WebDeps, helper: User, memberId: st
 export async function redeemMemberLink(deps: WebDeps, secret: string): Promise<User | null> {
   const token = await usableToken(deps, secret, "link");
   if (!token?.userId) return null;
-  await deps.store.updateLoginToken(token.id, { usedAt: now(deps).toISOString() });
-  return deps.store.getUser(token.userId);
+  if (!(await deps.store.claimLoginToken(token.id, now(deps).toISOString()))) return null;
+  const user = await deps.store.getUser(token.userId);
+  // The parent may have switched family links off after this one was made.
+  if (!user || user.allowFamilyLink === false || !user.managedByFamily) return null;
+  return user;
 }

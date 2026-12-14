@@ -1,6 +1,6 @@
 /**
  * Pre-launch smoke test against a deployed URL:
- *   npm run launch:check -- https://vraaglettie.nl
+ *   npm run launch:check -- https://lettie.numinalabs.app
  * Reads WHATSAPP_VERIFY_TOKEN from the environment to test the webhook handshake.
  */
 const base = (process.argv[2] ?? "").replace(/\/$/, "");
@@ -38,6 +38,18 @@ const unsigned = await fetch(`${base}/api/whatsapp/webhook`, { method: "POST", b
 check("webhook rejects unsigned posts", unsigned.status === 401);
 const cron = await fetch(`${base}/api/cron/reminders`);
 check("cron routes need the secret", cron.status === 401);
+
+// Security headers and closed doors.
+const head = await fetch(base);
+for (const h of ["content-security-policy", "strict-transport-security", "referrer-policy", "x-content-type-options", "permissions-policy"]) {
+  check(`header ${h}`, head.headers.has(h));
+}
+check("referrer policy hides link secrets", head.headers.get("referrer-policy") === "no-referrer");
+const mock = await fetch(`${base}/api/payments/mock/complete?family=x&next=/`, { redirect: "manual" });
+check("fake payments are off", mock.status === 404);
+const mollie = await fetch(`${base}/api/payments/mollie/webhook`, { method: "POST", body: "id=tr_doesnotexist", headers: { "content-type": "application/x-www-form-urlencoded" } });
+check("Mollie webhook ignores unknown payments", mollie.status === 200);
+check("link secret is strong", health.services.linkSecret === true);
 
 for (const [name, ok, detail] of results) console.log(`${ok ? "✓" : "✗"} ${name}${detail ? ` (${detail})` : ""}`);
 const failed = results.filter((r) => !r[1]).length;

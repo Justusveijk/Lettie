@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { config } from "./config";
+import type { InboundMessage } from "./types";
 
 /**
  * Masks Dutch citizen service numbers (BSN). A BSN is 9 digits (sometimes 8 with a
@@ -39,14 +40,20 @@ function sign(payload: string): string {
   return createHmac("sha256", config.linkSecret).update(payload).digest("base64url").slice(0, 22);
 }
 
+/**
+ * What a signed link is for. A token made for one purpose is refused for another, so a
+ * payment link can't be replayed as a cancel link (and the other way round).
+ */
+export type TokenPurpose = "pay" | "cancel" | "thanks";
+
 /** Creates "payload.signature" where payload is base64url JSON. */
-export function signToken(data: Record<string, string | number>): string {
-  const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
+export function signToken(data: Record<string, string | number>, purpose?: TokenPurpose): string {
+  const payload = Buffer.from(JSON.stringify(purpose ? { ...data, p: purpose } : data)).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifyToken<T = Record<string, string | number>>(token: string | null | undefined): T | null {
-  if (!token) return null;
+export function verifyToken<T = Record<string, string | number>>(token: string | null | undefined, purpose?: TokenPurpose): T | null {
+  if (!token || token.length > 2000) return null;
   const [payload, sig] = token.split(".");
   if (!payload || !sig) return null;
   const expected = sign(payload);
@@ -54,8 +61,9 @@ export function verifyToken<T = Record<string, string | number>>(token: string |
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as T & { exp?: number };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as T & { exp?: number; p?: string };
     if (data.exp && Date.now() / 1000 > data.exp) return null;
+    if (purpose && data.p !== purpose) return null;
     return data;
   } catch {
     return null;
@@ -73,4 +81,13 @@ export function newStartCode(): string {
 
 export function newId(): string {
   return crypto.randomUUID();
+}
+
+/** After a message is handled, keep only what idempotency and debugging need: no words, no names. */
+export function stripContent(msg: InboundMessage): InboundMessage {
+  const { text: _t, caption: _c, profileName: _p, ...rest } = msg;
+  void _t;
+  void _c;
+  void _p;
+  return rest as InboundMessage;
 }

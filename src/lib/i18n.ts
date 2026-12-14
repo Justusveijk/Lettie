@@ -18,7 +18,7 @@ const nl = {
   intentLetter: "Stuur maar een foto van de brief. Zorg dat de hele pagina in beeld is en dat er genoeg licht is. Zijn het meer pagina's? Stuur ze dan na elkaar.",
   intentScam: "Stuur mij het bericht maar door, of maak een screenshot. Dan kijk ik met u mee. Klik intussen nergens op en betaal niets.",
   price: (free: number) =>
-    `De eerste ${free} vragen zijn gratis. Daarna kost Lettie ${eur(config.priceEurCents)} per maand voor het hele gezin, tot 6 telefoonnummers. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via vraaglettie.nl.`,
+    `De eerste ${free} vragen zijn gratis. Daarna kost Lettie ${eur(config.priceEurCents)} per maand voor het hele gezin, tot 6 telefoonnummers. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
   consentThanksPending: "Dank u. Ik kijk nu naar wat u stuurde…",
   consentDeclined:
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
@@ -37,7 +37,7 @@ const nl = {
   readError:
     "Sorry, dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
   paywall: (link: string, free: number) =>
-    `U heeft uw ${free} gratis vragen gebruikt. Fijn dat Lettie u kon helpen!\n\nMet het gezinsabonnement stelt u onbeperkt vragen, voor uzelf en tot 5 familieleden. Het kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar.\n\nBetalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via vraaglettie.nl.`,
+    `U heeft uw ${free} gratis vragen gebruikt. Fijn dat Lettie u kon helpen!\n\nMet het gezinsabonnement stelt u onbeperkt vragen, voor uzelf en tot 5 familieleden. Het kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar.\n\nBetalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}.`,
   lastFree: "Dit was uw laatste gratis vraag. Daarna kunt u een abonnement nemen.",
   remindButton: "Herinner mij",
   noThanksButton: "Nee, dank u",
@@ -65,6 +65,8 @@ const nl = {
   } satisfies Record<ScamVerdict, string>,
   shopFooter: "Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.",
   footer: "Lettie geeft uitleg, geen juridisch of financieel advies.",
+  tooMany: "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
+  busy: "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
 };
 
 type Messages = typeof nl;
@@ -81,7 +83,7 @@ const en: Messages = {
   intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
   intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
   price: (free) =>
-    `Your first ${free} questions are free. After that Lettie is ${eur(config.priceEurCents)} a month for the whole family, up to 6 phone numbers. Cancel any month. A son or daughter can also set it up for you at vraaglettie.nl.`,
+    `Your first ${free} questions are free. After that Lettie is ${eur(config.priceEurCents)} a month for the whole family, up to 6 phone numbers. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
@@ -97,7 +99,7 @@ const en: Messages = {
   voiceUnavailable: "I can't listen to voice notes right now. Could you type your question or send a photo?",
   readError: "Sorry, that didn't work. Could you try again? Take the photo in good light with the whole letter in view.",
   paywall: (link, free) =>
-    `You've used your ${free} free questions. Glad Lettie could help!\n\nWith the family plan you can ask as much as you like, for yourself and up to 5 family members. It's ${eur(config.priceEurCents)} a month, cancel any month.\n\nPay here: ${link}\n\nA son or daughter can also pay for you at vraaglettie.nl.`,
+    `You've used your ${free} free questions. Glad Lettie could help!\n\nWith the family plan you can ask as much as you like, for yourself and up to 5 family members. It's ${eur(config.priceEurCents)} a month, cancel any month.\n\nPay here: ${link}\n\nA son or daughter can also pay for you at ${config.siteHost}.`,
   lastFree: "That was your last free question. After this you can take a subscription.",
   remindButton: "Remind me",
   noThanksButton: "No, thanks",
@@ -109,7 +111,7 @@ const en: Messages = {
   linkUnknown: "I don't recognise that code. Please check it, or just send your question.",
   paymentDone: "Done! Your subscription is active. You can now ask as much as you like.",
   notAllowedCountry:
-    "Hi, I'm Lettie. On WhatsApp I can only help people with a Dutch or Belgian number for now. In the US, please use asklettie.com.",
+    "Hi, I'm Lettie. On WhatsApp I can only help people with a Dutch or Belgian number for now. In the US, please use the Lettie website instead.",
   scamLabel: {
     scam_signs: "🚩 Scam signs found",
     be_careful: "⚠️ Be careful",
@@ -124,6 +126,8 @@ const en: Messages = {
   },
   shopFooter: "Not sure? Buy it from a shop you know, or pay afterwards or by credit card.",
   footer: "Lettie explains; it doesn't give legal or financial advice.",
+  tooMany: "You've asked a lot today. Could you try again later? Unsure about a message right now: don't click anything and call the number on your bank card.",
+  busy: "Lettie is very busy right now. Could you try again in a few hours? Unsure about a message right now: don't click anything and call the number on your bank card.",
 };
 
 export const messages: Record<Lang, Messages> = { nl, en };

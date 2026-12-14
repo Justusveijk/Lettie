@@ -88,4 +88,38 @@ export interface Store {
   latestEmailCode(email: string): Promise<LoginToken | null>;
   /** How many email codes were made for this address since `since` (rate limit). */
   countEmailCodes(email: string, since: Date): Promise<number>;
+  /** Marks a one-time secret used, only if nobody used it first. False = already used (a race or replay). */
+  claimLoginToken(id: string, usedAt: string): Promise<boolean>;
+  /** Counts one wrong guess, only if the count is still `expected`. False = a parallel guess got there first. */
+  bumpLoginAttempts(id: string, expected: number): Promise<boolean>;
+  /** Voids the unused sign-in links that family made for this person (a new one replaces them). */
+  revokeMemberLinks(userId: string): Promise<void>;
+
+  // ---------------- abuse limits ----------------
+  /**
+   * Atomically counts one use of `key` in a window that starts at the first use. Over the limit,
+   * nothing is counted and `allowed` is false. Keys never hold raw phone numbers, emails or IPs.
+   */
+  hitLimit(key: string, windowSeconds: number, limit: number): Promise<LimitResult>;
+  /** Uses counted for `key` in its current window (0 when none). */
+  peekLimit(key: string): Promise<number>;
+  /** Gives one use back (a check that turned out to be free, or failed). */
+  refundLimit(key: string): Promise<void>;
+  /** Deletes expired sessions, sign-in secrets and limit counters, and people who never said yes. */
+  purgeExpired(now: Date): Promise<PurgeResult>;
 }
+
+export interface LimitResult {
+  allowed: boolean;
+  count: number;
+}
+
+export interface PurgeResult {
+  sessions: number;
+  loginTokens: number;
+  limits: number;
+  unconsentedUsers: number;
+}
+
+/** People who started a chat but never agreed are deleted after this many days. */
+export const UNCONSENTED_DAYS = 7;

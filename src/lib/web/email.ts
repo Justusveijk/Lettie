@@ -44,6 +44,6 @@ const g = globalThis as typeof globalThis & { __lettieMail?: MockEmailSender };
 
 export function getEmailSender(): EmailSender {
   const { RESEND_API_KEY, LETTIE_EMAIL_FROM } = process.env;
-  if (RESEND_API_KEY) return new ResendEmailSender(RESEND_API_KEY, LETTIE_EMAIL_FROM || "Lettie <hallo@vraaglettie.nl>");
+  if (RESEND_API_KEY) return new ResendEmailSender(RESEND_API_KEY, LETTIE_EMAIL_FROM || "Lettie <lettie@numinalabs.app>");
   return (g.__lettieMail ??= new MockEmailSender());
 }

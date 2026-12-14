@@ -48,7 +48,7 @@ export function MemberLinkButton({ memberId, name, baseUrl }: { memberId: string
     return (
       <div style={{ marginTop: "0.75rem" }}>
         <p>Nieuwe inloglink voor {name}:</p>
-        <ShareLink url={`${baseUrl}/app/link?t=${state.secret}`} message={`Hoi ${name}, hiermee kom je weer in Lettie:`} />
+        <ShareLink url={`${baseUrl}/app/link?t=${state.secret}`} message={`Hoi ${name}, hiermee kom je weer in Lettie:`} days={3} />
       </div>
     );
   }

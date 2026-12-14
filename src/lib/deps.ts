@@ -58,6 +58,17 @@ export function getPaymentProvider(currency: "EUR" | "USD"): PaymentProvider {
   return new MockPaymentProvider();
 }
 
+/**
+ * The fake payment flow may only run where no real money or real database is involved:
+ * locally, or on a demo deployment without Supabase. LETTIE_ALLOW_MOCK_PAYMENTS=true overrides
+ * this for a throwaway test database only.
+ */
+export function mockPaymentsAllowed(): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  if (process.env.LETTIE_ALLOW_MOCK_PAYMENTS === "true") return true;
+  return !process.env.SUPABASE_URL;
+}
+
 /** Simulator wiring: always in-memory and mock WhatsApp, real Claude if a key is set. */
 export function getSimulator() {
   // Without Supabase, the simulator shares the app's memory store, so the paywall link,
@@ -90,7 +101,7 @@ export function serviceStatus() {
     mollie: !!e.MOLLIE_API_KEY,
     stripe: !!(e.STRIPE_SECRET_KEY && e.STRIPE_PRICE_ID && e.STRIPE_WEBHOOK_SECRET),
     voice: !!(e.STT_API_URL && e.STT_API_KEY),
-    linkSecret: !!e.LETTIE_LINK_SECRET && e.LETTIE_LINK_SECRET !== "dev-only-secret-change-me",
+    linkSecret: (e.LETTIE_LINK_SECRET ?? "").length >= 32 && e.LETTIE_LINK_SECRET !== "dev-only-secret-change-me",
     cronSecret: !!e.CRON_SECRET,
   };
 }

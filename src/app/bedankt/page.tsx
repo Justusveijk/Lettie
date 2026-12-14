@@ -8,7 +8,7 @@ export const metadata = { title: "Bedankt – Vraag Lettie" };
 
 export default async function Bedankt({ searchParams }: { searchParams: Promise<{ f?: string; self?: string }> }) {
   const { f, self } = await searchParams;
-  const token = verifyToken<{ f: string }>(f);
+  const token = verifyToken<{ f: string }>(f, "thanks");
   const family = token ? await getDeps().store.getFamily(token.f) : null;
 
   return (

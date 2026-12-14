@@ -1,3 +1,4 @@
+import { LIMITS, withinLimit } from "@/lib/limits";
 import { getWebDeps } from "@/lib/web/deps";
 import { currentUser } from "@/lib/web/session";
 
@@ -12,8 +13,14 @@ const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about 4 minutes of compressed speech
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return Response.json({ error: "signed_out" }, { status: 401 });
-  const { transcriber, log } = getWebDeps();
+  const { transcriber, log, store } = getWebDeps();
   if (!transcriber) return Response.json({ error: "unavailable" }, { status: 503 });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_AUDIO_BYTES + 64 * 1024) return Response.json({ error: "too_long" }, { status: 413 });
+  const { window, limit } = LIMITS.transcriptionsPerUserPerDay;
+  if (!(await withinLimit(store, `stt:${user.id}`, window, limit))) {
+    log?.("security_rate_limited", { gate: "transcribe" });
+    return Response.json({ error: "too_many" }, { status: 429 });
+  }
   const form = await request.formData();
   const audio = form.get("audio");
   if (!(audio instanceof File) || audio.size === 0) return Response.json({ error: "empty" }, { status: 400 });
@@ -24,7 +31,7 @@ export async function POST(request: Request) {
     log?.("web_voice_transcribed");
     return Response.json({ text });
   } catch (err) {
-    log?.("web_voice_failed", { error: String(err) });
+    log?.("web_voice_failed", { error: String(err).slice(0, 200) });
     return Response.json({ error: "failed" }, { status: 502 });
   }
 }

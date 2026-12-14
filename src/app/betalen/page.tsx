@@ -7,7 +7,7 @@ export const metadata = { title: "Gezinsabonnement – Vraag Lettie" };
 
 export default async function Betalen({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
   const { t } = await searchParams;
-  const self = verifyToken<{ u: string }>(t);
+  const self = verifyToken<{ u: string }>(t, "pay");
 
   return (
     <>

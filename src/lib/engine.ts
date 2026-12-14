@@ -1,7 +1,9 @@
+import { safeReply } from "./ai/guard";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
+import { claimAiBudget, claimFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
@@ -41,7 +43,8 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       phone: msg.from,
       lang: defaultLangForPhone(msg.from),
       consentAt: null,
-      freeUsed: 0,
+      // Free checks used before a WIS ALLES still count (hashed ledger, see limits.ts).
+      freeUsed: await freeUsedBefore(store, { phone: msg.from }),
       familyId: null,
       remindersOff: false,
       lastInboundAt: now.toISOString(),
@@ -90,6 +93,11 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   }
   const startMatch = cmd.match(/\bSTART-([A-Z0-9]{4,8})\b/);
   if (startMatch) {
+    if (!(await withinLimit(store, `start:${user.id}`, LIMITS.startCodesPerUserPerDay.window, LIMITS.startCodesPerUserPerDay.limit))) {
+      deps.log?.("security_rate_limited", { gate: "start_code" });
+      await say(t(user.lang).linkUnknown);
+      return;
+    }
     await linkFamily(deps, user, startMatch[1]);
     return;
   }
@@ -220,9 +228,28 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
 
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
   const paying = family?.status === "active" || family?.status === "past_due";
-  if (!paying && user.freeUsed >= config.freeChecks) {
-    await say(m.paywall(paymentLink(user, now), config.freeChecks));
-    deps.log?.("paywall_shown");
+  // Claim the free check up front (atomic), so a burst of photos can't all get through.
+  let freeKey: string | null = null;
+  let freeCount = 0;
+  if (!paying) {
+    const gate = await claimFreeCheck(store, user);
+    if (!gate.allowed) {
+      if (user.freeUsed < config.freeChecks) user = await store.updateUser(user.id, { freeUsed: config.freeChecks });
+      await say(m.paywall(paymentLink(user, now), config.freeChecks));
+      deps.log?.("paywall_shown");
+      return;
+    }
+    freeKey = gate.key;
+    freeCount = gate.count;
+  }
+  const refundFree = async () => {
+    if (freeKey) await store.refundLimit(freeKey);
+  };
+
+  const budget = await claimAiBudget(store, user.id, deps.log);
+  if (budget !== "ok") {
+    await refundFree();
+    await say(budget === "service_day" ? m.busy : m.tooMany);
     return;
   }
 
@@ -233,6 +260,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   try {
     input = await toAnalysisInput(deps, user, msg);
   } catch (err) {
+    await refundFree();
     if (err instanceof VoiceUnavailable) {
       await say(m.voiceUnavailable);
       return;
@@ -249,7 +277,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   try {
     analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
   } catch (err) {
-    deps.log?.("analyze_failed", { error: String(err) });
+    deps.log?.("analyze_failed", { error: String(err).slice(0, 200) });
+    await refundFree();
     await say(m.readError);
     if (err instanceof AnalyzeError) return;
     throw err;
@@ -281,9 +310,10 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
 
   // Count it. Unreadable photos and small talk ("other") are free.
   const counts = !paying && analysis.kind !== "other";
-  if (counts) user = await store.updateUser(user.id, { freeUsed: user.freeUsed + 1 });
+  if (counts) user = await store.updateUser(user.id, { freeUsed: Math.max(user.freeUsed + 1, freeCount) });
+  else await refundFree();
 
-  let body = redact(analysis.reply.trim());
+  let body = safeReply(analysis.reply, check.verdict);
   // The label always goes on top. The "call them yourself" line only when Lettie isn't sure:
   // with clear scam signs the reply already says what to do, and on a normal message it is noise.
   const shop = check.kind === "shop_check";
@@ -336,12 +366,12 @@ async function toAnalysisInput(deps: Deps, user: User, msg: InboundMessage): Pro
 }
 
 function paymentLink(user: User, now: Date): string {
-  const token = signToken({ u: user.id, exp: Math.floor(now.getTime() / 1000) + 14 * 24 * 3600 });
+  const token = signToken({ u: user.id, exp: Math.floor(now.getTime() / 1000) + 14 * 24 * 3600 }, "pay");
   return `${config.baseUrl}/betalen?t=${token}`;
 }
 
 function cancelMessage(user: User): string {
-  const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 });
+  const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 }, "cancel");
   const link = `${config.baseUrl}/opzeggen?t=${token}`;
   return user.lang === "nl"
     ? `U kunt uw abonnement hier opzeggen: ${link}\nEr wordt daarna niets meer afgeschreven.`
@@ -452,7 +482,7 @@ export async function processQueued(deps: Deps, msg: InboundMessage): Promise<vo
     await handleInbound(deps, msg);
     await deps.store.markInbound(msg.id, "done");
   } catch (err) {
-    deps.log?.("inbound_failed", { error: String(err) });
+    deps.log?.("inbound_failed", { error: String(err).slice(0, 200) });
     await deps.store.markInbound(msg.id, "failed", String(err).slice(0, 500));
   }
 }

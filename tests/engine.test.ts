@@ -57,7 +57,7 @@ describe("country rule", () => {
   it("refuses US numbers on WhatsApp and keeps nothing", async () => {
     const ctx = setup();
     await handleInbound(ctx.deps, text("15551234567", "hello"));
-    expect(bodies(ctx.wa.drain())[0]).toContain("asklettie.com");
+    expect(bodies(ctx.wa.drain())[0]).toContain("Lettie website");
     expect(ctx.store.users.size).toBe(0);
   });
 

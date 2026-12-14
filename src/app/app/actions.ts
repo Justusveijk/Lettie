@@ -1,7 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { ipKey } from "@/lib/limits";
 import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
@@ -27,7 +29,7 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
     if (prev.step === "email" && !form.get("agree")) {
       return { step: "email", email, error: "Zet eerst een vinkje bij de voorwaarden en de privacyverklaring." };
     }
-    const res = await requestEmailCode(deps, email);
+    const res = await requestEmailCode(deps, email, { ipKey: ipKey(await headers()) });
     if (!res.ok) {
       return {
         step: "email",
@@ -125,7 +127,16 @@ export async function inviteAction(_prev: InviteState, form: FormData): Promise<
   const user = await requireUser();
   const name = str(form, "name");
   const res = await createInvite(getWebDeps(), user, name);
-  if (!res.ok) return { error: res.reason === "name" ? "Vul een naam in." : `Er passen ${config.familySeats} mensen in één gezin.` };
+  if (!res.ok) {
+    return {
+      error:
+        res.reason === "name"
+          ? "Vul een naam in."
+          : res.reason === "rate"
+            ? "U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw."
+            : `Er passen ${config.familySeats} mensen in één gezin.`,
+    };
+  }
   refresh();
   return { secret: res.secret, name: name.trim() };
 }
@@ -160,6 +171,8 @@ export async function settingsAction(form: FormData) {
     keepAnswers,
     ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
+  // Family links switched off: any link already made stops working too.
+  if (user.managedByFamily && !form.get("relink") && !form.get("welkom")) await deps.store.revokeMemberLinks(user.id);
   // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);

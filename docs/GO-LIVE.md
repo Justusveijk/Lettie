@@ -42,7 +42,7 @@ Most of the "Claude builds" column in the plan doc is already done (reminders, p
 | Date | Justus | Claude, right after |
 | --- | --- | --- |
 | 14–17 Dec | **OK to create a private GitHub repo, a Vercel project and a Supabase project** (you already have both connected). **Create an Anthropic API key.** | Push the repo, turn on CI. Supabase in Frankfurt, run the migration. Vercel project in fra1, preview deploy with the simulator on. Run `npm run eval` on real Claude and tune the prompt. Grow the letter set from public sample letters. |
-| Fri 18 Dec | Domains, business email, Meta Business portfolio + developer app, **start Meta verification**, open Mollie, trademark search. | Point the domain at Vercel with your KvK, btw and address in the footer (Meta and Mollie check this). Connect the Meta **test number**: webhook URL `https://<domain>/api/whatsapp/webhook`, verify token, then `npm run whatsapp:setup -- subscribe`. First real WhatsApp round trip. |
+| Fri 18 Dec | Domain: add a CNAME `lettie` on numinalabs.app pointing to Vercel (no new domain to buy; site lives at `lettie.numinalabs.app`), business email, Meta Business portfolio + developer app, **start Meta verification**, open Mollie, trademark search. | Point the domain at Vercel with your KvK, btw and address in the footer (Meta and Mollie check this). Connect the Meta **test number**: webhook URL `https://lettie.numinalabs.app/api/whatsapp/webhook`, verify token, then `npm run whatsapp:setup -- subscribe`. First real WhatsApp round trip. |
 | Sat 19 Dec | Business SIM. Newsletter account. Ask dad for 10 beta testers. | Newsletter sign-up page (separate thread). |
 | Mon 21 Dec | Link bank to Mollie. Book the lawyer. Hand over 20 real letters, names blacked out. | Letters into `evals/photos/` with expected answers; eval run; prompt fixes. Mollie **test key**: full test payment with the iDEAL test bank. Voice notes on once an STT provider is picked. |
 | Tue 22 Dec | Add the real number in WhatsApp Manager, request display name "Lettie". Read the legal drafts. | Apply your edits to `/privacy` and `/voorwaarden`. |
@@ -53,7 +53,7 @@ Most of the "Claude builds" column in the plan doc is already done (reminders, p
 | Wed 30 Dec | Approve prices in Mollie and Stripe. | Gate: a test payment unlocks a test parent's number via its START link. |
 | Thu 31 Dec | Approve the landing page text. | Page ready on the domain, not promoted. |
 | Mon 4 Jan | Lawyer comments in. | Remove the "concept" notices from the legal pages. Gate: Meta verified, display name approved. |
-| Tue 5 Jan | Send the beta invite. Order flyers. | Production deploy on the **real number**, Mollie test key, simulator off. `npm run launch:check -- https://<domain>`. |
+| Tue 5 Jan | Send the beta invite. Order flyers. | Production deploy on the **real number**, Mollie test key, simulator off. `npm run launch:check -- https://lettie.numinalabs.app`. |
 | 6–8 Jan | Watch the testers, forward what went wrong. | Fixes; testers' letters into the eval set; final eval run. |
 | **Mon 11 Jan** | **Go / no-go.** Publish the page, first newsletter. | Mollie **live** key. Launch check and the four gates below. |
 | 12–15 Jan | Reply to first users. Stripe live. | US upload page; Twilio SMS documents. |
@@ -67,7 +67,7 @@ All four must pass, or everything moves a week, including the talks.
 3. **Scams:** the same run reports "scam called safe: no".
 4. **Payment:** a real €9,99 iDEAL payment on `/betalen` unlocks a test parent's number via its START link. Refund it in Mollie afterwards.
 
-Plus `npm run launch:check -- https://<domain>` all green: real services, filled-in business details, simulator off, webhook handshake, unsigned posts rejected, schedules protected.
+Plus `npm run launch:check -- https://lettie.numinalabs.app` all green: real services, filled-in business details, simulator off, webhook handshake, unsigned posts rejected, schedules protected.
 
 ## Going live: settings on Vercel production
 
@@ -91,3 +91,7 @@ Plus `npm run launch:check -- https://<domain>` all green: real services, filled
 - Stripe and the US page if they slipped; US web upload page.
 - Weekly: `select * from stats_daily` in Supabase for the kill check (150 paying families, churn under 10% by 1 June).
 - Optional hardening: move the two schedules from public paths to private function targets.
+
+## Security before launch
+
+See [SECURITY.md](SECURITY.md). Short version of what only Justus can do: set a monthly spend limit in the Anthropic console, turn on 2FA for GitHub, Vercel, Supabase, Meta, Mollie and Resend, set `LETTIE_LINK_SECRET` (32+ random characters) and `LETTIE_SIMULATOR=false` in Production, and add a log alert on `alert_service_daily_cap` and `security_*` events.

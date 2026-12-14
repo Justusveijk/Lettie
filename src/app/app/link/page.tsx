@@ -10,7 +10,7 @@ export default async function SignInLink({ searchParams }: { searchParams: Promi
     return (
       <div className="center-page">
         <h1>Deze link werkt niet meer</h1>
-        <p>Een inloglink werkt 14 dagen en één keer. Vraag uw familie om een nieuwe.</p>
+        <p>Een inloglink werkt 3 dagen en één keer. Vraag uw familie om een nieuwe.</p>
         <Link className="lbtn quiet" href="/app/inloggen">
           Naar inloggen
         </Link>

@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Check, Family, InboundMessage, Reminder, User } from "../types";
-import type { InboundStatus, LoginToken, Store, WebSession } from "./types";
+import { stripContent } from "../privacy";
+import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 /* Row <-> object mapping. Column names are snake_case in Postgres. */
 
@@ -199,7 +200,13 @@ export class SupabaseStore implements Store {
     return true;
   }
   async markInbound(id: string, status: InboundStatus, error?: string) {
-    must(await this.db.from("inbound_messages").update({ status, error: error ?? null }).eq("id", id));
+    const patch: Row = { status, error: error ?? null };
+    if (status !== "queued") {
+      // Handled: drop the words, captions and profile name; keep only ids for idempotency.
+      const row = must(await this.db.from("inbound_messages").select("payload").eq("id", id).maybeSingle()) as Row | null;
+      if (row?.payload) patch.payload = stripContent(row.payload as InboundMessage);
+    }
+    must(await this.db.from("inbound_messages").update(patch).eq("id", id));
   }
   async stuckInbound(olderThan: Date, limit: number) {
     const rows = must(
@@ -439,5 +446,67 @@ export class SupabaseStore implements Store {
       .gte("created_at", since.toISOString());
     if (res.error) throw new Error(res.error.message);
     return res.count ?? 0;
+  }
+
+  async claimLoginToken(id: string, usedAt: string) {
+    const rows = must(
+      await this.db.from("login_tokens").update({ used_at: usedAt }).eq("id", id).is("used_at", null).select("id"),
+    ) as Row[];
+    return rows.length === 1;
+  }
+  async bumpLoginAttempts(id: string, expected: number) {
+    const rows = must(
+      await this.db.from("login_tokens").update({ attempts: expected + 1 }).eq("id", id).eq("attempts", expected).select("id"),
+    ) as Row[];
+    return rows.length === 1;
+  }
+  async revokeMemberLinks(userId: string) {
+    must(
+      await this.db
+        .from("login_tokens")
+        .update({ used_at: new Date().toISOString() })
+        .eq("kind", "link")
+        .eq("user_id", userId)
+        .is("used_at", null),
+    );
+  }
+
+  async hitLimit(key: string, windowSeconds: number, limit: number): Promise<LimitResult> {
+    const rows = must(
+      await this.db.rpc("lettie_hit_limit", { p_key: key, p_window_seconds: Math.round(windowSeconds), p_limit: limit }),
+    ) as { allowed: boolean; hits: number }[];
+    const r = rows?.[0];
+    return { allowed: !!r?.allowed, count: r?.hits ?? 0 };
+  }
+  async peekLimit(key: string) {
+    const row = must(
+      await this.db.from("rate_limits").select("hits, expires_at").eq("key", key).maybeSingle(),
+    ) as Row | null;
+    if (!row || new Date(row.expires_at as string) <= new Date()) return 0;
+    return row.hits as number;
+  }
+  async refundLimit(key: string) {
+    must(await this.db.rpc("lettie_refund_limit", { p_key: key }));
+  }
+  async purgeExpired(now: Date): Promise<PurgeResult> {
+    const iso = now.toISOString();
+    const count = (rows: unknown) => (rows as Row[] | null)?.length ?? 0;
+    const sessions = count(must(await this.db.from("web_sessions").delete().lt("expires_at", iso).select("id")));
+    const loginTokens = count(
+      must(
+        await this.db
+          .from("login_tokens")
+          .delete()
+          .lt("expires_at", new Date(now.getTime() - 24 * 3600 * 1000).toISOString())
+          .select("id"),
+      ),
+    );
+    const limits = count(must(await this.db.from("rate_limits").delete().lt("expires_at", iso).select("key")));
+    const cutoff = new Date(now.getTime() - UNCONSENTED_DAYS * 24 * 3600 * 1000).toISOString();
+    const stale = must(
+      await this.db.from("users").select("id").is("consent_at", null).lt("created_at", cutoff).limit(500),
+    ) as Row[];
+    for (const u of stale) await this.deleteUserData(u.id as string);
+    return { sessions, loginTokens, limits, unconsentedUsers: stale.length };
   }
 }

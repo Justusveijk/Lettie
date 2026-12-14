@@ -1,12 +1,16 @@
 import { connection } from "next/server";
 import { config } from "@/lib/config";
-import { getDeps, getSimulator } from "@/lib/deps";
+import { getDeps, getSimulator, mockPaymentsAllowed } from "@/lib/deps";
 import { applyPaymentEvent } from "@/lib/engine";
 
-/** Fake checkout for local demos: marks the family paid and goes to the thank-you page. */
+/**
+ * Fake checkout for local demos: marks the family paid and goes to the thank-you page.
+ * Never available where a real database is connected in production, or anyone could make
+ * any family "paid" by opening this URL.
+ */
 export async function GET(request: Request) {
   await connection();
-  if (!config.simulatorEnabled) return new Response("Not found", { status: 404 });
+  if (!config.simulatorEnabled || !mockPaymentsAllowed()) return new Response("Not found", { status: 404 });
   const url = new URL(request.url);
   const familyId = url.searchParams.get("family") ?? "";
   const next = url.searchParams.get("next") ?? "/";
@@ -14,5 +18,16 @@ export async function GET(request: Request) {
   // Use the simulator's WhatsApp so the "payment done" message shows up in the simulator chat.
   const sim = getSimulator();
   await applyPaymentEvent({ ...getDeps(), wa: sim.wa }, event, "mock");
-  return Response.redirect(new URL(next, url).toString(), 303);
+  return Response.redirect(safeRedirect(next, url), 303);
+}
+
+/** Only back to this site: an open redirect would let phishing mails borrow our domain. */
+function safeRedirect(next: string, here: URL): string {
+  try {
+    const target = new URL(next, here);
+    const allowed = [here.origin, new URL(config.baseUrl).origin];
+    return allowed.includes(target.origin) ? target.toString() : new URL("/", here).toString();
+  } catch {
+    return new URL("/", here).toString();
+  }
 }

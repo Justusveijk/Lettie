@@ -10,7 +10,7 @@ export const metadata = { title: "Abonnement" };
 
 /** Signed, one-hour link to the existing cancel page (same flow as OPZEGGEN in WhatsApp). */
 function cancelTokenFor(userId: string) {
-  return signToken({ u: userId, exp: Math.floor(Date.now() / 1000) + 3600 });
+  return signToken({ u: userId, exp: Math.floor(Date.now() / 1000) + 3600 }, "cancel");
 }
 
 export default async function Subscription({ searchParams }: { searchParams: Promise<{ betaald?: string; fout?: string }> }) {
