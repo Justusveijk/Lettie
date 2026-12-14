@@ -77,12 +77,18 @@ export async function askLettie(
   const now = deps.now?.() ?? new Date();
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI (same as WhatsApp).
   if (text && isScamAftermath(text)) {
+    // The steps are always the same: reuse today's answer rather than store a new one each time.
+    const summary = user.lang === "en" ? "Help after a scam" : "Hulp na oplichting";
+    const recent = (await deps.store.listChecks(user.id, 20)).find(
+      (c) => c.summary === summary && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
+    );
+    if (recent) return { status: "ok", check: recent };
     const check = await deps.store.createCheck({
       id: newId(),
       userId: user.id,
       kind: "question",
       verdict: null,
-      summary: user.lang === "en" ? "Help after a scam" : "Hulp na oplichting",
+      summary,
       deadline: null,
       deadlineWhat: null,
       createdAt: now.toISOString(),

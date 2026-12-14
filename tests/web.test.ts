@@ -392,6 +392,9 @@ describe("free and paid (same rules as WhatsApp)", () => {
     if (res.status !== "ok") return;
     expect(res.check.reply).toContain("Bel direct uw bank");
     expect(ctx.analyzer.calls.length).toBe(calls);
+    // Asking again the same day gives the same answer, not a new stored one.
+    const again = await askLettie(ctx.deps, user, "Ik heb net betaald, help", null);
+    expect(again.status === "ok" && again.check.id).toBe(res.check.id);
   });
 
   it("gives the free questions back next month", async () => {
