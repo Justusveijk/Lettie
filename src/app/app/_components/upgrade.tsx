@@ -10,6 +10,7 @@ export function PaidList() {
       <li>Onbeperkt brieven, berichten en vragen</li>
       <li>Herinneringen voor betaal- en uiterste data</li>
       <li>Webwinkels en aanbiedingen laten checken</li>
+      <li>Brieven laten schrijven, vaste lasten nakijken en bonnetjes bewaren</li>
       <li>Uw hele gezin doet mee, tot {config.familySeats} mensen</li>
     </ul>
   );

@@ -456,3 +456,53 @@ describe("free and paid (same rules as WhatsApp)", () => {
     expect(await createInvite(ctx.deps, (await ctx.store.getUser(user.id))!, "Pap")).toEqual({ ok: false, reason: "paywall" });
   });
 });
+
+describe("launch features in the app", () => {
+  it("writes one reply for free with a draft to copy, then gives a teaser and doesn't count the question", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Hier is een bezwaar.", draft: "Geachte heer,\n\nIk maak bezwaar. [uw naam]" };
+    const first = await askLettie(ctx.deps, user, "schrijf een bezwaar", null);
+    if (first.status !== "ok") throw new Error();
+    expect(first.check.thread?.find((t) => t.role === "draft")?.text).toContain("Ik maak bezwaar");
+    expect(first.check.reply).toContain("gratis proef");
+
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Hier is een opzegging.", draft: "Ik zeg op." };
+    const before = (await ctx.store.getUser(user.id))!;
+    const second = await askLettie(ctx.deps, before, "schrijf een opzegging", null);
+    if (second.status !== "ok") throw new Error();
+    expect(second.check.thread ?? []).toHaveLength(0);
+    expect(second.check.reply).toContain("/app/abonnement");
+    expect((await ctx.store.getUser(user.id))!.freeUsed).toBe(before.freeUsed);
+  });
+
+  it("keeps a receipt (not the photo) with a web warranty reminder", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = {
+      kind: "receipt",
+      reply: "Een kassabon van een wasmachine.",
+      receipt: { shop: "Coolblue", item: "wasmachine", purchase_date: "2027-01-05", amount: "€499", warranty_until: "2029-01-05" },
+    };
+    const res = await askLettie(ctx.deps, user, "", { data: Buffer.from("x"), mimeType: "image/jpeg" });
+    if (res.status !== "ok") throw new Error(JSON.stringify(res));
+    const items = await ctx.store.listVaultItems(user.id);
+    expect(items).toHaveLength(1);
+    expect(items[0].item).toBe("wasmachine");
+    const reminders = await ctx.store.listReminders(user.id);
+    expect(reminders[0].channel).toBe("web");
+    expect(reminders[0].deadline).toBe("2029-01-05");
+    expect(res.check.reply).toContain("Bonnetjes");
+  });
+
+  it("follow-ups don't send the draft along as a turn", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Hier is een bezwaar.", draft: "Geachte heer," };
+    const a = await askLettie(ctx.deps, user, "schrijf een bezwaar", null);
+    if (a.status !== "ok") throw new Error();
+    const f = await followUp(ctx.deps, user, a.check.id, "kan het korter?");
+    expect(f.status).toBe("ok");
+    expect(JSON.stringify(ctx.analyzer.calls.at(-1))).not.toContain("Lettie: Geachte heer");
+  });
+});

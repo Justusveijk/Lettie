@@ -81,7 +81,8 @@ export interface Check {
 }
 
 export interface ThreadTurn {
-  role: "user" | "lettie";
+  /** "draft": a text Lettie wrote for the user to copy (web app; shown in a copy box, not as a turn). */
+  role: "user" | "lettie" | "draft";
   text: string;
   at: string;
 }

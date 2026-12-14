@@ -508,11 +508,13 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
-.soon > div {
+.soon > div,
+.soon > a {
   background: var(--paper);
   border-radius: var(--radius-lg);
   padding: 1rem;
-  border: 2px dashed var(--rule);
+  border: 2px solid var(--rule);
+  text-decoration: none;
 }
 .soon strong {
   display: block;
@@ -615,4 +617,17 @@
 }
 .lapp-main .upsell p {
   margin: 0 0 0.4rem;
+}
+
+.lapp-main textarea.draft {
+  width: 100%;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  padding: 0.75rem;
+  border: 2px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--desk);
+  color: var(--ink);
+  resize: vertical;
 }
