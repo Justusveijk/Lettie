@@ -6,25 +6,27 @@ import type { User } from "./types";
 /**
  * Abuse limits. Every AI answer costs money, so each one passes three gates: a short burst
  * limit and a daily limit per person, and one daily ceiling for the whole service. Free checks
- * are counted on a hidden, hashed ledger that survives WIS ALLES, so deleting and starting
- * again does not hand out new free checks. Keys hold HMAC hashes only, never a raw phone
+ * are counted on a hidden, hashed ledger per calendar month that survives WIS ALLES, so
+ * deleting and starting again does not hand out new free checks that month. Keys hold HMAC hashes only, never a raw phone
  * number, email or IP address, and expire with their window.
  */
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-export const FREE_LEDGER_SECONDS = 365 * DAY;
+/** The free ledger counts per calendar month (free tier: N questions a month), kept a little past the month's end. */
+export const FREE_LEDGER_SECONDS = 32 * DAY;
 
 export function hashKey(value: string): string {
   return createHmac("sha256", config.linkSecret).update(`limit:${value}`).digest("base64url").slice(0, 32);
 }
 
 /** The free-check ledger key: by phone (WhatsApp), else email (web), else the account itself. */
-export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string | null }): string {
-  if (user.phone) return `free:p:${hashKey(user.phone)}`;
-  if (user.email) return `free:e:${hashKey(user.email.toLowerCase())}`;
-  return `free:u:${user.id}`;
+export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string | null }, now = new Date()): string {
+  const month = now.toISOString().slice(0, 7);
+  if (user.phone) return `free:${month}:p:${hashKey(user.phone)}`;
+  if (user.email) return `free:${month}:e:${hashKey(user.email.toLowerCase())}`;
+  return `free:${month}:u:${user.id}`;
 }
 
 /** Free checks already used by whoever has this phone or email, also after WIS ALLES. */

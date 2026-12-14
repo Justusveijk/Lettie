@@ -80,8 +80,8 @@ export default function Privacy() {
             <li>
               Tegen misbruik houden we tellers bij, bijvoorbeeld hoeveel gratis vragen bij een nummer of e-mailadres horen en
               hoeveel vragen er per dag komen. Die tellers bevatten geen nummer, e-mailadres of IP-adres, alleen een onleesbare
-              code (hash) die daarvan is afgeleid. De teller van gratis vragen blijft na WIS ALLES maximaal een jaar bestaan, zodat
-              wissen en opnieuw beginnen geen nieuwe gratis vragen geeft. Andere tellers verdwijnen na een uur of een dag.
+              code (hash) die daarvan is afgeleid. De teller van gratis vragen blijft na WIS ALLES tot het eind van die maand bestaan,
+              zodat wissen en opnieuw beginnen geen nieuwe gratis vragen geeft. Andere tellers verdwijnen na een uur of een dag.
             </li>
             <li>Facturen: 7 jaar, omdat de wet dat vraagt.</li>
           </ul>

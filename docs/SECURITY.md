@@ -39,8 +39,9 @@ switch on himself, and what is left on purpose.
 - Whole service: 3,000 AI answers per day. When hit, everyone gets a polite "busy" note and
   `alert_service_daily_cap` is logged.
 - Free checks are claimed before the AI runs (atomic), so sending 10 photos at once can't
-  bypass the paywall. They're counted on a hashed ledger by phone or email that survives
-  WIS ALLES for a year, so deleting and starting again gives no new free checks. Web: max
+  bypass the paywall. They're counted on a hashed ledger by phone or email per calendar
+  month that survives WIS ALLES, so deleting and starting again gives no new free checks that
+  month. (When the monthly free tier lands, `user.freeUsed` must reset monthly too.) Web: max
   10 free checks a day per network address across accounts.
 - Wrong START codes: 5 a day per person. Checkouts: 10 an hour per address. Invites: 10 a day.
   Voice transcriptions: 60 a day. Simulator (if left on): 60 an hour per address.
