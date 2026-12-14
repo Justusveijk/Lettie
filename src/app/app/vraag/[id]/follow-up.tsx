@@ -4,9 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { IconSend } from "../../_components/icons";
 
-const SUGGESTIONS = ["Wat als ik niet op tijd kan betalen?", "Kunt u het nog eenvoudiger uitleggen?", "Wie kan ik hierover bellen?"];
+const SUGGESTIONS: Record<string, string[]> = {
+  letter: ["Wat als ik niet op tijd kan betalen?", "Kunt u het nog eenvoudiger uitleggen?", "Wie kan ik hierover bellen?"],
+  reply_writing: ["Kan het korter?", "Kan het vriendelijker?", "Kan het strenger?"],
+  default: ["Kunt u het nog eenvoudiger uitleggen?", "Wat moet ik nu doen?"],
+};
 
-export function FollowUp({ checkId, first }: { checkId: string; first: boolean }) {
+export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string; first: boolean; kind?: string }) {
+  const suggestions = SUGGESTIONS[kind] ?? SUGGESTIONS.default;
   const router = useRouter();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +51,7 @@ export function FollowUp({ checkId, first }: { checkId: string; first: boolean }
       <label htmlFor="door">{first ? "Nog een vraag hierover?" : "Nog iets vragen?"}</label>
       {first && (
         <div className="row-actions" style={{ marginTop: 0 }}>
-          {SUGGESTIONS.map((s) => (
+          {suggestions.map((s) => (
             <button key={s} type="button" className="lbtn quiet small" onClick={() => ask(s)} disabled={busy}>
               {s}
             </button>

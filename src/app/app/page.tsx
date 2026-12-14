@@ -95,27 +95,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         </>
       )}
 
-      <h2>Binnenkort ook in Lettie</h2>
+      <h2>Lettie kan ook</h2>
       <div className="soon">
         <div>
-          <span className="tag">Binnenkort</span>
-          <strong>Antwoord schrijven</strong>
-          <span>Lettie helpt een brief of bezwaar terug te schrijven.</span>
+          <strong>Een brief terugschrijven</strong>
+          <span>Bezwaar, opzegging of uitstel vragen. Typ wat u wilt zeggen.</span>
+        </div>
+        <Link href="/app/bonnetjes">
+          <strong>Bonnetjes en garanties</strong>
+          <span>Stuur een foto van de bon. Lettie waarschuwt voor de garantie afloopt.</span>
+        </Link>
+        <div>
+          <strong>Vaste lasten nakijken</strong>
+          <span>Stuur uw afschrift. Lettie ziet wat u elke maand betaalt, en wat weg kan.</span>
         </div>
         <div>
-          <span className="tag">Binnenkort</span>
-          <strong>Bonnetjes en papieren</strong>
-          <span>Garantiebewijzen en polissen veilig bewaren.</span>
-        </div>
-        <div>
-          <span className="tag">Binnenkort</span>
-          <strong>Abonnementen</strong>
-          <span>Zien wat u elke maand betaalt, en wat weg kan.</span>
-        </div>
-        <div>
-          <span className="tag">Binnenkort</span>
-          <strong>Agenda</strong>
-          <span>Uw herinneringen in de agenda van uw telefoon.</span>
+          <strong>Hulp met uw telefoon</strong>
+          <span>Vraag hoe iets werkt, stap voor stap.</span>
         </div>
       </div>
     </>

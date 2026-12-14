@@ -7,7 +7,7 @@ import { fence, floorShopVerdict } from "./guard";
 import { buildSystemPrompt, SHOP_RESEARCH_PROMPT } from "./prompt";
 
 export const AnalysisSchema = z.object({
-  kind: z.enum(["letter", "scam_check", "shop_check", "question", "other"]),
+  kind: z.enum(["letter", "scam_check", "shop_check", "reply_writing", "bill_check", "receipt", "tech_help", "question", "other"]),
   /** Language the user wrote in, if clear from their own words (not the letter's). */
   user_language: z.enum(["nl", "en", "unknown"]),
   verdict: z.enum(["scam_signs", "be_careful", "no_warning_signs"]).nullable(),
@@ -19,6 +19,18 @@ export const AnalysisSchema = z.object({
     .object({
       date: z.string(), // YYYY-MM-DD
       what: z.string(), // e.g. "aanslag gemeentebelasting betalen"
+    })
+    .nullable(),
+  /** Only for reply_writing: the ready-to-send text (letter, email or message), with [placeholders] for personal details. */
+  draft: z.string().nullable(),
+  /** Only for receipt: what was bought, for the receipts and warranty list. */
+  receipt: z
+    .object({
+      shop: z.string(),
+      item: z.string(),
+      purchase_date: z.string().nullable(), // YYYY-MM-DD
+      amount: z.string().nullable(), // as printed, e.g. "€ 349,00"
+      warranty_until: z.string().nullable(), // YYYY-MM-DD, only if stated
     })
     .nullable(),
   /** Only for shop_check: which shop or offer to look up. */
@@ -202,9 +214,36 @@ export class MockAnalyzer implements Analyzer {
         summary: nl ? "Webwinkel gecontroleerd (test)" : "Shop checked (test)",
         deadline: null,
         shop: { name: null, domain },
+        draft: null,
+        receipt: null,
       };
     }
 
+    const base = { user_language: "unknown" as const, verdict: null, deadline: null, shop: null, draft: null, receipt: null };
+    if (/schrijf|opzegbrief|bezwaar maken|write a (reply|letter)/.test(lower)) {
+      return {
+        ...base,
+        kind: "reply_writing",
+        reply: nl ? "(Testantwoord zonder AI) Hieronder staat een concept dat u kunt kopiëren." : "(Test answer without AI) Below is a draft you can copy.",
+        summary: nl ? "Concept-antwoord geschreven" : "Draft reply written",
+        draft: nl ? "Geachte heer, mevrouw,\n\n[uw tekst]\n\nMet vriendelijke groet,\n[uw naam]" : "Dear Sir or Madam,\n\n[your text]\n\nKind regards,\n[your name]",
+      };
+    }
+    if (/afschrift|abonnement|subscription|bank statement/.test(lower)) {
+      return { ...base, kind: "bill_check", reply: nl ? "(Testantwoord zonder AI) Ik zie 3 vaste lasten." : "(Test answer without AI) I see 3 regular payments.", summary: nl ? "Vaste lasten bekeken" : "Regular payments checked" };
+    }
+    if (/kassabon|bonnetje|garantie|receipt|warranty/.test(lower)) {
+      return {
+        ...base,
+        kind: "receipt",
+        reply: nl ? "(Testantwoord zonder AI) Bewaard: wasmachine van Coolblue." : "(Test answer without AI) Saved: washing machine from Coolblue.",
+        summary: nl ? "Bon wasmachine" : "Receipt washing machine",
+        receipt: { shop: "Coolblue", item: nl ? "wasmachine" : "washing machine", purchase_date: null, amount: null, warranty_until: null },
+      };
+    }
+    if (/wifi|wachtwoord vergeten|update|printer|password/.test(lower)) {
+      return { ...base, kind: "tech_help", reply: nl ? "(Testantwoord zonder AI) Zo lost u het op: 1. ... 2. ..." : "(Test answer without AI) Here's how: 1. ... 2. ...", summary: nl ? "Hulp met techniek" : "Tech help" };
+    }
     const scamWords = ["klik", "click", "link", "verifieer", "verify", "binnen 24 uur", "geblokkeerd", "blocked", "nieuw nummer", "new number", "pakket", "parcel", "bit.ly", "betaalverzoek"];
     const hits = scamWords.filter((w) => lower.includes(w));
     if (hits.length >= 2) {
@@ -218,6 +257,8 @@ export class MockAnalyzer implements Analyzer {
         summary: nl ? "Verdacht bericht met link en haast" : "Suspicious message with link and urgency",
         deadline: null,
         shop: null,
+        draft: null,
+        receipt: null,
       };
     }
     if (hits.length === 1) {
@@ -229,6 +270,8 @@ export class MockAnalyzer implements Analyzer {
         summary: nl ? "Bericht met één waarschuwingsteken" : "Message with one warning sign",
         deadline: null,
         shop: null,
+        draft: null,
+        receipt: null,
       };
     }
 
@@ -251,6 +294,8 @@ export class MockAnalyzer implements Analyzer {
         summary: nl ? "Officiële brief (test)" : "Official letter (test)",
         deadline,
         shop: null,
+        draft: null,
+        receipt: null,
       };
     }
     return {
@@ -261,6 +306,8 @@ export class MockAnalyzer implements Analyzer {
       summary: nl ? "Algemene vraag" : "General question",
       deadline: null,
       shop: null,
+      draft: null,
+      receipt: null,
     };
   }
 }

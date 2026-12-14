@@ -60,7 +60,7 @@ export interface Family {
 }
 
 export type ScamVerdict = "scam_signs" | "be_careful" | "no_warning_signs";
-export type CheckKind = "letter" | "scam_check" | "shop_check" | "question" | "other";
+export type CheckKind = "letter" | "scam_check" | "shop_check" | "reply_writing" | "bill_check" | "receipt" | "tech_help" | "question" | "other";
 
 export interface Check {
   id: string;
@@ -81,7 +81,8 @@ export interface Check {
 }
 
 export interface ThreadTurn {
-  role: "user" | "lettie";
+  /** "draft": a text Lettie wrote for the user to copy (web app; shown in a copy box, not as a turn). */
+  role: "user" | "lettie" | "draft";
   text: string;
   at: string;
 }
@@ -122,3 +123,16 @@ export type Outbound =
       lang: Lang;
       params: string[];
     };
+
+/** A kept receipt or warranty: only what Lettie read from it, never the photo. */
+export interface VaultItem {
+  id: string;
+  userId: string;
+  shop: string;
+  item: string;
+  purchaseDate: string | null; // YYYY-MM-DD
+  amount: string | null;
+  warrantyUntil: string | null; // YYYY-MM-DD
+  createdAt: string;
+}
+

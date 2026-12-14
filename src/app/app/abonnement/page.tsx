@@ -59,7 +59,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             </p>
             {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
             <p className="hint">
-              Gratis blijft altijd: {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"} per maand, één keer proberen van herinneringen, de winkelcheck en familie, en
+              Gratis blijft altijd: {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"} per maand, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
               hulp als u bent opgelicht.
             </p>
           </div>

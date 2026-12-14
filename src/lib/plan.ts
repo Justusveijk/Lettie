@@ -9,16 +9,20 @@ import type { Check, Family, ScamVerdict, User } from "./types";
  *
  *  Free, every month:  N questions (letters, messages, questions; LETTIE_FREE_CHECKS, default 3).
  *  Always free:        help after being scammed, greetings, HULP, WIS ALLES, unreadable photos.
- *  Paid (family plan): unlimited questions, reminders, shop checks, family (up to 6 people).
+ *  Paid (family plan): unlimited questions, reminders, shop checks, reply writing, the bills and
+ *                      subscriptions check, the receipts and warranty list, the monthly overview,
+ *                      family (up to 6 people) and family alerts.
  *  A taste:            every person may try each paid feature once for free (one reminder, one
- *                      shop check, one family link), so they see what the plan does.
+ *                      shop check, one written reply, one bills check, one kept receipt, one
+ *                      family link), so they see what the plan does.
+ *  Free questions also cover tech help and Belgian letters.
  *
  * Counters live on the hashed ledger in limits.ts, so WIS ALLES and a new account give no new
  * free questions or tastes. Tastes count once per person for a year.
  */
 
-export type PaidFeature = "reminder" | "shop" | "family";
-const FEATURES: PaidFeature[] = ["reminder", "shop", "family"];
+export type PaidFeature = "reminder" | "shop" | "family" | "reply" | "bills" | "vault";
+const FEATURES: PaidFeature[] = ["reminder", "shop", "family", "reply", "bills", "vault"];
 const TASTE_SECONDS = 366 * 24 * 60 * 60;
 
 export interface Entitlement {
@@ -112,6 +116,10 @@ export interface MonthSummary {
   scams: number;
   shops: number;
   questions: number;
+  replies: number;
+  bills: number;
+  receipts: number;
+  tech: number;
   deadlines: number;
 }
 
@@ -124,6 +132,10 @@ export async function monthSummary(store: Store, userId: string, now = new Date(
     scams: checks.filter((c) => c.kind === "scam_check" && c.verdict && c.verdict !== "no_warning_signs").length,
     shops: checks.filter((c) => c.kind === "shop_check").length,
     questions: checks.filter((c) => c.kind === "question").length,
+    replies: checks.filter((c) => c.kind === "reply_writing").length,
+    bills: checks.filter((c) => c.kind === "bill_check").length,
+    receipts: checks.filter((c) => c.kind === "receipt").length,
+    tech: checks.filter((c) => c.kind === "tech_help").length,
     deadlines: checks.filter((c) => !!c.deadline).length,
   };
 }

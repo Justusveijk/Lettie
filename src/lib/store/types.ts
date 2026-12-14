@@ -1,4 +1,4 @@
-import type { Check, Family, InboundMessage, Reminder, User } from "../types";
+import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 
 /** A signed-in browser. The cookie holds a random token; only its SHA-256 hash is stored. */
 export interface WebSession {
@@ -59,6 +59,12 @@ export interface Store {
   getCheck(id: string): Promise<Check | null>;
 
   createReminder(reminder: Reminder): Promise<Reminder>;
+
+  /** Receipts and warranties (only the details, never the photo). Newest first. */
+  createVaultItem(item: VaultItem): Promise<VaultItem>;
+  listVaultItems(userId: string): Promise<VaultItem[]>;
+  /** Families with a running subscription (for the monthly overview). */
+  activeFamilyIds(): Promise<string[]>;
   /** Due WhatsApp reminders (channel "whatsapp"). The web app's reminders have their own query. */
   dueReminders(now: Date, limit: number): Promise<Reminder[]>;
   markReminderSent(id: string, sentAt: Date): Promise<void>;

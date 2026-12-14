@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Check, Family, InboundMessage, Reminder, User } from "../types";
+import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 import { stripContent } from "../privacy";
 import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
@@ -115,6 +115,17 @@ const reminderFromRow = (r: Row): Reminder => ({
   createdAt: r.created_at as string,
   channel: (r.channel as Reminder["channel"]) ?? "whatsapp",
   doneAt: (r.done_at as string) ?? null,
+});
+
+const vaultFromRow = (r: Row): VaultItem => ({
+  id: r.id as string,
+  userId: r.user_id as string,
+  shop: r.shop as string,
+  item: r.item as string,
+  purchaseDate: (r.purchase_date as string) ?? null,
+  amount: (r.amount as string) ?? null,
+  warrantyUntil: (r.warranty_until as string) ?? null,
+  createdAt: r.created_at as string,
 });
 
 const reminderToRow = (r: Partial<Reminder>): Row =>
@@ -296,6 +307,27 @@ export class SupabaseStore implements Store {
     return row ? checkFromRow(row) : null;
   }
 
+  async createVaultItem(v: VaultItem) {
+    const row = {
+      id: v.id,
+      user_id: v.userId,
+      shop: v.shop,
+      item: v.item,
+      purchase_date: v.purchaseDate,
+      amount: v.amount,
+      warranty_until: v.warrantyUntil,
+      created_at: v.createdAt,
+    };
+    return vaultFromRow(must(await this.db.from("vault_items").insert(row).select().single()) as Row);
+  }
+  async listVaultItems(userId: string) {
+    const rows = must(await this.db.from("vault_items").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(200)) as Row[];
+    return rows.map(vaultFromRow);
+  }
+  async activeFamilyIds() {
+    const rows = must(await this.db.from("families").select("id").in("status", ["active", "past_due"])) as Row[];
+    return rows.map((r) => r.id as string);
+  }
   async createReminder(r: Reminder) {
     return reminderFromRow(must(await this.db.from("reminders").insert(reminderToRow(r)).select().single()) as Row);
   }

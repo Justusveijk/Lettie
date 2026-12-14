@@ -1,10 +1,10 @@
 import { safeReply } from "./ai/guard";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
 import { config, type Lang } from "./config";
-import { defaultLangForPhone, formatDate, t } from "./i18n";
+import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
 import { claimAiBudget, claimFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
-import { canUseFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer, claimFeature } from "./plan";
+import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
@@ -150,6 +150,17 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
     await say(m.remindersOn);
     return;
   }
+  if (["BONNETJES", "MIJN BONNETJES", "GARANTIES", "RECEIPTS", "MY RECEIPTS"].includes(cmd)) {
+    await say(await vaultMessage(deps, user));
+    return;
+  }
+  if (cmd === "FAMILIE AAN" || cmd === "FAMILY ON" || cmd === "FAMILIE UIT" || cmd === "FAMILY OFF") {
+    const on = cmd.endsWith("AAN") || cmd.endsWith("ON");
+    if (on && !user.familyId) return void (await say(m.familyShareNoFamily));
+    await store.updateUser(user.id, { shareWithFamily: on });
+    await say(on ? m.familyShareOn : m.familyShareOff);
+    return;
+  }
   if (cmd === "OPZEGGEN" || cmd === "CANCEL") {
     await say(cancelMessage(user));
     return;
@@ -240,7 +251,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI.
   const said = msg.kind === "text" ? msg.text : msg.caption;
   if (said && isScamAftermath(said)) {
-    await say(m.aftermath);
+    await say(msg.from.startsWith("32") ? m.aftermathBe : m.aftermath);
     deps.log?.("aftermath_help");
     return;
   }
@@ -313,7 +324,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const ml = t(lang);
 
   const deadline =
-    analysis.kind === "letter" && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
+    (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
       ? analysis.deadline
       : null;
 
@@ -344,6 +355,32 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   if (check.verdict) body = `${(shop ? ml.shopLabel : ml.scamLabel)[check.verdict]}\n\n${body}`;
   if (check.verdict === "be_careful" && shopMode !== "teaser") body += `\n\n${shop ? ml.shopFooter : ml.scamFooter}`;
   if (shopMode === "taste") body += `\n\n${ml.shopTaste}`;
+  // Reply writing, the bills check and the receipts list: paid, with one free try. Without it,
+  // Lettie says what the plan would do, and the question doesn't count.
+  const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
+  // Only claim the try when Lettie actually delivers it: a reply that only asks for missing
+  // details (no draft) or an unreadable receipt doesn't use it up.
+  const delivers = analysis.kind === "reply_writing" ? !!analysis.draft?.trim() : analysis.kind === "receipt" ? !!analysis.receipt : true;
+  const feature = delivers ? paidKind[analysis.kind as keyof typeof paidKind] : undefined;
+  const featureUse = feature ? await claimFeature(store, user, feature, paying) : "paid";
+  let draft: string | null = null;
+  if (featureUse === "no") {
+    // Only the teaser went out, so the monthly summary shouldn't count this as work done.
+    await store.updateCheck(check.id, { kind: "other" });
+    await refundFree();
+    if (counts) user = await store.updateUser(user.id, { freeUsed: Math.max(0, freeCount - 1) });
+    const link = paymentLink(user, now);
+    body = analysis.kind === "reply_writing" ? `${body}\n\n${ml.replyTeaser(link)}` : analysis.kind === "bill_check" ? ml.billsTeaser(link) : ml.receiptTeaser(link);
+  } else if (analysis.kind === "reply_writing") {
+    draft = analysis.draft ? redact(analysis.draft.trim()) : null;
+    if (featureUse === "taste") body += `\n\n${ml.replyTaste}`;
+  } else if (analysis.kind === "bill_check") {
+    if (featureUse === "taste") body += `\n\n${ml.billsTaste}`;
+  } else if (analysis.kind === "receipt" && analysis.receipt) {
+    body += `\n\n${await keepReceipt(deps, user, analysis.receipt, check.id, lang, now)}`;
+    if (featureUse === "taste") body += `\n\n${ml.receiptTaste}`;
+  }
+
   // Reminders: paid, with one free try. Without it, Lettie says what the plan would do.
   const offerReminder = !!deadline && !user.remindersOff && (await canUseFeature(store, user, "reminder", paying));
   if (deadline && !user.remindersOff && !offerReminder) body += `\n\n${ml.reminderUpsell(formatDate(deadline.date, lang))}`;
@@ -375,7 +412,10 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     if (card) out.push({ type: "image", to: user.phone, link: card });
     out.push({ type: "text", to: user.phone, body });
   }
+  if (draft) out.push({ type: "text", to: user.phone, body: `${ml.draftIntro}\n\n${draft}` });
   for (const o of out) await wa.send(o);
+  // Family alerts are part of the paid family plan: only while the subscription is active.
+  if (check.verdict === "scam_signs" && paying && user.shareWithFamily && user.familyId) await alertFamily(deps, user, now);
   deps.log?.("check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, shop: shop ? shopMode : undefined });
 }
 
@@ -526,6 +566,117 @@ export async function processQueued(deps: Deps, msg: InboundMessage): Promise<vo
     deps.log?.("inbound_failed", { error: String(err).slice(0, 200) });
     await deps.store.markInbound(msg.id, "failed", String(err).slice(0, 500));
   }
+}
+
+// ---------------- receipts, family alerts, monthly overview ----------------
+
+async function keepReceipt(
+  deps: Deps,
+  user: User,
+  r: NonNullable<Analysis["receipt"]>,
+  checkId: string,
+  lang: Lang,
+  now: Date,
+): Promise<string> {
+  const ml = t(lang);
+  const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
+  const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
+  await deps.store.createVaultItem({
+    id: newId(),
+    userId: user.id,
+    shop: redact(r.shop).slice(0, 80),
+    item: redact(r.item).slice(0, 120),
+    purchaseDate,
+    amount: r.amount ? redact(r.amount).slice(0, 30) : null,
+    warrantyUntil,
+    createdAt: now.toISOString(),
+  });
+  let text = ml.receiptSaved;
+  // A warranty reminder a month before it ends (if that is still in the future).
+  const remindOn = warrantyUntil ? addDays(warrantyUntil, -30) : null;
+  if (warrantyUntil && remindOn && remindOn > todayIn(now) && !user.remindersOff) {
+    await deps.store.createReminder({
+      id: newId(),
+      userId: user.id,
+      checkId,
+      dueAt: atLocalHour(remindOn, 10).toISOString(),
+      what: ml.warrantyWhat(redact(r.item).slice(0, 60), redact(r.shop).slice(0, 40)),
+      deadline: warrantyUntil,
+      sentAt: null,
+      createdAt: now.toISOString(),
+    });
+    text += ` ${ml.receiptWarranty(formatDate(warrantyUntil, lang, { year: true }))}`;
+  }
+  return text;
+}
+
+async function vaultMessage(deps: Deps, user: User): Promise<string> {
+  const m = t(user.lang);
+  const items = await deps.store.listVaultItems(user.id);
+  if (!items.length) return m.vaultEmpty;
+  const lines = items.slice(0, 20).map((v) => {
+    const bits = [v.purchaseDate && formatDate(v.purchaseDate, user.lang, { year: true }), v.amount, v.warrantyUntil && `${user.lang === "nl" ? "garantie tot" : "warranty until"} ${formatDate(v.warrantyUntil, user.lang, { year: true })}`].filter(Boolean);
+    return `• ${v.item}, ${v.shop}${bits.length ? ` (${bits.join(", ")})` : ""}`;
+  });
+  return m.vaultList(lines.join("\n"));
+}
+
+/**
+ * Family alert: someone who turned FAMILIE AAN got a message with clear scam signs. The other
+ * members with WhatsApp get a short template ("maybe give them a call"), never the content.
+ * At most one alert per person per day.
+ */
+async function alertFamily(deps: Deps, user: User, now: Date) {
+  if (!(await withinLimit(deps.store, `family-alert:${user.id}`, DAY_MS / 1000, 1))) return;
+  const members = await deps.store.usersInFamily(user.familyId!);
+  for (const u of members) {
+    if (u.id === user.id || !u.phone || !u.consentAt) continue;
+    const who = user.name?.trim() || (u.lang === "nl" ? "Uw familielid" : "Your family member");
+    await deps.wa.send({
+      type: "template",
+      to: u.phone,
+      name: u.lang === "nl" ? "lettie_familie_alarm_nl" : "lettie_family_alert_en",
+      lang: u.lang,
+      params: [who],
+    });
+  }
+  deps.log?.("family_alert", { members: members.length - 1, at: now.toISOString().slice(0, 10) });
+}
+
+/**
+ * Monthly overview for paying families, sent on the 1st from 10:00 (Amsterdam): what Lettie did
+ * last month and what is still to do. Once per person per month, only for people who used Lettie.
+ */
+export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  const today = todayIn(now);
+  if (!today.endsWith("-01") || now < atLocalHour(today, 10)) return 0;
+  const lastMonth = new Date(atLocalHour(today, 10).getTime() - DAY_MS);
+  let sent = 0;
+  for (const familyId of await deps.store.activeFamilyIds()) {
+    for (const u of await deps.store.usersInFamily(familyId)) {
+      if (!u.phone || !u.consentAt || u.remindersOff) continue;
+      const done = await monthSummary(deps.store, u.id, lastMonth);
+      const total = done.letters + done.scams + done.shops + done.questions + done.replies + done.bills + done.receipts + done.tech;
+      if (!total) continue;
+      if (!(await withinLimit(deps.store, `overview:${today.slice(0, 7)}:${u.id}`, 40 * 24 * 3600, 1))) continue;
+      const open = (await deps.store.listReminders(u.id)).filter((r) => !r.sentAt && r.deadline >= today).slice(0, 3);
+      const todo = open.length
+        ? open.map((r) => `${r.what} (${formatDate(r.deadline, u.lang)})`).join("; ")
+        : u.lang === "nl"
+          ? "niets, alles is bijgewerkt"
+          : "nothing, you're all caught up";
+      await deps.wa.send({
+        type: "template",
+        to: u.phone,
+        name: u.lang === "nl" ? "lettie_maandoverzicht_nl" : "lettie_monthly_overview_en",
+        lang: u.lang,
+        params: [helpedLine(done, u.lang), todo],
+      });
+      sent++;
+    }
+  }
+  return sent;
 }
 
 // ---------------- payments ----------------

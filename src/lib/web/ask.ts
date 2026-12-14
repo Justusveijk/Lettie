@@ -2,10 +2,10 @@ import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type Analysis
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
 import { claimAiBudget, claimFreeCheck, withinLimit } from "../limits";
-import { t } from "../i18n";
-import { entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
+import { formatDate, t } from "../i18n";
+import { claimFeature, entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
 import { newId, redact } from "../privacy";
-import { isIsoDate, todayIn } from "../time";
+import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
 import type { Check, ThreadTurn, User } from "../types";
 import type { WebDeps } from "./deps";
 
@@ -155,10 +155,43 @@ export async function askLettie(
     if (mode === "teaser") reply = t(user.lang).shopTeaser(`${config.baseUrl}/app/abonnement`);
     if (mode === "taste") reply += `\n\n${t(user.lang).shopTaste}`;
   }
+  // Reply writing, the bills check and the receipts list: paid, with one free try (same as WhatsApp).
+  // Without it, Lettie says what the plan would do, and the question doesn't count.
+  const ml = t(user.lang);
+  const upgradeLink = `${config.baseUrl}/app/abonnement`;
+  const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
+  const feature = paidKind[analysis.kind as keyof typeof paidKind];
+  // Only claim the try when there is a result: a reply without a draft (Lettie asks for details first)
+  // or a receipt she couldn't read doesn't use it up, and doesn't cost a free question either.
+  const hasResult =
+    analysis.kind === "reply_writing" ? !!analysis.draft?.trim() : analysis.kind === "receipt" ? !!analysis.receipt : true;
+  const featureUse = feature && hasResult ? await claimFeature(deps.store, user, feature, paying) : "paid";
+  let draft: string | null = null;
+  let counts = analysis.kind !== "other" && (!feature || hasResult);
+  if (featureUse === "no") {
+    counts = false;
+    reply =
+      analysis.kind === "reply_writing"
+        ? `${reply}\n\n${ml.replyTeaser(upgradeLink)}`
+        : analysis.kind === "bill_check"
+          ? ml.billsTeaser(upgradeLink)
+          : ml.receiptTeaser(upgradeLink);
+  } else if (analysis.kind === "reply_writing") {
+    draft = analysis.draft ? redact(analysis.draft.trim()).slice(0, 6000) : null;
+    if (featureUse === "taste" && draft) reply += `\n\n${ml.replyTaste}`;
+  } else if (analysis.kind === "bill_check") {
+    if (featureUse === "taste") reply += `\n\n${ml.billsTaste}`;
+  }
+  const checkId = newId();
+  if (featureUse !== "no" && analysis.kind === "receipt" && analysis.receipt) {
+    reply += `\n\n${await keepReceipt(deps, user, analysis.receipt, checkId, now)}`;
+    if (featureUse === "taste") reply += `\n\n${ml.receiptTaste}`;
+  }
   const check = await deps.store.createCheck({
-    id: newId(),
+    id: checkId,
     userId: user.id,
-    kind: analysis.kind,
+    // A teaser is not work done: saved as "other", so "what Lettie did this month" doesn't count it.
+    kind: featureUse === "no" ? "other" : analysis.kind,
     verdict,
     summary: redact(analysis.summary).slice(0, 200),
     deadline: deadline?.date ?? null,
@@ -166,15 +199,56 @@ export async function askLettie(
     createdAt: now.toISOString(),
     channel: "web",
     reply,
-    thread: [],
+    thread: draft ? [{ role: "draft", text: draft, at: now.toISOString() }] : [],
   });
 
   // Same rule as WhatsApp: unreadable photos ("other") are free.
   // user.freeUsed only mirrors the monthly ledger.
-  if (!paying && analysis.kind !== "other") await deps.store.updateUser(user.id, { freeUsed: freeCount });
+  if (!paying && counts) await deps.store.updateUser(user.id, { freeUsed: freeCount });
   else await refundFree();
   deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length });
   return { status: "ok", check };
+}
+
+/** Keeps a receipt's details (never the photo), with a web reminder a month before the warranty ends. */
+async function keepReceipt(
+  deps: WebDeps,
+  user: User,
+  r: NonNullable<Analysis["receipt"]>,
+  checkId: string,
+  now: Date,
+): Promise<string> {
+  const ml = t(user.lang);
+  const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
+  const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
+  await deps.store.createVaultItem({
+    id: newId(),
+    userId: user.id,
+    shop: redact(r.shop).slice(0, 80),
+    item: redact(r.item).slice(0, 120),
+    purchaseDate,
+    amount: r.amount ? redact(r.amount).slice(0, 30) : null,
+    warrantyUntil,
+    createdAt: now.toISOString(),
+  });
+  let text = user.lang === "en" ? "I've kept the details (not the photo). You'll find them under Receipts." : "Ik heb de gegevens bewaard (niet de foto). U vindt ze onder Bonnetjes.";
+  const remindOn = warrantyUntil ? addDays(warrantyUntil, -30) : null;
+  if (warrantyUntil && remindOn && remindOn > todayIn(now)) {
+    await deps.store.createReminder({
+      id: newId(),
+      userId: user.id,
+      checkId,
+      dueAt: atLocalHour(remindOn, config.reminderHour).toISOString(),
+      what: ml.warrantyWhat(redact(r.item).slice(0, 60), redact(r.shop).slice(0, 40)),
+      deadline: warrantyUntil,
+      sentAt: null,
+      createdAt: now.toISOString(),
+      channel: "web",
+      doneAt: null,
+    });
+    text += ` ${ml.receiptWarranty(formatDate(warrantyUntil, user.lang, { year: true }))}`;
+  }
+  return text;
 }
 
 function strictest(a: Check["verdict"], b: Check["verdict"]): Check["verdict"] {
@@ -206,7 +280,7 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
   const budget = await claimAiBudget(deps.store, user.id, deps.log);
   if (budget !== "ok") return { status: "busy", reason: budget === "service_day" ? "service_busy" : "too_many_today" };
 
-  const history = thread.map((t) => `${t.role === "user" ? "Gebruiker" : "Lettie"}: ${t.text}`).join("\n");
+  const history = thread.filter((t) => t.role !== "draft").map((t) => `${t.role === "user" ? "Gebruiker" : "Lettie"}: ${t.text}`).join("\n");
   const text = [
     `Dit is een vervolgvraag over iets dat je eerder hebt uitgelegd. De foto of het bestand is niet bewaard; je eerdere uitleg wel.`,
     `Onderwerp: ${check.summary}${check.deadline ? ` (uiterste datum ${check.deadline})` : ""}`,

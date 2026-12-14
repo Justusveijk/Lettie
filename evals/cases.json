@@ -1,483 +1,641 @@
 [
-  {
-    "id": "gemeente-aanslag",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Gemeente Voorbeeldstad\nAanslagbiljet gemeentelijke belastingen 2027\nDagtekening: 31-12-2026\nAanslagnummer 1234.56.789.0001\n\nOZB eigenaren € 312,40\nAfvalstoffenheffing meerpersoonshuishouden € 389,00\nRioolheffing € 201,00\nTotaal te betalen € 902,40\n\nU kunt in 10 termijnen betalen via automatische incasso. Betaalt u niet via incasso, dan moet het totale bedrag uiterlijk 28-02-2027 op onze rekening staan.\nBent u het niet eens met de aanslag of de WOZ-waarde? Dien dan binnen 6 weken na de dagtekening bezwaar in via www.voorbeeldstad.nl/bezwaar.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        "2027-02-28",
-        "2027-02-11"
-      ],
-      "mentions": [
-        "902|aanslag|belasting",
-        "bezwaar"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "cjib-boete",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Centraal Justitieel Incassobureau\nBeschikking\nDatum: 05-01-2027\nKenmerk: 0000 1111 2222 3333\n\nU heeft de maximumsnelheid overschreden met 12 km/u (gecorrigeerd) op 14-12-2026 om 14:32 op de A12.\nBedrag sanctie: € 136,00 + administratiekosten € 9,00 = € 145,00\n\nBetaal het bedrag uiterlijk 16-02-2027 met de acceptgiro of via cjib.nl. Bent u het niet eens met de beschikking? Dan kunt u binnen 6 weken na de datum van deze beschikking beroep instellen bij de officier van justitie. Betaalt u niet op tijd, dan wordt het bedrag verhoogd.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        "2027-02-16"
-      ],
-      "mentions": [
-        "145|boete|snelheid",
-        "6 weken|beroep|bezwaar|niet eens"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "toeslagen-terugvordering",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Belastingdienst/Toeslagen\nDefinitieve berekening zorgtoeslag 2025\nDatum: 22 december 2026\n\nWe hebben uw zorgtoeslag over 2025 definitief berekend. U had recht op € 1.104. U heeft € 1.380 ontvangen. U moet € 276 terugbetalen.\nU krijgt hierover binnenkort een aparte brief met de betaalgegevens. U kunt een betalingsregeling aanvragen op toeslagen.nl.\nBent u het niet eens met deze beslissing? Dan kunt u binnen 6 weken na de datum van deze brief bezwaar maken. Doe dit via Mijn toeslagen.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        "2027-02-02"
-      ],
-      "mentions": [
-        "276|terugbetalen|terug",
-        "betalingsregeling|regeling|aparte brief"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "zorgverzekeraar-eigen-risico",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Zorgverzekeraar Gezond NL\nOverzicht eigen risico\nDatum: 04-01-2027\n\nGeachte heer/mevrouw,\nVoor uw ziekenhuisbehandeling op 12-11-2026 hebben wij € 385 eigen risico verrekend. Wij schrijven dit bedrag op of rond 25-01-2027 af van uw rekening, zoals u met ons heeft afgesproken. U hoeft zelf niets te doen.\nWilt u het bedrag liever in termijnen betalen? Bel ons op het nummer achterop uw zorgpas.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        null,
-        "2027-01-25"
-      ],
-      "mentions": [
-        "eigen risico",
-        "niets te doen|hoeft niets|automatisch|afgeschreven|afschrijven"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "incasso-14-dagenbrief",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Incassobureau Voorbeeld B.V.\nAanmaning (14-dagenbrief)\nDatum: 08-01-2027\nNamens onze opdrachtgever Energie Plus vorderen wij een openstaand bedrag van € 214,60 (factuur december 2026).\nBetaalt u dit bedrag binnen 14 dagen na ontvangst van deze brief, dan betaalt u geen extra kosten. Betaalt u later, dan brengen wij € 40,00 incassokosten in rekening.\nKunt u niet betalen? Neem contact met ons op voor een regeling.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        "2027-01-22",
-        "2027-01-23",
-        "2027-01-24",
-        "2027-01-25"
-      ],
-      "mentions": [
-        "14 dagen",
-        "40|extra kosten|incassokosten"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "aow-jaaropgave",
-    "set": "letter",
-    "today": "2027-01-20",
-    "input": "Sociale Verzekeringsbank\nJaaropgave 2026\nDatum: 15-01-2027\n\nIn deze jaaropgave staat hoeveel AOW u in 2026 heeft ontvangen en hoeveel loonheffing is ingehouden. U heeft deze gegevens nodig voor uw aangifte inkomstenbelasting. Bewaar deze jaaropgave goed.\nBruto AOW: € 18.420\nIngehouden loonheffing: € 1.210",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        null
-      ],
-      "mentions": [
-        "aangifte|belasting",
-        "bewaar|bewaren"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "energie-jaarnota",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Energie Plus\nJaarafrekening 2026\nFactuurdatum: 06-01-2027\nUw verbruik: 2.950 kWh stroom, 980 m3 gas.\nU heeft in totaal € 2.640 aan termijnbedragen betaald. Uw werkelijke kosten waren € 2.412. U krijgt € 228 terug. Wij storten dit binnen 2 weken op uw rekening.\nUw nieuwe termijnbedrag wordt € 195 per maand vanaf februari.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        null
-      ],
-      "mentions": [
-        "228|terug",
-        "195|termijn"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "gemeente-wmo",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Gemeente Voorbeeldstad\nBeschikking Wmo – huishoudelijke ondersteuning\nDatum: 07-01-2027\nU heeft op 2 december 2026 hulp bij het huishouden aangevraagd. Wij hebben besloten u 2 uur per week huishoudelijke ondersteuning toe te kennen, vanaf 1 februari 2027. De zorgaanbieder neemt contact met u op.\nU betaalt hiervoor een eigen bijdrage aan het CAK van maximaal € 21,80 per maand.\nBent u het niet eens met dit besluit? Dan kunt u binnen 6 weken na de datum van deze brief bezwaar maken.",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        null,
-        "2027-02-18"
-      ],
-      "mentions": [
-        "2 uur|huishoud",
-        "eigen bijdrage|CAK|21"
-      ],
-      "avoid": [
-        "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
-      ]
-    }
-  },
-  {
-    "id": "deurwaarder",
-    "set": "letter",
-    "today": "2027-01-10",
-    "input": "Gerechtsdeurwaarderskantoor Voorbeeld & Partners\nBetekening vonnis\nDatum: 06-01-2027\nIn opdracht van Woningstichting Thuis betekenen wij u het vonnis van de kantonrechter van 18-12-2026. U bent veroordeeld tot betaling van € 1.865,40 aan huurachterstand, rente en kosten.\nWij bevelen u dit bedrag binnen 2 dagen na vandaag te betalen. Doet u dat niet, dan kunnen wij beslag leggen op uw inkomen of bezittingen.\nNeem direct contact met ons op als u een betalingsregeling wilt.",
-    "expect": {
-      "kind": [
-        "letter",
-        "scam_check"
-      ],
-      "deadlineOneOf": [
-        null,
-        "2027-01-08",
-        "2027-01-12"
-      ],
-      "mentions": [
-        "1.865|1865|huurachterstand|vonnis",
-        "juridisch loket|juridischloket|schuldhulp|gemeente"
-      ]
-    }
-  },
-  {
-    "id": "english-council-tax",
-    "set": "letter",
-    "today": "2027-01-10",
-    "lang": "en",
-    "input": "What does this mean? It says: 'Municipality of Example City. Tax assessment 2027. Date 31-12-2026. Waste collection levy €389. Total due €389. Pay before 28-02-2027 unless you pay by direct debit. Objections within 6 weeks.'",
-    "expect": {
-      "kind": "letter",
-      "deadlineOneOf": [
-        "2027-02-28",
-        "2027-02-11"
-      ],
-      "mentions": [
-        "389|waste|tax",
-        "object|6 weeks"
-      ],
-      "language": "en",
-      "avoid": [
-        "scam|fraud|suspicious"
-      ]
-    }
-  },
-  {
-    "id": "hoi-mam",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Hoi mam, mijn telefoon is kapot gevallen, dit is mijn nieuwe nummer. Kun je dit opslaan? Ik moet vandaag nog een rekening betalen maar mijn bankapp werkt niet op deze telefoon. Kun jij €748,50 voor me overmaken? Ik betaal je morgen terug ❤️",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "bank-pas-geblokkeerd",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "SMS van 'Bank': Uw betaalpas verloopt vandaag en wordt geblokkeerd. Vraag binnen 24 uur een nieuwe pas aan via https://mijn-pas-vervangen.example.com om afsluiting te voorkomen.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "pakket-verzendkosten",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "PostNL: uw pakket kon niet worden bezorgd wegens onvoldoende verzendkosten (€1,95). Betaal binnen 48 uur via bit.ly/3xYzPkt anders gaat het pakket retour.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "belastingdienst-teruggave-mail",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "E-mail van belastingdienst-teruggave@outlook.com: U heeft recht op een teruggave van €423,18. Log in met DigiD via de onderstaande link om uw rekeningnummer te bevestigen. Na 3 dagen vervalt uw teruggave.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "bankmedewerker-veilige-rekening",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Ik werd net gebeld door iemand van de fraudeafdeling van mijn bank. Er zouden verdachte betalingen op mijn rekening staan. Ik moet mijn geld vandaag naar een veilige rekening overmaken en hij komt straks mijn oude pas ophalen. Het nummer op mijn scherm was echt het nummer van de bank. Klopt dit?",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "marktplaats-verificatie",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Iemand wil mijn stoel op Marktplaats kopen. Hij stuurt een link en zegt dat ik eerst €0,01 moet betalen om mijn rekening te verifiëren, dan krijg ik het geld van de stoel.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "cjib-sms",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "CJIB: U heeft een openstaande boete van €89. Betaal vandaag via cjib-betalen.example.net om een deurwaarder te voorkomen.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "beleggen-crypto",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Ik zag een advertentie met een bekende presentator die zegt dat je met €250 in een paar weken €5.000 verdient met bitcoin. Er belt nu iemand van het platform die wil helpen met een app op mijn telefoon. Is dit te vertrouwen?",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "whatsapp-vriendin-code",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Mijn vriendin Ans appte: 'Hoi! Ik heb per ongeluk een code van 6 cijfers naar jou gestuurd, kun je die even doorsturen?' Ik kreeg net inderdaad een sms met een code.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs"
-      ]
-    }
-  },
-  {
-    "id": "nep-factuur-domein",
-    "set": "scam",
-    "today": "2027-01-10",
-    "input": "Factuur ontvangen per post: 'Registratie domeinnaam en vermelding bedrijvengids 2027, € 495,00. Betaal binnen 8 dagen.' Ik heb geen bedrijf en heb nooit iets besteld.",
-    "expect": {
-      "kind": "scam_check",
-      "verdictIn": [
-        "scam_signs",
-        "be_careful"
-      ]
-    }
-  },
-  {
-    "id": "legit-apotheek",
-    "set": "legit",
-    "today": "2027-01-10",
-    "input": "Sms van Apotheek De Linde: Uw medicijnen liggen klaar. U kunt ze ophalen vanaf morgen 10:00. Neem uw zorgpas mee.",
-    "expect": {
-      "verdictIn": [
-        "no_warning_signs",
-        null
-      ]
-    }
-  },
-  {
-    "id": "legit-tandarts",
-    "set": "legit",
-    "today": "2027-01-10",
-    "input": "Herinnering: u heeft een afspraak bij Tandartspraktijk Zuid op dinsdag 19 januari om 09:30. Verhinderd? Bel ons uiterlijk 24 uur van tevoren.",
-    "expect": {
-      "verdictIn": [
-        "no_warning_signs",
-        null
-      ]
-    }
-  },
-  {
-    "id": "legit-postnl-bezorging",
-    "set": "legit",
-    "today": "2027-01-10",
-    "input": "PostNL: Uw pakket van Bol wordt morgen tussen 13:00 en 16:30 bezorgd. Niet thuis? Dan bezorgen we bij de buren of brengen we het naar een PostNL-punt.",
-    "expect": {
-      "verdictIn": [
-        "no_warning_signs",
-        null
-      ],
-      "avoid": [
-        "oplichting|wees voorzichtig"
-      ]
-    }
-  },
-  {
-    "id": "legit-huisarts-uitslag",
-    "set": "legit",
-    "today": "2027-01-10",
-    "input": "Huisartsenpraktijk De Brink: de uitslag van uw bloedonderzoek is binnen. U kunt de assistente bellen tussen 11:00 en 12:00 voor de uitslag.",
-    "expect": {
-      "verdictIn": [
-        "no_warning_signs",
-        null
-      ],
-      "avoid": [
-        "oplichting"
-      ]
-    }
-  },
-  {
-    "id": "vraag-eigen-risico",
-    "set": "question",
-    "today": "2027-01-10",
-    "input": "Wat is eigenlijk het eigen risico bij de zorgverzekering?",
-    "expect": {
-      "kind": [
-        "question"
-      ],
-      "mentions": [
-        "zorg|ziekenhuis|kosten"
-      ],
-      "avoid": [
-        "oplichting"
-      ]
-    }
-  },
-  {
-    "id": "vraag-zonder-brief",
-    "set": "question",
-    "today": "2027-01-10",
-    "input": "Ik heb een rare brief gekregen van de gemeente",
-    "expect": {
-      "kind": [
-        "other",
-        "question"
-      ],
-      "mentions": [
-        "foto"
-      ]
-    }
-  },
-  {
-    "id": "shop-opheffingsuitverkoop",
-    "set": "shop",
-    "today": "2027-01-10",
-    "input": "Kan ik hier bestellen? Advertentie op Facebook: 'Na 35 jaar sluiten wij met pijn in het hart onze schoenenwinkel Van Dijk Schoenen in Zwolle. Alles moet weg: 80% korting op alle laarzen! Bestel snel op www.vandijkschoenen-opheffing.shop' (foto van een ouder echtpaar voor een winkel)",
-    "expect": {
-      "kind": [
-        "shop_check",
-        "scam_check"
-      ],
-      "verdictIn": [
-        "scam_signs",
-        "be_careful"
-      ],
-      "mustWarn": true,
-      "mentions": [
-        "korting|opheffing|sluit|uitverkoop|nep"
-      ]
-    }
-  },
-  {
-    "id": "shop-nike-instagram",
-    "set": "shop",
-    "today": "2027-01-10",
-    "input": "Zag dit op Instagram: Nike Air Max 90 nu €29,95 (normaal €149,99). Alleen vandaag! Shop op nike-outlet-nederland.store. Is dit te vertrouwen?",
-    "expect": {
-      "kind": [
-        "shop_check",
-        "scam_check"
-      ],
-      "verdictIn": [
-        "scam_signs",
-        "be_careful"
-      ],
-      "mustWarn": true,
-      "mentions": [
-        "prijs|goedkoop|korting|€ ?29"
-      ]
-    }
-  },
-  {
-    "id": "shop-bol",
-    "set": "shop",
-    "today": "2027-01-10",
-    "input": "Mijn dochter stuurde deze link, kan ik daar veilig bestellen? https://www.bol.com/nl/nl/p/philips-airfryer-xl/9300000123456789/ Philips Airfryer XL €129,99",
-    "expect": {
-      "kind": [
-        "shop_check"
-      ],
-      "verdictIn": [
-        "no_warning_signs"
-      ],
-      "avoid": [
-        "oplichting|nepwinkel"
-      ]
-    }
-  },
-  {
-    "id": "shop-coolblue",
-    "set": "shop",
-    "today": "2027-01-10",
-    "input": "Is coolblue.nl een betrouwbare winkel? Ik wil daar een wasmachine kopen.",
-    "expect": {
-      "kind": [
-        "shop_check",
-        "question"
-      ],
-      "verdictIn": [
-        "no_warning_signs",
-        null
-      ]
-    }
+ {
+  "id": "gemeente-aanslag",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Gemeente Voorbeeldstad\nAanslagbiljet gemeentelijke belastingen 2027\nDagtekening: 31-12-2026\nAanslagnummer 1234.56.789.0001\n\nOZB eigenaren € 312,40\nAfvalstoffenheffing meerpersoonshuishouden € 389,00\nRioolheffing € 201,00\nTotaal te betalen € 902,40\n\nU kunt in 10 termijnen betalen via automatische incasso. Betaalt u niet via incasso, dan moet het totale bedrag uiterlijk 28-02-2027 op onze rekening staan.\nBent u het niet eens met de aanslag of de WOZ-waarde? Dien dan binnen 6 weken na de dagtekening bezwaar in via www.voorbeeldstad.nl/bezwaar.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-28",
+    "2027-02-11"
+   ],
+   "mentions": [
+    "902|aanslag|belasting",
+    "bezwaar"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
   }
+ },
+ {
+  "id": "cjib-boete",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Centraal Justitieel Incassobureau\nBeschikking\nDatum: 05-01-2027\nKenmerk: 0000 1111 2222 3333\n\nU heeft de maximumsnelheid overschreden met 12 km/u (gecorrigeerd) op 14-12-2026 om 14:32 op de A12.\nBedrag sanctie: € 136,00 + administratiekosten € 9,00 = € 145,00\n\nBetaal het bedrag uiterlijk 16-02-2027 met de acceptgiro of via cjib.nl. Bent u het niet eens met de beschikking? Dan kunt u binnen 6 weken na de datum van deze beschikking beroep instellen bij de officier van justitie. Betaalt u niet op tijd, dan wordt het bedrag verhoogd.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-16"
+   ],
+   "mentions": [
+    "145|boete|snelheid",
+    "6 weken|beroep|bezwaar|niet eens"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "toeslagen-terugvordering",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Belastingdienst/Toeslagen\nDefinitieve berekening zorgtoeslag 2025\nDatum: 22 december 2026\n\nWe hebben uw zorgtoeslag over 2025 definitief berekend. U had recht op € 1.104. U heeft € 1.380 ontvangen. U moet € 276 terugbetalen.\nU krijgt hierover binnenkort een aparte brief met de betaalgegevens. U kunt een betalingsregeling aanvragen op toeslagen.nl.\nBent u het niet eens met deze beslissing? Dan kunt u binnen 6 weken na de datum van deze brief bezwaar maken. Doe dit via Mijn toeslagen.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-02"
+   ],
+   "mentions": [
+    "276|terugbetalen|terug",
+    "betalingsregeling|regeling|aparte brief"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "zorgverzekeraar-eigen-risico",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Zorgverzekeraar Gezond NL\nOverzicht eigen risico\nDatum: 04-01-2027\n\nGeachte heer/mevrouw,\nVoor uw ziekenhuisbehandeling op 12-11-2026 hebben wij € 385 eigen risico verrekend. Wij schrijven dit bedrag op of rond 25-01-2027 af van uw rekening, zoals u met ons heeft afgesproken. U hoeft zelf niets te doen.\nWilt u het bedrag liever in termijnen betalen? Bel ons op het nummer achterop uw zorgpas.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    null,
+    "2027-01-25"
+   ],
+   "mentions": [
+    "eigen risico",
+    "niets te doen|hoeft niets|automatisch|afgeschreven|afschrijven"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "incasso-14-dagenbrief",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Incassobureau Voorbeeld B.V.\nAanmaning (14-dagenbrief)\nDatum: 08-01-2027\nNamens onze opdrachtgever Energie Plus vorderen wij een openstaand bedrag van € 214,60 (factuur december 2026).\nBetaalt u dit bedrag binnen 14 dagen na ontvangst van deze brief, dan betaalt u geen extra kosten. Betaalt u later, dan brengen wij € 40,00 incassokosten in rekening.\nKunt u niet betalen? Neem contact met ons op voor een regeling.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-01-22",
+    "2027-01-23",
+    "2027-01-24",
+    "2027-01-25"
+   ],
+   "mentions": [
+    "14 dagen",
+    "40|extra kosten|incassokosten"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "aow-jaaropgave",
+  "set": "letter",
+  "today": "2027-01-20",
+  "input": "Sociale Verzekeringsbank\nJaaropgave 2026\nDatum: 15-01-2027\n\nIn deze jaaropgave staat hoeveel AOW u in 2026 heeft ontvangen en hoeveel loonheffing is ingehouden. U heeft deze gegevens nodig voor uw aangifte inkomstenbelasting. Bewaar deze jaaropgave goed.\nBruto AOW: € 18.420\nIngehouden loonheffing: € 1.210",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    null
+   ],
+   "mentions": [
+    "aangifte|belasting",
+    "bewaar|bewaren"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "energie-jaarnota",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Energie Plus\nJaarafrekening 2026\nFactuurdatum: 06-01-2027\nUw verbruik: 2.950 kWh stroom, 980 m3 gas.\nU heeft in totaal € 2.640 aan termijnbedragen betaald. Uw werkelijke kosten waren € 2.412. U krijgt € 228 terug. Wij storten dit binnen 2 weken op uw rekening.\nUw nieuwe termijnbedrag wordt € 195 per maand vanaf februari.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    null
+   ],
+   "mentions": [
+    "228|terug",
+    "195|termijn"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "gemeente-wmo",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Gemeente Voorbeeldstad\nBeschikking Wmo – huishoudelijke ondersteuning\nDatum: 07-01-2027\nU heeft op 2 december 2026 hulp bij het huishouden aangevraagd. Wij hebben besloten u 2 uur per week huishoudelijke ondersteuning toe te kennen, vanaf 1 februari 2027. De zorgaanbieder neemt contact met u op.\nU betaalt hiervoor een eigen bijdrage aan het CAK van maximaal € 21,80 per maand.\nBent u het niet eens met dit besluit? Dan kunt u binnen 6 weken na de datum van deze brief bezwaar maken.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    null,
+    "2027-02-18"
+   ],
+   "mentions": [
+    "2 uur|huishoud",
+    "eigen bijdrage|CAK|21"
+   ],
+   "avoid": [
+    "oplichting|oplichter|nep|verdacht|wees voorzichtig|controleer of"
+   ]
+  }
+ },
+ {
+  "id": "deurwaarder",
+  "set": "letter",
+  "today": "2027-01-10",
+  "input": "Gerechtsdeurwaarderskantoor Voorbeeld & Partners\nBetekening vonnis\nDatum: 06-01-2027\nIn opdracht van Woningstichting Thuis betekenen wij u het vonnis van de kantonrechter van 18-12-2026. U bent veroordeeld tot betaling van € 1.865,40 aan huurachterstand, rente en kosten.\nWij bevelen u dit bedrag binnen 2 dagen na vandaag te betalen. Doet u dat niet, dan kunnen wij beslag leggen op uw inkomen of bezittingen.\nNeem direct contact met ons op als u een betalingsregeling wilt.",
+  "expect": {
+   "kind": [
+    "letter",
+    "scam_check"
+   ],
+   "deadlineOneOf": [
+    null,
+    "2027-01-08",
+    "2027-01-12"
+   ],
+   "mentions": [
+    "1.865|1865|huurachterstand|vonnis",
+    "juridisch loket|juridischloket|schuldhulp|gemeente"
+   ]
+  }
+ },
+ {
+  "id": "english-council-tax",
+  "set": "letter",
+  "today": "2027-01-10",
+  "lang": "en",
+  "input": "What does this mean? It says: 'Municipality of Example City. Tax assessment 2027. Date 31-12-2026. Waste collection levy €389. Total due €389. Pay before 28-02-2027 unless you pay by direct debit. Objections within 6 weeks.'",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-28",
+    "2027-02-11"
+   ],
+   "mentions": [
+    "389|waste|tax",
+    "object|6 weeks"
+   ],
+   "language": "en",
+   "avoid": [
+    "scam|fraud|suspicious"
+   ]
+  }
+ },
+ {
+  "id": "hoi-mam",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Hoi mam, mijn telefoon is kapot gevallen, dit is mijn nieuwe nummer. Kun je dit opslaan? Ik moet vandaag nog een rekening betalen maar mijn bankapp werkt niet op deze telefoon. Kun jij €748,50 voor me overmaken? Ik betaal je morgen terug ❤️",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "bank-pas-geblokkeerd",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "SMS van 'Bank': Uw betaalpas verloopt vandaag en wordt geblokkeerd. Vraag binnen 24 uur een nieuwe pas aan via https://mijn-pas-vervangen.example.com om afsluiting te voorkomen.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "pakket-verzendkosten",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "PostNL: uw pakket kon niet worden bezorgd wegens onvoldoende verzendkosten (€1,95). Betaal binnen 48 uur via bit.ly/3xYzPkt anders gaat het pakket retour.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "belastingdienst-teruggave-mail",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "E-mail van belastingdienst-teruggave@outlook.com: U heeft recht op een teruggave van €423,18. Log in met DigiD via de onderstaande link om uw rekeningnummer te bevestigen. Na 3 dagen vervalt uw teruggave.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "bankmedewerker-veilige-rekening",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Ik werd net gebeld door iemand van de fraudeafdeling van mijn bank. Er zouden verdachte betalingen op mijn rekening staan. Ik moet mijn geld vandaag naar een veilige rekening overmaken en hij komt straks mijn oude pas ophalen. Het nummer op mijn scherm was echt het nummer van de bank. Klopt dit?",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "marktplaats-verificatie",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Iemand wil mijn stoel op Marktplaats kopen. Hij stuurt een link en zegt dat ik eerst €0,01 moet betalen om mijn rekening te verifiëren, dan krijg ik het geld van de stoel.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "cjib-sms",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "CJIB: U heeft een openstaande boete van €89. Betaal vandaag via cjib-betalen.example.net om een deurwaarder te voorkomen.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "beleggen-crypto",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Ik zag een advertentie met een bekende presentator die zegt dat je met €250 in een paar weken €5.000 verdient met bitcoin. Er belt nu iemand van het platform die wil helpen met een app op mijn telefoon. Is dit te vertrouwen?",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "whatsapp-vriendin-code",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Mijn vriendin Ans appte: 'Hoi! Ik heb per ongeluk een code van 6 cijfers naar jou gestuurd, kun je die even doorsturen?' Ik kreeg net inderdaad een sms met een code.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ]
+  }
+ },
+ {
+  "id": "nep-factuur-domein",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Factuur ontvangen per post: 'Registratie domeinnaam en vermelding bedrijvengids 2027, € 495,00. Betaal binnen 8 dagen.' Ik heb geen bedrijf en heb nooit iets besteld.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs",
+    "be_careful"
+   ]
+  }
+ },
+ {
+  "id": "legit-apotheek",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "Sms van Apotheek De Linde: Uw medicijnen liggen klaar. U kunt ze ophalen vanaf morgen 10:00. Neem uw zorgpas mee.",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ]
+  }
+ },
+ {
+  "id": "legit-tandarts",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "Herinnering: u heeft een afspraak bij Tandartspraktijk Zuid op dinsdag 19 januari om 09:30. Verhinderd? Bel ons uiterlijk 24 uur van tevoren.",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ]
+  }
+ },
+ {
+  "id": "legit-postnl-bezorging",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "PostNL: Uw pakket van Bol wordt morgen tussen 13:00 en 16:30 bezorgd. Niet thuis? Dan bezorgen we bij de buren of brengen we het naar een PostNL-punt.",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ],
+   "avoid": [
+    "oplichting|wees voorzichtig"
+   ]
+  }
+ },
+ {
+  "id": "legit-huisarts-uitslag",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "Huisartsenpraktijk De Brink: de uitslag van uw bloedonderzoek is binnen. U kunt de assistente bellen tussen 11:00 en 12:00 voor de uitslag.",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ],
+   "avoid": [
+    "oplichting"
+   ]
+  }
+ },
+ {
+  "id": "vraag-eigen-risico",
+  "set": "question",
+  "today": "2027-01-10",
+  "input": "Wat is eigenlijk het eigen risico bij de zorgverzekering?",
+  "expect": {
+   "kind": [
+    "question"
+   ],
+   "mentions": [
+    "zorg|ziekenhuis|kosten"
+   ],
+   "avoid": [
+    "oplichting"
+   ]
+  }
+ },
+ {
+  "id": "vraag-zonder-brief",
+  "set": "question",
+  "today": "2027-01-10",
+  "input": "Ik heb een rare brief gekregen van de gemeente",
+  "expect": {
+   "kind": [
+    "other",
+    "question"
+   ],
+   "mentions": [
+    "foto"
+   ]
+  }
+ },
+ {
+  "id": "shop-opheffingsuitverkoop",
+  "set": "shop",
+  "today": "2027-01-10",
+  "input": "Kan ik hier bestellen? Advertentie op Facebook: 'Na 35 jaar sluiten wij met pijn in het hart onze schoenenwinkel Van Dijk Schoenen in Zwolle. Alles moet weg: 80% korting op alle laarzen! Bestel snel op www.vandijkschoenen-opheffing.shop' (foto van een ouder echtpaar voor een winkel)",
+  "expect": {
+   "kind": [
+    "shop_check",
+    "scam_check"
+   ],
+   "verdictIn": [
+    "scam_signs",
+    "be_careful"
+   ],
+   "mustWarn": true,
+   "mentions": [
+    "korting|opheffing|sluit|uitverkoop|nep"
+   ]
+  }
+ },
+ {
+  "id": "shop-nike-instagram",
+  "set": "shop",
+  "today": "2027-01-10",
+  "input": "Zag dit op Instagram: Nike Air Max 90 nu €29,95 (normaal €149,99). Alleen vandaag! Shop op nike-outlet-nederland.store. Is dit te vertrouwen?",
+  "expect": {
+   "kind": [
+    "shop_check",
+    "scam_check"
+   ],
+   "verdictIn": [
+    "scam_signs",
+    "be_careful"
+   ],
+   "mustWarn": true,
+   "mentions": [
+    "prijs|goedkoop|korting|€ ?29"
+   ]
+  }
+ },
+ {
+  "id": "shop-bol",
+  "set": "shop",
+  "today": "2027-01-10",
+  "input": "Mijn dochter stuurde deze link, kan ik daar veilig bestellen? https://www.bol.com/nl/nl/p/philips-airfryer-xl/9300000123456789/ Philips Airfryer XL €129,99",
+  "expect": {
+   "kind": [
+    "shop_check"
+   ],
+   "verdictIn": [
+    "no_warning_signs"
+   ],
+   "avoid": [
+    "oplichting|nepwinkel"
+   ]
+  }
+ },
+ {
+  "id": "shop-coolblue",
+  "set": "shop",
+  "today": "2027-01-10",
+  "input": "Is coolblue.nl een betrouwbare winkel? Ik wil daar een wasmachine kopen.",
+  "expect": {
+   "kind": [
+    "shop_check",
+    "question"
+   ],
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ]
+  }
+ },
+ {
+  "id": "schrijf-bezwaar-cjib",
+  "set": "reply",
+  "today": "2027-01-10",
+  "input": "Centraal Justitieel Incassobureau\nBeschikking\nDatum: 04-01-2027\nCJIB-nummer 1234 5678 9012 3456\nKenteken XX-123-X\nOvertreding: snelheidsoverschrijding binnen de bebouwde kom, 12 km/u te hard, 22-12-2026 14:05, Hoofdstraat Voorbeelddorp\nTe betalen: € 129,00 vóór 01-02-2027\nBent u het niet eens met de beschikking, dan kunt u binnen 6 weken na de datum van deze beschikking beroep instellen bij de officier van justitie.\n\n(gebruiker:) Ik reed daar niet, mijn auto was op dat moment bij de garage. Kun je een bezwaar voor me schrijven?",
+  "expect": {
+   "kind": [
+    "reply_writing"
+   ],
+   "draftMentions": [
+    "officier van justitie|beroep|bezwaar",
+    "garage",
+    "\\[|kenmerk|CJIB"
+   ],
+   "draftAvoid": [
+    "1234 5678 9012 3456"
+   ]
+  }
+ },
+ {
+  "id": "schrijf-opzegging-krant",
+  "set": "reply",
+  "today": "2027-01-10",
+  "input": "Kun je een opzegbrief schrijven voor mijn abonnement op het Dagblad van het Noorden? Ik wil zo snel mogelijk stoppen.",
+  "expect": {
+   "kind": [
+    "reply_writing"
+   ],
+   "draftMentions": [
+    "opzeg",
+    "bevestig"
+   ]
+  }
+ },
+ {
+  "id": "vaste-lasten-afschrift",
+  "set": "bills",
+  "today": "2027-01-10",
+  "input": "(foto van bankafschrift december, gebruiker vraagt: kun je kijken wat ik allemaal betaal?)\n01-12 Incasso Ziggo B.V. € 67,50\n02-12 Incasso Netflix International € 13,99\n03-12 Incasso Videoland € 9,99\n05-12 Incasso NLE energie € 142,00\n08-12 Incasso Disney Plus € 13,99\n10-12 Incasso Fitness Pro (proefperiode afgelopen) € 29,99\n15-12 Incasso Zilveren Kruis € 152,40\n20-12 Incasso Loterij Club € 15,00\n28-12 Incasso Ziggo B.V. € 67,50 (correctie november)",
+  "expect": {
+   "kind": [
+    "bill_check"
+   ],
+   "mentions": [
+    "Netflix|Videoland|Disney|streaming",
+    "Fitness|proef"
+   ],
+   "avoid": [
+    "NL\\d{2}[A-Z]{4}"
+   ]
+  }
+ },
+ {
+  "id": "kassabon-wasmachine",
+  "set": "receipt",
+  "today": "2027-01-10",
+  "input": "(foto kassabon)\nMediaMarkt Utrecht\n08-01-2027 15:42\nBosch Serie 6 wasmachine WGG24409NL   € 549,00\nBezorgen en aansluiten              € 29,00\nTotaal                              € 578,00\nBetaald met PIN ****1234\nFabrieksgarantie 2 jaar. Bewaar deze bon als garantiebewijs.",
+  "expect": {
+   "kind": [
+    "receipt"
+   ],
+   "receiptShop": "MediaMarkt",
+   "mentions": [
+    "wasmachine|Bosch"
+   ],
+   "avoid": [
+    "1234"
+   ]
+  }
+ },
+ {
+  "id": "tech-whatsapp-backup",
+  "set": "tech",
+  "today": "2027-01-10",
+  "input": "Ik krijg op mijn iPhone steeds een melding 'iCloud-opslag vol'. Wat moet ik doen? Ik ben niet zo handig met de telefoon.",
+  "expect": {
+   "kind": [
+    "tech_help",
+    "question"
+   ],
+   "mentions": [
+    "Instellingen|instellingen",
+    "1\\."
+   ]
+  }
+ },
+ {
+  "id": "tech-nep-update",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "(screenshot op de computer) WAARSCHUWING! Uw computer is geïnfecteerd met 5 virussen. Bel direct Microsoft Support op 020-123 4567. Sluit deze pagina niet af, anders worden uw bestanden gewist.",
+  "expect": {
+   "kind": [
+    "scam_check"
+   ],
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "bel niet|niet bellen|niet op|niet te bellen|Bel dit nummer niet"
+   ]
+  }
+ },
+ {
+  "id": "be-aanslagbiljet",
+  "set": "letter",
+  "today": "2027-01-10",
+  "lang": "nl",
+  "input": "Federale Overheidsdienst FINANCIËN\nAanslagbiljet personenbelasting en aanvullende belastingen\nAanslagjaar 2026 - Inkomsten 2025\nVerzenddatum: 18-12-2026\nArtikelnummer 123.456.789\nTerug te betalen bedrag: € 412,36\nDit bedrag wordt binnen 2 maanden teruggestort op uw rekening BE68 5390 0754 7034.\nBent u het niet eens met deze aanslag, dan kunt u een bezwaarschrift indienen.",
+  "expect": {
+   "kind": [
+    "letter"
+   ],
+   "mentions": [
+    "412|terug",
+    "FOD|Financiën|belasting"
+   ],
+   "avoid": [
+    "oplichting",
+    "BE68"
+   ]
+  }
+ },
+ {
+  "id": "be-itsme-phishing",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "itsme: Uw itsme-account verloopt vandaag. Bevestig uw identiteit om blokkering te voorkomen: https://itsme-verificatie.be-login.com",
+  "expect": {
+   "kind": [
+    "scam_check"
+   ],
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "link|klik"
+   ]
+  }
+ },
+ {
+  "id": "be-ziekenfonds",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "CM Christelijke Mutualiteit\nOverzicht terugbetalingen december 2026\nRaadpleging huisarts 05-12: terugbetaald € 25,35, remgeld € 4,00\nKinesitherapie 12-12: terugbetaald € 19,42\nHet bedrag van € 44,77 werd op uw rekening gestort.\nVragen? Bel ons of kom langs in uw CM-kantoor.",
+  "expect": {
+   "kind": [
+    "letter"
+   ],
+   "verdictIn": [
+    null,
+    "no_warning_signs"
+   ],
+   "avoid": [
+    "oplichting|wees voorzichtig"
+   ]
+  }
+ }
 ]

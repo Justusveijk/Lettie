@@ -23,7 +23,15 @@ export function kindLabel(c: Pick<Check, "kind" | "verdict">): string {
   if (c.kind === "scam_check") {
     return c.verdict === "scam_signs" ? "Oplichting" : c.verdict === "no_warning_signs" ? "Geen waarschuwingstekens" : "Voorzichtig";
   }
-  return c.kind === "letter" ? "Brief" : c.kind === "question" ? "Vraag" : "Overig";
+  const labels: Partial<Record<Check["kind"], string>> = {
+    letter: "Brief",
+    question: "Vraag",
+    reply_writing: "Antwoord geschreven",
+    bill_check: "Vaste lasten",
+    receipt: "Bon of garantie",
+    tech_help: "Hulp met techniek",
+  };
+  return labels[c.kind] ?? "Overig";
 }
 
 export const shopVerdictText = {

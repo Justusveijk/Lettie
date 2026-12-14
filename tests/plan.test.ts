@@ -120,7 +120,7 @@ describe("a taste of the paid features", () => {
     await handleInbound(ctx.deps, text(NL, "a.nl?"));
     await handleInbound(ctx.deps, text(NL, "WIS ALLES"));
     await consented(ctx);
-    expect((await entitlement(ctx.store, await userOf(ctx))).tasteLeft).toEqual({ reminder: true, shop: false, family: true });
+    expect((await entitlement(ctx.store, await userOf(ctx))).tasteLeft).toMatchObject({ reminder: true, shop: false, family: true, reply: true });
   });
 });
 
