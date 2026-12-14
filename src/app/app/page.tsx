@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { config } from "@/lib/config";
-import { freeLeft, isPaying } from "@/lib/web/ask";
 import { getWebDeps } from "@/lib/web/deps";
+import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
 import { greeting, kindLabel, shortDate, whenText } from "./_components/format";
 import { KindBadge } from "./_components/kind-badge";
+import { OutOfFreeCard } from "./_components/upgrade";
 
 export const metadata = { title: "Vraag Lettie" };
 
@@ -13,12 +13,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const user = await requireUser();
   const { nieuw } = await searchParams;
   const deps = getWebDeps();
-  const [paying, checks, reminders] = await Promise.all([
-    isPaying(deps, user),
+  const [plan, checks, reminders] = await Promise.all([
+    planView(user),
     deps.store.listChecks(user.id, 3),
     deps.store.listReminders(user.id),
   ]);
-  const left = await freeLeft(deps, user);
+  const { paying, freeLeftThisMonth: left } = plan;
   const blocked = !paying && left === 0;
   const upcoming = reminders.slice(0, 3);
 
@@ -36,24 +36,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       </h1>
       <p className="lapp-lede">Waar kan Lettie u mee helpen?</p>
 
-      {blocked ? (
-        <div className="lcard">
-          <h2 style={{ marginTop: 0 }}>Uw {config.freeChecks} gratis vragen zijn op</h2>
-          <p>Fijn dat Lettie kon helpen. Met het gezinsabonnement stelt u onbeperkt vragen, samen met uw familie.</p>
-          <Link className="lbtn wide" href="/app/abonnement">
-            Bekijk het abonnement
-          </Link>
-          <p className="hint">Of vraag uw zoon, dochter of kleinkind om het voor u te regelen.</p>
-        </div>
-      ) : (
-        <>
-          <Composer voiceAvailable={!!deps.transcriber} />
-          {!paying && (
-            <p className="hint" style={{ marginTop: "-0.25rem" }}>
-              U heeft nog {left} gratis {left === 1 ? "vraag" : "vragen"}.
-            </p>
-          )}
-        </>
+      {blocked && <OutOfFreeCard plan={plan} />}
+      {/* Help after a scam is always free, so the composer stays, also when the free questions are used. */}
+      <Composer voiceAvailable={!!deps.transcriber} />
+      {!paying && (
+        <p className="hint" style={{ marginTop: "-0.25rem" }}>
+          {blocked
+            ? "Bent u opgelicht? Vertel Lettie wat er gebeurde. Daar helpt ze altijd gratis mee."
+            : `U heeft deze maand nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}. Op ${plan.resetsOnText} krijgt u er weer ${plan.freeLimit}.`}
+        </p>
       )}
 
       {upcoming.length > 0 && (

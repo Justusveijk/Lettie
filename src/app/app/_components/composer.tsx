@@ -169,6 +169,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         return;
       }
       if (json.status === "paywall") {
+        setError("Uw gratis vragen van deze maand zijn op. Kijk hierboven wat u kunt doen.");
         router.refresh();
         setBusy(null);
         return;

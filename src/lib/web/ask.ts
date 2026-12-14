@@ -1,7 +1,9 @@
 import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
-import { claimAiBudget, claimFreeCheck, freeKeyFor, withinLimit } from "../limits";
+import { claimAiBudget, claimFreeCheck, withinLimit } from "../limits";
+import { t } from "../i18n";
+import { entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
 import { newId, redact } from "../privacy";
 import { isIsoDate, todayIn } from "../time";
 import type { Check, ThreadTurn, User } from "../types";
@@ -29,13 +31,7 @@ export type AskResult =
 
 export async function isPaying(deps: WebDeps, user: User): Promise<boolean> {
   if (!user.familyId) return false;
-  const family = await deps.store.getFamily(user.familyId);
-  return family?.status === "active" || family?.status === "past_due";
-}
-
-/** Free questions left this month, from the monthly ledger (it resets on the 1st; user.freeUsed may be stale). */
-export async function freeLeft(deps: WebDeps, user: User, now = new Date()): Promise<number> {
-  return Math.max(0, config.freeChecks - (await deps.store.peekLimit(freeKeyFor(user, now))));
+  return familyPays(await deps.store.getFamily(user.familyId));
 }
 
 function toPage(file: Upload): AnalysisPage | null {
@@ -53,6 +49,11 @@ function toInput(text: string, files: Upload[]): AnalysisInput | { invalid: "fil
   const ok = pages as AnalysisPage[];
   if (ok.length === 1) return ok[0].type === "pdf" ? { type: "pdf", data: ok[0].data, caption } : { ...ok[0], caption };
   return { type: "pages", pages: ok, caption };
+}
+
+/** Free questions left this month (from the monthly ledger, so it resets on the 1st). */
+export async function freeLeft(deps: WebDeps, user: User, now = deps.now?.() ?? new Date()): Promise<number> {
+  return (await entitlement(deps.store, user, now)).freeLeftThisMonth;
 }
 
 /** `files`: one photo or PDF, or up to MAX_PAGES pages of the same letter. */
@@ -73,15 +74,41 @@ export async function askLettie(
   const input = toInput(text, files);
   if ("invalid" in input) return { status: "invalid", reason: input.invalid };
 
+  const now = deps.now?.() ?? new Date();
+  // Already scammed? Help is always free, also past the monthly limit, and needs no AI (same as WhatsApp).
+  if (text && isScamAftermath(text)) {
+    // The steps are always the same: reuse today's answer rather than store a new one each time.
+    const summary = user.lang === "en" ? "Help after a scam" : "Hulp na oplichting";
+    const recent = (await deps.store.listChecks(user.id, 20)).find(
+      (c) => c.summary === summary && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
+    );
+    if (recent) return { status: "ok", check: recent };
+    const check = await deps.store.createCheck({
+      id: newId(),
+      userId: user.id,
+      kind: "question",
+      verdict: null,
+      summary,
+      deadline: null,
+      deadlineWhat: null,
+      createdAt: now.toISOString(),
+      channel: "web",
+      reply: t(user.lang).aftermath,
+      thread: [],
+    });
+    deps.log?.("aftermath_help", { channel: "web" });
+    return { status: "ok", check };
+  }
+
   const paying = await isPaying(deps, user);
   // Free checks: claimed up front (atomic), on a ledger that survives deleting the account,
   // and capped per network address so new email addresses don't mean endless free checks.
   let freeKey: string | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(deps.store, user, deps.now?.() ?? new Date());
+    const gate = await claimFreeCheck(deps.store, user, now);
     if (!gate.allowed) {
-      if (user.freeUsed !== config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
+      if (user.freeUsed < config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
       return { status: "paywall" };
     }
     freeKey = gate.key;
@@ -101,7 +128,6 @@ export async function askLettie(
     return { status: "busy", reason: budget === "service_day" ? "service_busy" : "too_many_today" };
   }
 
-  const now = deps.now?.() ?? new Date();
   const today = todayIn(now);
   let analysis: Analysis;
   try {
@@ -122,6 +148,13 @@ export async function askLettie(
       : null;
 
   const verdict = analysis.kind === "scam_check" || analysis.kind === "shop_check" ? (analysis.verdict ?? "be_careful") : null;
+  // Shop checks are paid, with one free try. A clear fake-shop warning is always given in full.
+  let reply = safeReply(analysis.reply, verdict);
+  if (analysis.kind === "shop_check" && verdict) {
+    const mode = await shopAnswer(deps.store, user, paying, verdict);
+    if (mode === "teaser") reply = t(user.lang).shopTeaser(`${config.baseUrl}/app/abonnement`);
+    if (mode === "taste") reply += `\n\n${t(user.lang).shopTaste}`;
+  }
   const check = await deps.store.createCheck({
     id: newId(),
     userId: user.id,
@@ -132,11 +165,12 @@ export async function askLettie(
     deadlineWhat: deadline ? redact(deadline.what).slice(0, 120) : null,
     createdAt: now.toISOString(),
     channel: "web",
-    reply: safeReply(analysis.reply, verdict),
+    reply,
     thread: [],
   });
 
   // Same rule as WhatsApp: unreadable photos ("other") are free.
+  // user.freeUsed only mirrors the monthly ledger.
   if (!paying && analysis.kind !== "other") await deps.store.updateUser(user.id, { freeUsed: freeCount });
   else await refundFree();
   deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length });
