@@ -119,7 +119,7 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
     lang: "nl",
     // The sign-in form asks for agreement before a code is sent.
     consentAt: t.toISOString(),
-    freeUsed: await freeUsedBefore(deps.store, { email }),
+    freeUsed: await freeUsedBefore(deps.store, { email }, t),
     familyId: null,
     remindersOff: false,
     lastInboundAt: null,
