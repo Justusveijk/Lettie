@@ -55,5 +55,5 @@ export function image(from: string, mediaId: string): InboundMessage {
 }
 
 export function bodies(out: Outbound[]): string[] {
-  return out.map((o) => (o.type === "template" ? `template:${o.name}` : o.body));
+  return out.map((o) => (o.type === "template" ? `template:${o.name}` : o.type === "image" ? (o.caption ?? `image:${o.link}`) : o.body));
 }

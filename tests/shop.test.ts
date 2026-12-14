@@ -37,8 +37,10 @@ describe("shop checks", () => {
     ctx.wa.drain();
     ctx.analyzer.next = { kind: "shop_check", verdict: "be_careful", reply: "De website is pas 3 weken oud.", shop: { name: "X", domain: "x.shop" } };
     await handleInbound(ctx.deps, text(NL, "Kan ik bestellen bij x.shop?"));
-    const body = bodies(ctx.wa.drain())[0];
-    expect(body.startsWith("⚠️ Wees voorzichtig met deze winkel")).toBe(true);
+    const out = ctx.wa.drain();
+    expect(out[0]).toMatchObject({ type: "image", link: "http://localhost:3000/cards/nl-careful.png" });
+    const body = bodies(out)[0];
+    expect(body.startsWith("*Wees voorzichtig met deze winkel*")).toBe(true);
     expect(body).toContain("betaal achteraf");
     const checks = [...ctx.store.checks.values()];
     expect(checks[0]).toMatchObject({ kind: "shop_check", verdict: "be_careful" });

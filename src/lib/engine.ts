@@ -8,7 +8,7 @@ import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "./time";
-import type { Family, InboundMessage, Outbound, User } from "./types";
+import type { Family, InboundMessage, Outbound, ScamVerdict, User } from "./types";
 import type { WhatsAppClient } from "./whatsapp/client";
 
 export interface Deps {
@@ -184,11 +184,22 @@ function isContent(msg: InboundMessage): boolean {
   return ["text", "image", "document", "audio"].includes(msg.kind);
 }
 
+/** Lettie's own picture cards (public/cards, made with `npm run cards`), shown instead of emoji. */
+export type CardName = "scam" | "shop_scam" | "careful" | "ok" | "welcome";
+export function cardUrl(lang: Lang, card: CardName): string {
+  return `${config.baseUrl}/cards/${lang}-${card}.png`;
+}
+export function verdictCard(kind: string, verdict: ScamVerdict): CardName {
+  if (verdict === "scam_signs") return kind === "shop_check" ? "shop_scam" : "scam";
+  return verdict === "be_careful" ? "careful" : "ok";
+}
+
 async function sendWelcome(deps: Deps, user: User, prefix?: string) {
   const m = t(user.lang);
   await deps.wa.send({
     type: "buttons",
     to: user.phone,
+    headerImage: cardUrl(user.lang, "welcome"),
     body: `${prefix ? `${prefix}\n\n` : ""}${m.welcome(config.freeChecks)}`,
     buttons: [
       { id: BTN.consentYes, title: m.consentYes },
@@ -321,6 +332,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   if (check.verdict === "be_careful") body += `\n\n${shop ? ml.shopFooter : ml.scamFooter}`;
   if (counts && user.freeUsed === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
+  // With a verdict, Lettie's card goes on top as a picture (caption = the answer when it fits).
+  const card = check.verdict ? cardUrl(lang, verdictCard(check.kind, check.verdict)) : null;
   const out: Outbound[] = [];
   if (deadline && !user.remindersOff) {
     const buttons = [
@@ -328,8 +341,9 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
       { id: BTN.noRemind, title: ml.noThanksButton },
     ];
     if (body.length <= 1024) {
-      out.push({ type: "buttons", to: user.phone, body, buttons });
+      out.push({ type: "buttons", to: user.phone, body, buttons, ...(card ? { headerImage: card } : {}) });
     } else {
+      if (card) out.push({ type: "image", to: user.phone, link: card });
       out.push({ type: "text", to: user.phone, body });
       out.push({
         type: "buttons",
@@ -338,7 +352,10 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
         buttons,
       });
     }
+  } else if (card && body.length <= 1024) {
+    out.push({ type: "image", to: user.phone, link: card, caption: body });
   } else {
+    if (card) out.push({ type: "image", to: user.phone, link: card });
     out.push({ type: "text", to: user.phone, body });
   }
   for (const o of out) await wa.send(o);
