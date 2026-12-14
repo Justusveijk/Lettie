@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Check, Family, InboundMessage, Reminder, User } from "../types";
-import type { InboundStatus, Store } from "./types";
+import type { InboundStatus, LoginToken, Store, WebSession } from "./types";
 
 /* Row <-> object mapping. Column names are snake_case in Postgres. */
 
@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 
 const userFromRow = (r: Row): User => ({
   id: r.id as string,
-  phone: r.phone as string,
+  phone: (r.phone as string) ?? "", // web-only users have no phone
   lang: r.lang as User["lang"],
   consentAt: (r.consent_at as string) ?? null,
   freeUsed: r.free_used as number,
@@ -17,6 +17,10 @@ const userFromRow = (r: Row): User => ({
   lastInboundAt: (r.last_inbound_at as string) ?? null,
   pendingMessage: (r.pending_message as InboundMessage) ?? null,
   createdAt: r.created_at as string,
+  email: (r.email as string) ?? null,
+  name: (r.name as string) ?? null,
+  shareWithFamily: (r.share_with_family as boolean) ?? false,
+  managedByFamily: (r.managed_by_family as boolean) ?? false,
 });
 
 const userToRow = (u: Partial<User>): Row => {
@@ -31,8 +35,14 @@ const userToRow = (u: Partial<User>): Row => {
     lastInboundAt: "last_inbound_at",
     pendingMessage: "pending_message",
     createdAt: "created_at",
+    email: "email",
+    name: "name",
+    shareWithFamily: "share_with_family",
+    managedByFamily: "managed_by_family",
   };
-  return remap(u, map);
+  const row = remap(u, map);
+  if (row.phone === "") row.phone = null;
+  return row;
 };
 
 const familyFromRow = (r: Row): Family => ({
@@ -69,7 +79,25 @@ const checkFromRow = (r: Row): Check => ({
   deadline: (r.deadline as string) ?? null,
   deadlineWhat: (r.deadline_what as string) ?? null,
   createdAt: r.created_at as string,
+  channel: (r.channel as Check["channel"]) ?? "whatsapp",
+  reply: (r.reply as string) ?? null,
+  thread: (r.thread as Check["thread"]) ?? [],
 });
+
+const checkToRow = (c: Partial<Check>): Row =>
+  remap(c, {
+    id: "id",
+    userId: "user_id",
+    kind: "kind",
+    verdict: "verdict",
+    summary: "summary",
+    deadline: "deadline",
+    deadlineWhat: "deadline_what",
+    createdAt: "created_at",
+    channel: "channel",
+    reply: "reply",
+    thread: "thread",
+  });
 
 const reminderFromRow = (r: Row): Reminder => ({
   id: r.id as string,
@@ -80,7 +108,61 @@ const reminderFromRow = (r: Row): Reminder => ({
   deadline: r.deadline as string,
   sentAt: (r.sent_at as string) ?? null,
   createdAt: r.created_at as string,
+  channel: (r.channel as Reminder["channel"]) ?? "whatsapp",
+  doneAt: (r.done_at as string) ?? null,
 });
+
+const reminderToRow = (r: Partial<Reminder>): Row =>
+  remap(r, {
+    id: "id",
+    userId: "user_id",
+    checkId: "check_id",
+    dueAt: "due_at",
+    what: "what",
+    deadline: "deadline",
+    sentAt: "sent_at",
+    createdAt: "created_at",
+    channel: "channel",
+    doneAt: "done_at",
+  });
+
+const sessionFromRow = (r: Row): WebSession => ({
+  id: r.id as string,
+  userId: r.user_id as string,
+  createdAt: r.created_at as string,
+  expiresAt: r.expires_at as string,
+});
+
+const tokenFromRow = (r: Row): LoginToken => ({
+  id: r.id as string,
+  secretHash: r.secret_hash as string,
+  kind: r.kind as LoginToken["kind"],
+  email: (r.email as string) ?? null,
+  userId: (r.user_id as string) ?? null,
+  familyId: (r.family_id as string) ?? null,
+  name: (r.name as string) ?? null,
+  createdBy: (r.created_by as string) ?? null,
+  attempts: r.attempts as number,
+  expiresAt: r.expires_at as string,
+  usedAt: (r.used_at as string) ?? null,
+  createdAt: r.created_at as string,
+});
+
+const tokenToRow = (t: Partial<LoginToken>): Row =>
+  remap(t, {
+    id: "id",
+    secretHash: "secret_hash",
+    kind: "kind",
+    email: "email",
+    userId: "user_id",
+    familyId: "family_id",
+    name: "name",
+    createdBy: "created_by",
+    attempts: "attempts",
+    expiresAt: "expires_at",
+    usedAt: "used_at",
+    createdAt: "created_at",
+  });
 
 function remap<T extends object>(obj: Partial<T>, map: Record<keyof T, string>): Row {
   const out: Row = {};
@@ -134,6 +216,7 @@ export class SupabaseStore implements Store {
   }
 
   async getUserByPhone(phone: string) {
+    if (!phone) return null;
     const row = must(await this.db.from("users").select("*").eq("phone", phone).maybeSingle()) as Row | null;
     return row ? userFromRow(row) : null;
   }
@@ -161,8 +244,9 @@ export class SupabaseStore implements Store {
   async deleteUserData(userId: string) {
     const user = await this.getUser(userId);
     if (!user) return;
-    must(await this.db.from("inbound_messages").delete().eq("phone", user.phone));
-    // checks and reminders cascade
+    if (user.phone) must(await this.db.from("inbound_messages").delete().eq("phone", user.phone));
+    if (user.email) must(await this.db.from("login_tokens").delete().eq("email", user.email));
+    // checks, reminders, web sessions and sign-in links cascade
     must(await this.db.from("users").delete().eq("id", userId));
   }
 
@@ -194,17 +278,7 @@ export class SupabaseStore implements Store {
   }
 
   async createCheck(check: Check) {
-    const row = {
-      id: check.id,
-      user_id: check.userId,
-      kind: check.kind,
-      verdict: check.verdict,
-      summary: check.summary,
-      deadline: check.deadline,
-      deadline_what: check.deadlineWhat,
-      created_at: check.createdAt,
-    };
-    return checkFromRow(must(await this.db.from("checks").insert(row).select().single()) as Row);
+    return checkFromRow(must(await this.db.from("checks").insert(checkToRow(check)).select().single()) as Row);
   }
   async getCheck(id: string) {
     const row = must(await this.db.from("checks").select("*").eq("id", id).maybeSingle()) as Row | null;
@@ -212,23 +286,14 @@ export class SupabaseStore implements Store {
   }
 
   async createReminder(r: Reminder) {
-    const row = {
-      id: r.id,
-      user_id: r.userId,
-      check_id: r.checkId,
-      due_at: r.dueAt,
-      what: r.what,
-      deadline: r.deadline,
-      sent_at: r.sentAt,
-      created_at: r.createdAt,
-    };
-    return reminderFromRow(must(await this.db.from("reminders").insert(row).select().single()) as Row);
+    return reminderFromRow(must(await this.db.from("reminders").insert(reminderToRow(r)).select().single()) as Row);
   }
   async dueReminders(now: Date, limit: number) {
     const rows = must(
       await this.db
         .from("reminders")
         .select("*")
+        .eq("channel", "whatsapp")
         .is("sent_at", null)
         .lte("due_at", now.toISOString())
         .order("due_at")
@@ -238,5 +303,117 @@ export class SupabaseStore implements Store {
   }
   async markReminderSent(id: string, sentAt: Date) {
     must(await this.db.from("reminders").update({ sent_at: sentAt.toISOString() }).eq("id", id));
+  }
+
+  // ---------------- web app ----------------
+  async getUserByEmail(email: string) {
+    const row = must(
+      await this.db.from("users").select("*").eq("email", email.toLowerCase()).maybeSingle(),
+    ) as Row | null;
+    return row ? userFromRow(row) : null;
+  }
+  async listChecks(userId: string, limit: number) {
+    const rows = must(
+      await this.db.from("checks").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit),
+    ) as Row[];
+    return rows.map(checkFromRow);
+  }
+  async updateCheck(id: string, patch: Partial<Check>) {
+    return checkFromRow(must(await this.db.from("checks").update(checkToRow(patch)).eq("id", id).select().single()) as Row);
+  }
+  async listReminders(userId: string, opts?: { includeDone?: boolean }) {
+    const open = must(
+      await this.db.from("reminders").select("*").eq("user_id", userId).is("done_at", null).order("deadline"),
+    ) as Row[];
+    const done = opts?.includeDone
+      ? (must(
+          await this.db
+            .from("reminders")
+            .select("*")
+            .eq("user_id", userId)
+            .not("done_at", "is", null)
+            .order("done_at", { ascending: false })
+            .limit(20),
+        ) as Row[])
+      : [];
+    return [...open, ...done].map(reminderFromRow);
+  }
+  async getReminder(id: string) {
+    const row = must(await this.db.from("reminders").select("*").eq("id", id).maybeSingle()) as Row | null;
+    return row ? reminderFromRow(row) : null;
+  }
+  async updateReminder(id: string, patch: Partial<Reminder>) {
+    return reminderFromRow(
+      must(await this.db.from("reminders").update(reminderToRow(patch)).eq("id", id).select().single()) as Row,
+    );
+  }
+  async deleteReminder(id: string) {
+    must(await this.db.from("reminders").delete().eq("id", id));
+  }
+  async dueWebReminders(now: Date, limit: number) {
+    const rows = must(
+      await this.db
+        .from("reminders")
+        .select("*")
+        .eq("channel", "web")
+        .is("sent_at", null)
+        .is("done_at", null)
+        .lte("due_at", now.toISOString())
+        .order("due_at")
+        .limit(limit),
+    ) as Row[];
+    return rows.map(reminderFromRow);
+  }
+
+  async createSession(s: WebSession) {
+    must(
+      await this.db
+        .from("web_sessions")
+        .insert({ id: s.id, user_id: s.userId, created_at: s.createdAt, expires_at: s.expiresAt }),
+    );
+  }
+  async getSession(id: string) {
+    const row = must(await this.db.from("web_sessions").select("*").eq("id", id).maybeSingle()) as Row | null;
+    return row ? sessionFromRow(row) : null;
+  }
+  async deleteSession(id: string) {
+    must(await this.db.from("web_sessions").delete().eq("id", id));
+  }
+
+  async createLoginToken(t: LoginToken) {
+    must(await this.db.from("login_tokens").insert(tokenToRow(t)));
+  }
+  async getLoginTokenByHash(secretHash: string) {
+    const row = must(
+      await this.db.from("login_tokens").select("*").eq("secret_hash", secretHash).maybeSingle(),
+    ) as Row | null;
+    return row ? tokenFromRow(row) : null;
+  }
+  async updateLoginToken(id: string, patch: Partial<LoginToken>) {
+    must(await this.db.from("login_tokens").update(tokenToRow(patch)).eq("id", id));
+  }
+  async latestEmailCode(email: string) {
+    const row = must(
+      await this.db
+        .from("login_tokens")
+        .select("*")
+        .eq("kind", "email_code")
+        .eq("email", email)
+        .is("used_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ) as Row | null;
+    return row ? tokenFromRow(row) : null;
+  }
+  async countEmailCodes(email: string, since: Date) {
+    const res = await this.db
+      .from("login_tokens")
+      .select("id", { count: "exact", head: true })
+      .eq("kind", "email_code")
+      .eq("email", email)
+      .gte("created_at", since.toISOString());
+    if (res.error) throw new Error(res.error.message);
+    return res.count ?? 0;
   }
 }

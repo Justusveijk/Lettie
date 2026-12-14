@@ -1,0 +1,317 @@
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  createInvite,
+  createMemberLink,
+  peekInvite,
+  redeemInvite,
+  redeemMemberLink,
+  requestEmailCode,
+  startSession,
+  userForSession,
+  verifyEmailCode,
+} from "@/lib/web/accounts";
+import { askLettie, followUp, MAX_FOLLOW_UPS } from "@/lib/web/ask";
+import type { WebDeps } from "@/lib/web/deps";
+import { MockEmailSender } from "@/lib/web/email";
+import { familyOverview } from "@/lib/web/family";
+import { addOwnReminder, deleteReminder, remindFromCheck, sendWebReminders, setReminderDone } from "@/lib/web/reminders";
+import { InMemoryStore } from "@/lib/store/memory";
+import { sendDueReminders } from "@/lib/engine";
+import { setup } from "./helpers";
+
+function webSetup(nowIso = "2027-01-10T09:00:00Z") {
+  const base = setup(nowIso);
+  const email = new MockEmailSender();
+  let now = new Date(nowIso);
+  base.store.now = () => now;
+  const deps: WebDeps = { store: base.store, analyzer: base.analyzer, transcriber: null, email, now: () => now };
+  return {
+    ...base,
+    email,
+    deps,
+    setNow(iso: string) {
+      now = new Date(iso);
+      base.setNow(iso);
+    },
+  };
+}
+
+async function signedUp(ctx: ReturnType<typeof webSetup>, email = "joke@example.nl") {
+  await requestEmailCode(ctx.deps, email);
+  const code = ctx.email.outbox.at(-1)!.subject.match(/\d{6}/)![0];
+  const res = await verifyEmailCode(ctx.deps, email, code);
+  if (!res.ok) throw new Error("sign up failed");
+  return res.user;
+}
+
+afterEach(() => {
+  delete process.env.LETTIE_FREE_CHECKS;
+});
+
+describe("email sign-in", () => {
+  it("mails a 6-digit code and creates a consented web user on the right code", async () => {
+    const ctx = webSetup();
+    const res = await requestEmailCode(ctx.deps, " Joke@Example.nl ");
+    expect(res.ok).toBe(true);
+    expect(ctx.email.outbox[0].to).toBe("joke@example.nl");
+    const code = ctx.email.outbox[0].subject.match(/\d{6}/)![0];
+    const v = await verifyEmailCode(ctx.deps, "joke@example.nl", code);
+    expect(v.ok && v.isNew).toBe(true);
+    expect(v.ok && v.user.consentAt).toBeTruthy();
+    expect(v.ok && v.user.phone).toBe("");
+    // signing in again finds the same person
+    await requestEmailCode(ctx.deps, "joke@example.nl");
+    const code2 = ctx.email.outbox[1].subject.match(/\d{6}/)![0];
+    const v2 = await verifyEmailCode(ctx.deps, "JOKE@example.nl", code2);
+    expect(v2.ok && !v2.isNew && v2.user.id).toBe(v.ok && v.user.id);
+  });
+
+  it("never stores the code itself", async () => {
+    const ctx = webSetup();
+    await requestEmailCode(ctx.deps, "joke@example.nl");
+    const code = ctx.email.outbox[0].subject.match(/\d{6}/)![0];
+    const stored = JSON.stringify([...ctx.store.loginTokens.values()]);
+    expect(stored).not.toContain(code);
+  });
+
+  it("locks a code after 5 wrong tries and expires it after 15 minutes", async () => {
+    const ctx = webSetup();
+    await requestEmailCode(ctx.deps, "a@b.nl");
+    const code = ctx.email.outbox[0].subject.match(/\d{6}/)![0];
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 4; i++) expect(await verifyEmailCode(ctx.deps, "a@b.nl", wrong)).toEqual({ ok: false, reason: "wrong" });
+    expect(await verifyEmailCode(ctx.deps, "a@b.nl", wrong)).toEqual({ ok: false, reason: "too_many" });
+    expect(await verifyEmailCode(ctx.deps, "a@b.nl", code)).toEqual({ ok: false, reason: "too_many" });
+
+    await requestEmailCode(ctx.deps, "c@d.nl");
+    const c2 = ctx.email.outbox.at(-1)!.subject.match(/\d{6}/)![0];
+    ctx.setNow("2027-01-10T09:16:00Z");
+    expect(await verifyEmailCode(ctx.deps, "c@d.nl", c2)).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("allows 5 codes an hour per address and rejects bad addresses", async () => {
+    const ctx = webSetup();
+    for (let i = 0; i < 5; i++) expect((await requestEmailCode(ctx.deps, "a@b.nl")).ok).toBe(true);
+    expect(await requestEmailCode(ctx.deps, "a@b.nl")).toEqual({ ok: false, reason: "rate" });
+    expect(await requestEmailCode(ctx.deps, "not-an-email")).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("keeps sessions by hash, and they end on expiry or deletion", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const { token } = await startSession(ctx.deps, user.id);
+    expect([...ctx.store.sessions.keys()]).not.toContain(token);
+    expect((await userForSession(ctx.deps, token))?.id).toBe(user.id);
+    expect(await userForSession(ctx.deps, "nonsense")).toBeNull();
+    await ctx.store.deleteUserData(user.id);
+    expect(await userForSession(ctx.deps, token)).toBeNull();
+  });
+});
+
+describe("asking from the web app", () => {
+  it("answers, keeps the masked answer, and counts a free check", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { reply: "Uw BSN 111222333 staat erop. Betaal vóór 31 januari.", deadline: { date: "2027-01-31", what: "aanslag betalen" } };
+    const res = await askLettie(ctx.deps, user, "Wat moet ik doen?", { data: Buffer.from("img"), mimeType: "image/jpeg" });
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.check.channel).toBe("web");
+    expect(res.check.reply).toContain("[BSN verborgen]");
+    expect(res.check.deadline).toBe("2027-01-31");
+    expect(ctx.analyzer.calls[0]).toMatchObject({ type: "image", caption: "Wat moet ik doen?" });
+    expect((await ctx.store.getUser(user.id))!.freeUsed).toBe(1);
+  });
+
+  it("shows the paywall after the free checks, and not to a paying family", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    const ctx = webSetup();
+    let user = await signedUp(ctx);
+    expect((await askLettie(ctx.deps, user, "vraag", null)).status).toBe("ok");
+    user = (await ctx.store.getUser(user.id))!;
+    expect((await askLettie(ctx.deps, user, "nog een", null)).status).toBe("paywall");
+    expect(ctx.analyzer.calls).toHaveLength(1);
+
+    const invite = await createInvite(ctx.deps, user, "Mam");
+    expect(invite.ok).toBe(true);
+    user = (await ctx.store.getUser(user.id))!;
+    await ctx.store.updateFamily(user.familyId!, { status: "active" });
+    expect((await askLettie(ctx.deps, user, "nog een", null)).status).toBe("ok");
+  });
+
+  it("rejects empty questions and unreadable file types before calling the AI", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    expect(await askLettie(ctx.deps, user, "  ", null)).toEqual({ status: "invalid", reason: "empty" });
+    expect(await askLettie(ctx.deps, user, "", { data: Buffer.from("x"), mimeType: "application/zip" })).toEqual({
+      status: "invalid",
+      reason: "file_type",
+    });
+    expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("answers follow-ups from the kept explanation, only for the owner, up to a limit", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const other = await signedUp(ctx, "other@example.nl");
+    const res = await askLettie(ctx.deps, user, "brief", null);
+    if (res.status !== "ok") throw new Error();
+    ctx.analyzer.next = { reply: "Bel de gemeente voor een betalingsregeling." };
+    const f = await followUp(ctx.deps, user, res.check.id, "Wat als ik niet kan betalen?");
+    expect(f.status).toBe("ok");
+    expect(f.status === "ok" && f.check.thread?.map((t) => t.role)).toEqual(["user", "lettie"]);
+    const last = ctx.analyzer.calls.at(-1)!;
+    expect(last.type === "text" && last.text).toContain("Dit is een aanslag van de gemeente");
+    expect(await followUp(ctx.deps, other, res.check.id, "hoi")).toEqual({ status: "not_found" });
+    for (let i = 1; i < MAX_FOLLOW_UPS; i++) await followUp(ctx.deps, user, res.check.id, `vraag ${i}`);
+    expect(await followUp(ctx.deps, user, res.check.id, "nog één")).toEqual({ status: "invalid", reason: "limit" });
+    // follow-ups don't use up free checks
+    expect((await ctx.store.getUser(user.id))!.freeUsed).toBe(1);
+  });
+});
+
+describe("web reminders", () => {
+  it("sets a reminder from a letter once, and mails it when due", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { deadline: { date: "2027-01-31", what: "aanslag betalen" } };
+    const res = await askLettie(ctx.deps, user, "brief", null);
+    if (res.status !== "ok") throw new Error();
+    const r = await remindFromCheck(ctx.deps, user, res.check.id);
+    expect(r.ok).toBe(true);
+    expect(await remindFromCheck(ctx.deps, user, res.check.id)).toEqual({ ok: false, reason: "exists" });
+
+    ctx.email.outbox = [];
+    expect(await sendWebReminders(ctx.deps)).toBe(0);
+    ctx.setNow("2027-01-28T09:30:00Z"); // 3 days before, after 10:00 Amsterdam
+    expect(await sendWebReminders(ctx.deps)).toBe(1);
+    expect(ctx.email.outbox[0]).toMatchObject({ to: "joke@example.nl", subject: "Herinnering: aanslag betalen" });
+    expect(await sendWebReminders(ctx.deps)).toBe(0);
+  });
+
+  it("keeps web reminders away from the WhatsApp sender", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    await addOwnReminder(ctx.deps, user, { what: "huisarts bellen", date: "2027-01-12", daysBefore: 1 });
+    ctx.setNow("2027-01-11T12:00:00Z");
+    expect(await sendDueReminders(ctx.deps as never)).toBe(0);
+    expect(ctx.wa.drain()).toHaveLength(0);
+    expect(await sendWebReminders(ctx.deps)).toBe(1);
+  });
+
+  it("lets people add, tick off and remove their own reminders, and nobody else's", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const other = await signedUp(ctx, "x@y.nl");
+    expect(await addOwnReminder(ctx.deps, user, { what: "x", date: "2027-01-01", daysBefore: 1 })).toEqual({ ok: false, reason: "past" });
+    const r = await addOwnReminder(ctx.deps, user, { what: "Huisarts bellen", date: "2027-02-01", daysBefore: 7 });
+    if (!r.ok) throw new Error();
+    expect(r.reminder.dueAt).toBe("2027-01-25T09:00:00.000Z");
+    expect(await setReminderDone(ctx.deps, other, r.reminder.id, true)).toBe(false);
+    expect(await setReminderDone(ctx.deps, user, r.reminder.id, true)).toBe(true);
+    expect(await ctx.store.listReminders(user.id)).toHaveLength(0);
+    expect(await ctx.store.listReminders(user.id, { includeDone: true })).toHaveLength(1);
+    expect(await deleteReminder(ctx.deps, other, r.reminder.id)).toBe(false);
+    expect(await deleteReminder(ctx.deps, user, r.reminder.id)).toBe(true);
+  });
+});
+
+describe("family", () => {
+  it("invites a parent without email; the link opens nothing until accepted, and works once", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    await ctx.store.updateUser(child.id, { name: "Sanne" });
+    const inv = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Mam");
+    if (!inv.ok) throw new Error();
+    expect(await peekInvite(ctx.deps, inv.secret)).toMatchObject({ name: "Mam", inviterName: "Sanne" });
+    expect(await redeemInvite(ctx.deps, inv.secret, { consent: false, shareWithFamily: true })).toEqual({ ok: false, reason: "consent" });
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true });
+    expect(res.ok && res.user).toMatchObject({ name: "Mam", managedByFamily: true, email: null, shareWithFamily: true });
+    expect(await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true })).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("shows a member's reminders and warnings only when they share, never their letters", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: false });
+    if (!res.ok) throw new Error();
+    const mam = res.user;
+    await askLettie(ctx.deps, mam, "brief", null); // a letter
+    ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", summary: "Nep-bericht van de bank" };
+    await askLettie(ctx.deps, mam, "sms", null);
+    await addOwnReminder(ctx.deps, mam, { what: "Huisarts bellen", date: "2027-01-20", daysBefore: 1 });
+
+    const sanne = (await ctx.store.getUser(child.id))!;
+    let view = await familyOverview(ctx.deps, sanne);
+    let m = view.members.find((x) => x.id === mam.id)!;
+    expect(m).toMatchObject({ sharing: false, reminders: [], warnings: [] });
+
+    await ctx.store.updateUser(mam.id, { shareWithFamily: true });
+    view = await familyOverview(ctx.deps, sanne);
+    m = view.members.find((x) => x.id === mam.id)!;
+    expect(m.reminders.map((r) => r.what)).toEqual(["Huisarts bellen"]);
+    expect(m.warnings.map((c) => c.summary)).toEqual(["Nep-bericht van de bank"]);
+    expect(JSON.stringify(view)).not.toContain("Aanslag gemeente"); // the letter stays private
+  });
+
+  it("emails sharing members' reminders to family with an email address", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true });
+    if (!res.ok) throw new Error();
+    await addOwnReminder(ctx.deps, res.user, { what: "Huisarts bellen", date: "2027-01-12", daysBefore: 1 });
+    ctx.email.outbox = [];
+    ctx.setNow("2027-01-11T12:00:00Z");
+    expect(await sendWebReminders(ctx.deps)).toBe(1);
+    expect(ctx.email.outbox[0]).toMatchObject({ to: "sanne@example.nl", subject: "Mam: Huisarts bellen" });
+  });
+
+  it("lets family make a new sign-in link only for a member they set up", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const stranger = await signedUp(ctx, "x@y.nl");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: false });
+    if (!res.ok) throw new Error();
+    const sanne = (await ctx.store.getUser(child.id))!;
+    expect(await createMemberLink(ctx.deps, stranger, res.user.id)).toBeNull();
+    expect(await createMemberLink(ctx.deps, res.user, sanne.id)).toBeNull(); // Sanne has her own email sign-in
+    const secret = await createMemberLink(ctx.deps, sanne, res.user.id);
+    expect(secret).toBeTruthy();
+    expect((await redeemMemberLink(ctx.deps, secret!))?.id).toBe(res.user.id);
+    expect(await redeemMemberLink(ctx.deps, secret!)).toBeNull();
+  });
+
+  it("caps the family at the seat limit", async () => {
+    process.env.LETTIE_FAMILY_SEATS = "2";
+    try {
+      const ctx = webSetup();
+      const child = await signedUp(ctx);
+      const a = await createInvite(ctx.deps, child, "Mam");
+      const b = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Pap");
+      if (!a.ok || !b.ok) throw new Error();
+      expect((await redeemInvite(ctx.deps, a.secret, { consent: true, shareWithFamily: false })).ok).toBe(true);
+      expect(await redeemInvite(ctx.deps, b.secret, { consent: true, shareWithFamily: false })).toEqual({ ok: false, reason: "full" });
+    } finally {
+      delete process.env.LETTIE_FAMILY_SEATS;
+    }
+  });
+});
+
+describe("store", () => {
+  it("deleting a web user removes their sessions and sign-in codes too", async () => {
+    const store = new InMemoryStore();
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    await startSession(ctx.deps, user.id);
+    await ctx.store.deleteUserData(user.id);
+    expect(ctx.store.sessions.size).toBe(0);
+    expect(ctx.store.loginTokens.size).toBe(0);
+    expect(store.users.size).toBe(0);
+  });
+});

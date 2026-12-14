@@ -1,0 +1,168 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { getWebDeps } from "@/lib/web/deps";
+import { addOwnReminder, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
+import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
+import { config } from "@/lib/config";
+
+/* Every action reads the session itself: never trust ids from the browser without checking ownership. */
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+// ---------------- sign in ----------------
+
+export type LoginState =
+  | { step: "email"; error?: string; email?: string }
+  | { step: "code"; email: string; error?: string; devCode?: string };
+
+export async function loginAction(prev: LoginState, form: FormData): Promise<LoginState> {
+  const deps = getWebDeps();
+  if (form.get("intent") === "restart") return { step: "email" };
+
+  if (prev.step === "email" || form.get("intent") === "resend") {
+    const email = prev.step === "code" ? prev.email : str(form, "email");
+    if (prev.step === "email" && !form.get("agree")) {
+      return { step: "email", email, error: "Zet eerst een vinkje bij de voorwaarden en de privacyverklaring." };
+    }
+    const res = await requestEmailCode(deps, email);
+    if (!res.ok) {
+      return {
+        step: "email",
+        email,
+        error: res.reason === "invalid" ? "Dit e-mailadres klopt niet. Kijkt u het nog even na?" : "U heeft al veel codes gevraagd. Probeer het over een uur opnieuw.",
+      };
+    }
+    return { step: "code", email: res.email, devCode: res.devCode };
+  }
+
+  const res = await verifyEmailCode(deps, prev.email, str(form, "code"));
+  if (!res.ok) {
+    const error =
+      res.reason === "wrong"
+        ? "Deze code klopt niet. Kijk nog eens goed in uw mail."
+        : res.reason === "expired"
+          ? "Deze code is verlopen. Vraag een nieuwe code."
+          : "Te vaak een verkeerde code. Vraag een nieuwe code.";
+    return { ...prev, error };
+  }
+  await signIn(res.user.id);
+  redirect(res.isNew || !res.user.name ? "/app/instellingen?welkom=1" : "/app");
+}
+
+export async function logoutAction() {
+  await signOut();
+  redirect("/app/inloggen");
+}
+
+export async function acceptInviteAction(form: FormData) {
+  const deps = getWebDeps();
+  const secret = str(form, "t");
+  const existing = form.get("join") === "me" ? await currentUser() : null;
+  const res = await redeemInvite(deps, secret, {
+    consent: !!form.get("agree"),
+    shareWithFamily: !!form.get("share"),
+    existing,
+  });
+  if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
+  if (!existing) await signIn(res.user.id);
+  redirect(existing ? "/app/familie" : "/app?nieuw=1");
+}
+
+export async function memberLinkLoginAction(form: FormData) {
+  const user = await redeemMemberLink(getWebDeps(), str(form, "t"));
+  if (!user) redirect(`/app/link?fout=1`);
+  await signIn(user.id);
+  redirect("/app");
+}
+
+// ---------------- reminders ----------------
+
+export async function remindFromCheckAction(form: FormData) {
+  const user = await requireUser();
+  await remindFromCheck(getWebDeps(), user, str(form, "checkId"));
+  refresh();
+}
+
+export type ReminderFormState = { ok?: boolean; error?: string };
+
+export async function addReminderAction(_prev: ReminderFormState, form: FormData): Promise<ReminderFormState> {
+  const user = await requireUser();
+  const res = await addOwnReminder(getWebDeps(), user, {
+    what: str(form, "what"),
+    date: str(form, "date"),
+    daysBefore: Number(form.get("before") ?? 1),
+  });
+  if (!res.ok) {
+    return {
+      error: res.reason === "past" ? "Die datum is al voorbij." : "Vul in waaraan u herinnerd wilt worden, en een datum.",
+    };
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function toggleReminderAction(form: FormData) {
+  const user = await requireUser();
+  await setReminderDone(getWebDeps(), user, str(form, "id"), form.get("done") === "1");
+  refresh();
+}
+
+export async function deleteReminderAction(form: FormData) {
+  const user = await requireUser();
+  await deleteReminder(getWebDeps(), user, str(form, "id"));
+  refresh();
+}
+
+// ---------------- family ----------------
+
+export type InviteState = { secret?: string; name?: string; error?: string };
+
+export async function inviteAction(_prev: InviteState, form: FormData): Promise<InviteState> {
+  const user = await requireUser();
+  const name = str(form, "name");
+  const res = await createInvite(getWebDeps(), user, name);
+  if (!res.ok) return { error: res.reason === "name" ? "Vul een naam in." : `Er passen ${config.familySeats} mensen in één gezin.` };
+  refresh();
+  return { secret: res.secret, name: name.trim() };
+}
+
+export type MemberLinkState = { secret?: string; memberId?: string; error?: string };
+
+export async function memberLinkAction(_prev: MemberLinkState, form: FormData): Promise<MemberLinkState> {
+  const user = await requireUser();
+  const memberId = str(form, "memberId");
+  const secret = await createMemberLink(getWebDeps(), user, memberId);
+  if (!secret) return { error: "Dat lukte niet.", memberId };
+  return { secret, memberId };
+}
+
+export async function leaveFamilyAction() {
+  const user = await requireUser();
+  await getWebDeps().store.updateUser(user.id, { familyId: null });
+  redirect("/app/familie");
+}
+
+// ---------------- settings ----------------
+
+export async function settingsAction(form: FormData) {
+  const user = await requireUser();
+  const name = str(form, "name").trim().slice(0, 40);
+  await getWebDeps().store.updateUser(user.id, {
+    name: name || null,
+    shareWithFamily: !!form.get("share"),
+    remindersOff: !form.get("reminders"),
+  });
+  redirect(form.get("welkom") ? "/app" : "/app/instellingen?opgeslagen=1");
+}
+
+export async function deleteAccountAction(form: FormData) {
+  const user = await requireUser();
+  if (str(form, "confirm").trim().toUpperCase() !== "WIS ALLES") redirect("/app/instellingen?wis=fout#wissen");
+  await signOut();
+  await getWebDeps().store.deleteUserData(user.id);
+  getWebDeps().log?.("web_user_deleted");
+  redirect("/app/inloggen?gewist=1");
+}

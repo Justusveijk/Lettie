@@ -18,6 +18,7 @@ export interface InboundMessage {
 
 export interface User {
   id: string;
+  /** WhatsApp number. Empty string for people who only use the web app (NULL in the database). */
   phone: string;
   lang: Lang;
   consentAt: string | null;
@@ -28,6 +29,15 @@ export interface User {
   /** The message someone sent before saying yes; read only after consent. */
   pendingMessage: InboundMessage | null;
   createdAt: string;
+  // ---- web app (all optional so WhatsApp-only code can ignore them) ----
+  /** Sign-in email for the web app. */
+  email?: string | null;
+  /** First name shown in the app and to family ("Joke"). */
+  name?: string | null;
+  /** Family members may see this person's reminders and scam warnings (never the letters). */
+  shareWithFamily?: boolean;
+  /** Set when a family member created this account with an invite link; they can send a new sign-in link. */
+  managedByFamily?: boolean;
 }
 
 export type FamilyStatus = "pending" | "active" | "past_due" | "cancelled";
@@ -57,6 +67,18 @@ export interface Check {
   deadline: string | null; // YYYY-MM-DD
   deadlineWhat: string | null;
   createdAt: string;
+  // ---- web app ----
+  channel?: "whatsapp" | "web";
+  /** Lettie's answer (BSN/IBAN masked), kept so it can be re-read in the web app. WhatsApp checks leave it empty. */
+  reply?: string | null;
+  /** Follow-up questions and answers about this check (web app). */
+  thread?: ThreadTurn[];
+}
+
+export interface ThreadTurn {
+  role: "user" | "lettie";
+  text: string;
+  at: string;
 }
 
 export interface Reminder {
@@ -68,6 +90,11 @@ export interface Reminder {
   deadline: string; // YYYY-MM-DD
   sentAt: string | null;
   createdAt: string;
+  // ---- web app ----
+  /** Who delivers it: WhatsApp template (engine) or the web app (email + in-app). */
+  channel?: "whatsapp" | "web";
+  /** Ticked off by the user. */
+  doneAt?: string | null;
 }
 
 /** What Lettie sends back. Mapped to WhatsApp API calls by the WhatsApp client. */

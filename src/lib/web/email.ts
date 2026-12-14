@@ -1,0 +1,49 @@
+/**
+ * Email for the web app: sign-in codes and reminders. Resend when RESEND_API_KEY is set
+ * (EU sending region recommended), otherwise a stand-in that keeps mail in memory.
+ */
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+export interface EmailSender {
+  /** False for the stand-in: the sign-in page then shows the code on screen in test mode. */
+  readonly real: boolean;
+  send(msg: EmailMessage): Promise<void>;
+}
+
+export class ResendEmailSender implements EmailSender {
+  readonly real = true;
+  constructor(
+    private apiKey: string,
+    private from: string,
+    private fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  async send(msg: EmailMessage) {
+    const res = await this.fetchImpl("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+    });
+    if (!res.ok) throw new Error(`email failed ${res.status}`);
+  }
+}
+
+export class MockEmailSender implements EmailSender {
+  readonly real = false;
+  outbox: EmailMessage[] = [];
+  async send(msg: EmailMessage) {
+    this.outbox.push(msg);
+  }
+}
+
+const g = globalThis as typeof globalThis & { __lettieMail?: MockEmailSender };
+
+export function getEmailSender(): EmailSender {
+  const { RESEND_API_KEY, LETTIE_EMAIL_FROM } = process.env;
+  if (RESEND_API_KEY) return new ResendEmailSender(RESEND_API_KEY, LETTIE_EMAIL_FROM || "Lettie <hallo@vraaglettie.nl>");
+  return (g.__lettieMail ??= new MockEmailSender());
+}
