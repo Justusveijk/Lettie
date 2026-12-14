@@ -16,6 +16,7 @@ export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
               <Link href="/#hoe">Hoe werkt het</Link>
               <Link href="/#prijs">Prijs</Link>
               <Link href="/betalen">Betalen voor uw ouder</Link>
+              <Link href="/app">Inloggen</Link>
             </>
           ) : (
             <>

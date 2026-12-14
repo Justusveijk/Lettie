@@ -1,0 +1,130 @@
+import { config } from "../config";
+import { reminderTime } from "../engine";
+import { formatDate } from "../i18n";
+import { newId, redact } from "../privacy";
+import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
+import type { Reminder, User } from "../types";
+import type { WebDeps } from "./deps";
+
+/** Reminders made in the web app: from a letter's deadline, or typed in by the user. */
+
+export type ReminderResult = { ok: true; reminder: Reminder } | { ok: false; reason: "not_found" | "past" | "invalid" | "exists" };
+
+export async function remindFromCheck(deps: WebDeps, user: User, checkId: string): Promise<ReminderResult> {
+  const check = await deps.store.getCheck(checkId);
+  if (!check || check.userId !== user.id || !check.deadline) return { ok: false, reason: "not_found" };
+  const now = deps.now?.() ?? new Date();
+  const existing = await deps.store.listReminders(user.id);
+  if (existing.some((r) => r.checkId === check.id)) return { ok: false, reason: "exists" };
+  const due = reminderTime(check.deadline, now);
+  if (!due) return { ok: false, reason: "past" };
+  const reminder = await deps.store.createReminder({
+    id: newId(),
+    userId: user.id,
+    checkId: check.id,
+    dueAt: due.toISOString(),
+    what: check.deadlineWhat ?? check.summary,
+    deadline: check.deadline,
+    sentAt: null,
+    createdAt: now.toISOString(),
+    channel: "web",
+    doneAt: null,
+  });
+  deps.log?.("web_reminder_set", { source: "letter" });
+  return { ok: true, reminder };
+}
+
+/** `daysBefore`: 0 = on the day itself. */
+export async function addOwnReminder(
+  deps: WebDeps,
+  user: User,
+  input: { what: string; date: string; daysBefore: number },
+): Promise<ReminderResult> {
+  const what = redact(input.what.trim()).slice(0, 120);
+  if (!what || !isIsoDate(input.date)) return { ok: false, reason: "invalid" };
+  const now = deps.now?.() ?? new Date();
+  const today = todayIn(now);
+  if (input.date < today) return { ok: false, reason: "past" };
+  const days = [0, 1, 3, 7].includes(input.daysBefore) ? input.daysBefore : 1;
+  let due = atLocalHour(addDays(input.date, -days), config.reminderHour);
+  if (due < now) due = new Date(now.getTime() + 5 * 60 * 1000); // too late for the ideal moment: soon
+  const reminder = await deps.store.createReminder({
+    id: newId(),
+    userId: user.id,
+    checkId: null,
+    dueAt: due.toISOString(),
+    what,
+    deadline: input.date,
+    sentAt: null,
+    createdAt: now.toISOString(),
+    channel: "web",
+    doneAt: null,
+  });
+  deps.log?.("web_reminder_set", { source: "own" });
+  return { ok: true, reminder };
+}
+
+async function ownReminder(deps: WebDeps, user: User, id: string) {
+  const r = await deps.store.getReminder(id);
+  return r && r.userId === user.id ? r : null;
+}
+
+export async function setReminderDone(deps: WebDeps, user: User, id: string, done: boolean) {
+  const r = await ownReminder(deps, user, id);
+  if (!r) return false;
+  await deps.store.updateReminder(id, { doneAt: done ? (deps.now?.() ?? new Date()).toISOString() : null });
+  return true;
+}
+
+export async function deleteReminder(deps: WebDeps, user: User, id: string) {
+  const r = await ownReminder(deps, user, id);
+  if (!r) return false;
+  await deps.store.deleteReminder(id);
+  return true;
+}
+
+/**
+ * Sends web reminders that are due, by email. People without email (a parent set up by family)
+ * see them in the app; family members who may see them get the email instead.
+ */
+export async function sendWebReminders(deps: WebDeps): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  const due = await deps.store.dueWebReminders(now, 200);
+  let sent = 0;
+  for (const r of due) {
+    const user = await deps.store.getUser(r.userId);
+    if (user && !user.remindersOff) {
+      const date = formatDate(r.deadline, "nl");
+      if (user.email) {
+        await deps.email.send({
+          to: user.email,
+          subject: `Herinnering: ${r.what}`,
+          text: `Hallo${user.name ? ` ${user.name}` : ""},\n\nU vroeg Lettie om u te herinneren: ${r.what}.\nDe datum is ${date}.\n\nU vindt het terug in de app onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
+        });
+        sent++;
+      }
+      if (user.shareWithFamily && user.familyId) {
+        const family = await deps.store.usersInFamily(user.familyId);
+        for (const helper of family) {
+          if (helper.id === user.id || !helper.email || helper.remindersOff) continue;
+          await deps.email.send({
+            to: helper.email,
+            subject: `${user.name ?? "Uw familielid"}: ${r.what}`,
+            text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? "Uw familielid"} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+          });
+          sent++;
+        }
+      }
+    }
+    await deps.store.markReminderSent(r.id, now);
+  }
+  return sent;
+}
+
+/** People who turned "keep answers" off: answers stay readable for a day, then only the summary remains. */
+export const ANSWER_GRACE_HOURS = 24;
+
+export async function forgetOldAnswers(deps: WebDeps): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  return deps.store.forgetAnswers(new Date(now.getTime() - ANSWER_GRACE_HOURS * 3600 * 1000));
+}

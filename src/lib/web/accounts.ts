@@ -1,0 +1,265 @@
+import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
+import { config } from "../config";
+import { createPendingFamily } from "../families";
+import { newId } from "../privacy";
+import type { LoginToken } from "../store/types";
+import type { User } from "../types";
+import type { WebDeps } from "./deps";
+
+/**
+ * Web sign-in without passwords:
+ *  - email + 6-digit code (15 minutes, 5 tries, 5 codes an hour);
+ *  - a family invite link that creates an account for a parent who has no email;
+ *  - a new sign-in link a family member can make for such a parent (managedByFamily).
+ * Only hashes of codes, links and session tokens are stored.
+ */
+
+export const SESSION_DAYS = 180; // older people should not have to sign in again and again
+const CODE_MINUTES = 15;
+const CODE_TRIES = 5;
+const CODES_PER_HOUR = 5;
+const LINK_DAYS = 14;
+
+const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+
+export function hashSecret(secret: string): string {
+  return createHmac("sha256", config.linkSecret).update(secret).digest("hex");
+}
+export function sessionId(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+function newSecret(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+export function normalizeEmail(raw: string): string | null {
+  const e = raw.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200 ? e : null;
+}
+
+const now = (deps: WebDeps) => deps.now?.() ?? new Date();
+
+// ---------------- email codes ----------------
+
+export type RequestCodeResult = { ok: true; email: string; devCode?: string } | { ok: false; reason: "invalid" | "rate" };
+
+export async function requestEmailCode(deps: WebDeps, rawEmail: string): Promise<RequestCodeResult> {
+  const email = normalizeEmail(rawEmail);
+  if (!email) return { ok: false, reason: "invalid" };
+  const t = now(deps);
+  if ((await deps.store.countEmailCodes(email, new Date(t.getTime() - 60 * MIN))) >= CODES_PER_HOUR) {
+    return { ok: false, reason: "rate" };
+  }
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await deps.store.createLoginToken({
+    id: newId(),
+    secretHash: hashSecret(`${email}:${code}`),
+    kind: "email_code",
+    email,
+    userId: null,
+    familyId: null,
+    name: null,
+    createdBy: null,
+    attempts: 0,
+    expiresAt: new Date(t.getTime() + CODE_MINUTES * MIN).toISOString(),
+    usedAt: null,
+    createdAt: t.toISOString(),
+  });
+  await deps.email.send({
+    to: email,
+    subject: `Uw code voor Lettie: ${code}`,
+    text: `Hallo,\n\nUw code om in te loggen bij Lettie is:\n\n${code}\n\nDe code werkt ${CODE_MINUTES} minuten. Heeft u dit niet zelf gevraagd? Dan kunt u deze mail negeren.\n\nGroet,\nLettie`,
+  });
+  deps.log?.("web_code_sent");
+  // Test mode only: without a real email service, show the code on screen.
+  return { ok: true, email, devCode: !deps.email.real && config.simulatorEnabled ? code : undefined };
+}
+
+export type VerifyCodeResult = { ok: true; user: User; isNew: boolean } | { ok: false; reason: "wrong" | "expired" | "too_many" };
+
+export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: string): Promise<VerifyCodeResult> {
+  const email = normalizeEmail(rawEmail);
+  const code = rawCode.replace(/\D/g, "");
+  if (!email) return { ok: false, reason: "wrong" };
+  const token = await deps.store.latestEmailCode(email);
+  const t = now(deps);
+  if (!token || new Date(token.expiresAt) < t) return { ok: false, reason: "expired" };
+  if (token.attempts >= CODE_TRIES) return { ok: false, reason: "too_many" };
+  if (token.secretHash !== hashSecret(`${email}:${code}`)) {
+    await deps.store.updateLoginToken(token.id, { attempts: token.attempts + 1 });
+    return { ok: false, reason: token.attempts + 1 >= CODE_TRIES ? "too_many" : "wrong" };
+  }
+  await deps.store.updateLoginToken(token.id, { usedAt: t.toISOString() });
+
+  const existing = await deps.store.getUserByEmail(email);
+  if (existing) return { ok: true, user: existing, isNew: false };
+  const user = await deps.store.createUser({
+    id: newId(),
+    phone: "",
+    email,
+    name: null,
+    lang: "nl",
+    // The sign-in form asks for agreement before a code is sent.
+    consentAt: t.toISOString(),
+    freeUsed: 0,
+    familyId: null,
+    remindersOff: false,
+    lastInboundAt: null,
+    pendingMessage: null,
+    createdAt: t.toISOString(),
+    shareWithFamily: false,
+    managedByFamily: false,
+    keepAnswers: true,
+    allowFamilyLink: true,
+  });
+  deps.log?.("web_user_created");
+  return { ok: true, user, isNew: true };
+}
+
+// ---------------- sessions ----------------
+
+export async function startSession(deps: WebDeps, userId: string): Promise<{ token: string; expires: Date }> {
+  const token = randomBytes(32).toString("base64url");
+  const t = now(deps);
+  const expires = new Date(t.getTime() + SESSION_DAYS * DAY);
+  await deps.store.createSession({ id: sessionId(token), userId, createdAt: t.toISOString(), expiresAt: expires.toISOString() });
+  return { token, expires };
+}
+
+export async function userForSession(deps: WebDeps, token: string | undefined): Promise<User | null> {
+  if (!token) return null;
+  const session = await deps.store.getSession(sessionId(token));
+  if (!session) return null;
+  if (new Date(session.expiresAt) < now(deps)) {
+    await deps.store.deleteSession(session.id);
+    return null;
+  }
+  return deps.store.getUser(session.userId);
+}
+
+export async function endSession(deps: WebDeps, token: string | undefined) {
+  if (token) await deps.store.deleteSession(sessionId(token));
+}
+
+// ---------------- family invites and sign-in links ----------------
+
+async function makeToken(deps: WebDeps, data: Pick<LoginToken, "kind" | "userId" | "familyId" | "name" | "createdBy">) {
+  const secret = newSecret();
+  const t = now(deps);
+  await deps.store.createLoginToken({
+    id: newId(),
+    secretHash: hashSecret(secret),
+    email: null,
+    attempts: 0,
+    expiresAt: new Date(t.getTime() + LINK_DAYS * DAY).toISOString(),
+    usedAt: null,
+    createdAt: t.toISOString(),
+    ...data,
+  });
+  return secret;
+}
+
+async function usableToken(deps: WebDeps, secret: string, kind: LoginToken["kind"]) {
+  if (!secret || secret.length > 100) return null;
+  const token = await deps.store.getLoginTokenByHash(hashSecret(secret));
+  if (!token || token.kind !== kind || token.usedAt || new Date(token.expiresAt) < now(deps)) return null;
+  return token;
+}
+
+/** Makes sure the user has a family (pending until someone pays) and returns it. */
+export async function ensureFamily(deps: WebDeps, user: User) {
+  if (user.familyId) {
+    const family = await deps.store.getFamily(user.familyId);
+    if (family && family.status !== "cancelled") return { user, family };
+  }
+  const family = await createPendingFamily(deps.store, { email: user.email ?? null, currency: "EUR" });
+  const updated = await deps.store.updateUser(user.id, { familyId: family.id });
+  return { user: updated, family };
+}
+
+export type InviteResult = { ok: true; secret: string } | { ok: false; reason: "name" | "full" };
+
+export async function createInvite(deps: WebDeps, inviter: User, rawName: string): Promise<InviteResult> {
+  const name = rawName.trim().slice(0, 40);
+  if (!name) return { ok: false, reason: "name" };
+  const { family } = await ensureFamily(deps, inviter);
+  if ((await deps.store.countFamilyMembers(family.id)) >= config.familySeats) return { ok: false, reason: "full" };
+  const secret = await makeToken(deps, { kind: "invite", familyId: family.id, name, createdBy: inviter.id, userId: null });
+  deps.log?.("web_invite_created");
+  return { ok: true, secret };
+}
+
+export async function peekInvite(deps: WebDeps, secret: string) {
+  const token = await usableToken(deps, secret, "invite");
+  if (!token?.familyId) return null;
+  const family = await deps.store.getFamily(token.familyId);
+  if (!family || family.status === "cancelled") return null;
+  const inviter = token.createdBy ? await deps.store.getUser(token.createdBy) : null;
+  return { name: token.name ?? "", inviterName: inviter?.name ?? null, familyId: family.id };
+}
+
+export type RedeemInviteResult = { ok: true; user: User } | { ok: false; reason: "invalid" | "full" | "consent" };
+
+/**
+ * Accepts an invite. With `existing` (someone already signed in), that account joins the family.
+ * Otherwise a new account is made for the invitee, who can be signed in again by family later.
+ */
+export async function redeemInvite(
+  deps: WebDeps,
+  secret: string,
+  opts: { consent: boolean; shareWithFamily: boolean; allowFamilyLink?: boolean; existing?: User | null },
+): Promise<RedeemInviteResult> {
+  if (!opts.consent) return { ok: false, reason: "consent" };
+  const token = await usableToken(deps, secret, "invite");
+  if (!token?.familyId) return { ok: false, reason: "invalid" };
+  if (opts.existing?.familyId === token.familyId) {
+    await deps.store.updateLoginToken(token.id, { usedAt: now(deps).toISOString() });
+    return { ok: true, user: opts.existing };
+  }
+  if ((await deps.store.countFamilyMembers(token.familyId)) >= config.familySeats) return { ok: false, reason: "full" };
+  const t = now(deps).toISOString();
+  await deps.store.updateLoginToken(token.id, { usedAt: t });
+  let user: User;
+  if (opts.existing) {
+    user = await deps.store.updateUser(opts.existing.id, { familyId: token.familyId, shareWithFamily: opts.shareWithFamily });
+  } else {
+    user = await deps.store.createUser({
+      id: newId(),
+      phone: "",
+      email: null,
+      name: token.name,
+      lang: "nl",
+      consentAt: t,
+      freeUsed: 0,
+      familyId: token.familyId,
+      remindersOff: false,
+      lastInboundAt: null,
+      pendingMessage: null,
+      createdAt: t,
+      shareWithFamily: opts.shareWithFamily,
+      managedByFamily: true,
+      keepAnswers: true,
+      allowFamilyLink: opts.allowFamilyLink ?? true,
+    });
+  }
+  deps.log?.("web_invite_accepted");
+  return { ok: true, user };
+}
+
+/** A family member makes a fresh sign-in link for a parent who joined by invite (new phone, lost session). */
+export async function createMemberLink(deps: WebDeps, helper: User, memberId: string): Promise<string | null> {
+  const member = await deps.store.getUser(memberId);
+  if (!member || !helper.familyId || member.familyId !== helper.familyId || !member.managedByFamily || member.allowFamilyLink === false || member.id === helper.id) {
+    return null;
+  }
+  deps.log?.("web_member_link_created");
+  return makeToken(deps, { kind: "link", userId: member.id, familyId: null, name: null, createdBy: helper.id });
+}
+
+export async function redeemMemberLink(deps: WebDeps, secret: string): Promise<User | null> {
+  const token = await usableToken(deps, secret, "link");
+  if (!token?.userId) return null;
+  await deps.store.updateLoginToken(token.id, { usedAt: now(deps).toISOString() });
+  return deps.store.getUser(token.userId);
+}

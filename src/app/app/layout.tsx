@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { currentUser } from "@/lib/web/session";
+import { BottomNav, TopLinks } from "./_components/nav";
+import { RegisterServiceWorker } from "./_components/sw";
+import "./app.css";
+
+export const metadata: Metadata = {
+  title: { default: "Lettie", template: "%s – Lettie" },
+  appleWebApp: { capable: true, title: "Lettie", statusBarStyle: "default" },
+  robots: { index: false },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser();
+  return (
+    <div className="lapp">
+      <header className="lapp-top">
+        <div className="in">
+          <Link href="/app" className="lapp-logo">
+            <span className="lapp-logo-pre">Vraag </span>
+            <span>Lettie</span>
+          </Link>
+          {user && <TopLinks />}
+        </div>
+      </header>
+      <main className="lapp-main">{children}</main>
+      {user && <BottomNav />}
+      <RegisterServiceWorker />
+    </div>
+  );
+}
+
+// Reads the session cookie on every request.
+export const instant = false;

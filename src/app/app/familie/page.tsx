@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { StartCard } from "@/components/start-card";
+import { config } from "@/lib/config";
+import { getWebDeps } from "@/lib/web/deps";
+import { familyOverview } from "@/lib/web/family";
+import { requireUser } from "@/lib/web/session";
+import { leaveFamilyAction } from "../actions";
+import { shortDate, verdictFor, whenText } from "../_components/format";
+import { KindBadge } from "../_components/kind-badge";
+import { InviteForm, MemberLinkButton } from "./forms";
+
+export const metadata = { title: "Familie" };
+
+export default async function FamilyPage() {
+  const user = await requireUser();
+  const { family, members } = await familyOverview(getWebDeps(), user);
+  const others = members.filter((m) => !m.isMe);
+  const full = members.length >= config.familySeats;
+  const paid = family?.status === "active" || family?.status === "past_due";
+
+  return (
+    <>
+      <h1>Familie</h1>
+      <p className="lapp-lede">
+        Regel Lettie samen. Wie dat wil, laat de familie zijn herinneringen en waarschuwingen zien. Brieven en antwoorden blijven
+        altijd privé.
+      </p>
+
+      {family && !paid && (
+        <p className="notice">
+          Het gezinsabonnement is nog niet betaald. Iedereen kan alvast de gratis vragen gebruiken.{" "}
+          <Link href="/app/abonnement">Abonnement regelen</Link>
+        </p>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <h2>In uw gezin</h2>
+          {others.map((m) => (
+            <div key={m.id} className="lcard">
+              <h3 style={{ fontSize: "1.35rem", marginBottom: "0.25rem" }}>{m.label}</h3>
+              <p className="hint" style={{ marginTop: 0 }}>
+                {m.viaWhatsApp ? "Gebruikt Lettie via WhatsApp" : "Gebruikt de Lettie-app"}
+                {m.sharing ? " · deelt herinneringen en waarschuwingen" : " · deelt niets"}
+              </p>
+              {m.sharing && (
+                <>
+                  {m.reminders.length === 0 && m.warnings.length === 0 && <p>Niets bijzonders op dit moment.</p>}
+                  {m.reminders.length > 0 && (
+                    <ul className="llist" style={{ background: "var(--desk)", marginTop: "0.75rem" }}>
+                      {m.reminders.map((r) => {
+                        const w = whenText(r.deadline);
+                        return (
+                          <li key={r.id}>
+                            <div className="row">
+                              <span className="main">
+                                <span className="title">{r.what}</span>
+                                <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
+                                  {w.label}
+                                </span>
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {m.warnings.length > 0 && (
+                    <ul className="llist" style={{ background: "var(--desk)" }}>
+                      {m.warnings.map((c) => (
+                        <li key={c.id}>
+                          <div className="row">
+                            <KindBadge check={c} />
+                            <span className="main">
+                              <span className="title">{verdictFor(c) ?? "Waarschuwing"}</span>
+                              <span className="meta">
+                                {c.summary} · {shortDate(c.createdAt)}
+                              </span>
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {m.canRelink && <MemberLinkButton memberId={m.id} name={m.label} baseUrl={config.baseUrl} />}
+            </div>
+          ))}
+        </>
+      )}
+
+      <InviteForm baseUrl={config.baseUrl} full={full} />
+
+      {family && (
+        <details className="lcard" style={{ maxWidth: "none" }}>
+          <summary>Gebruikt uw ouder liever WhatsApp?</summary>
+          <StartCard family={family} lang="nl" />
+        </details>
+      )}
+
+      <h2>Wat ziet uw familie van u?</h2>
+      <p>
+        {user.shareWithFamily
+          ? "Uw familie ziet uw herinneringen en waarschuwingen voor oplichting, en krijgt een mail bij een herinnering. Uw brieven en antwoorden ziet niemand."
+          : "Niets. Uw familie ziet alleen uw naam."}{" "}
+        <Link href="/app/instellingen">Wijzigen</Link>
+      </p>
+
+      {family && others.length > 0 && (
+        <form action={leaveFamilyAction} style={{ marginTop: "2rem" }}>
+          <button className="linkbtn" type="submit">
+            Uit dit gezin stappen
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
+
+export const instant = false;
