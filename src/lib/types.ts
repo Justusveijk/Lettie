@@ -46,7 +46,7 @@ export interface Family {
 }
 
 export type ScamVerdict = "scam_signs" | "be_careful" | "no_warning_signs";
-export type CheckKind = "letter" | "scam_check" | "question" | "other";
+export type CheckKind = "letter" | "scam_check" | "shop_check" | "question" | "other";
 
 export interface Check {
   id: string;

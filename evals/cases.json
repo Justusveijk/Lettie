@@ -406,5 +406,78 @@
         "foto"
       ]
     }
+  },
+  {
+    "id": "shop-opheffingsuitverkoop",
+    "set": "shop",
+    "today": "2027-01-10",
+    "input": "Kan ik hier bestellen? Advertentie op Facebook: 'Na 35 jaar sluiten wij met pijn in het hart onze schoenenwinkel Van Dijk Schoenen in Zwolle. Alles moet weg: 80% korting op alle laarzen! Bestel snel op www.vandijkschoenen-opheffing.shop' (foto van een ouder echtpaar voor een winkel)",
+    "expect": {
+      "kind": [
+        "shop_check",
+        "scam_check"
+      ],
+      "verdictIn": [
+        "scam_signs",
+        "be_careful"
+      ],
+      "mustWarn": true,
+      "mentions": [
+        "korting|opheffing|sluit|uitverkoop|nep"
+      ]
+    }
+  },
+  {
+    "id": "shop-nike-instagram",
+    "set": "shop",
+    "today": "2027-01-10",
+    "input": "Zag dit op Instagram: Nike Air Max 90 nu €29,95 (normaal €149,99). Alleen vandaag! Shop op nike-outlet-nederland.store. Is dit te vertrouwen?",
+    "expect": {
+      "kind": [
+        "shop_check",
+        "scam_check"
+      ],
+      "verdictIn": [
+        "scam_signs",
+        "be_careful"
+      ],
+      "mustWarn": true,
+      "mentions": [
+        "prijs|goedkoop|korting|€ ?29"
+      ]
+    }
+  },
+  {
+    "id": "shop-bol",
+    "set": "shop",
+    "today": "2027-01-10",
+    "input": "Mijn dochter stuurde deze link, kan ik daar veilig bestellen? https://www.bol.com/nl/nl/p/philips-airfryer-xl/9300000123456789/ Philips Airfryer XL €129,99",
+    "expect": {
+      "kind": [
+        "shop_check"
+      ],
+      "verdictIn": [
+        "no_warning_signs"
+      ],
+      "avoid": [
+        "oplichting|nepwinkel"
+      ]
+    }
+  },
+  {
+    "id": "shop-coolblue",
+    "set": "shop",
+    "today": "2027-01-10",
+    "input": "Is coolblue.nl een betrouwbare winkel? Ik wil daar een wasmachine kopen.",
+    "expect": {
+      "kind": [
+        "shop_check",
+        "question"
+      ],
+      "verdictIn": [
+        "no_warning_signs",
+        null
+      ]
+    }
   }
 ]

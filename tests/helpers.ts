@@ -19,6 +19,7 @@ export class ScriptedAnalyzer implements Analyzer {
       reply: "Dit is een aanslag van de gemeente. Betaal vóór 31 januari.",
       summary: "Aanslag gemeente",
       deadline: null,
+      shop: null,
       ...this.next,
     };
   }

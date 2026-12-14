@@ -272,7 +272,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     id: newId(),
     userId: user.id,
     kind: analysis.kind,
-    verdict: analysis.kind === "scam_check" ? (analysis.verdict ?? "be_careful") : null,
+    verdict: analysis.kind === "scam_check" || analysis.kind === "shop_check" ? (analysis.verdict ?? "be_careful") : null,
     summary: redact(analysis.summary).slice(0, 200),
     deadline: deadline?.date ?? null,
     deadlineWhat: deadline ? redact(deadline.what).slice(0, 120) : null,
@@ -286,8 +286,9 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   let body = redact(analysis.reply.trim());
   // The label always goes on top. The "call them yourself" line only when Lettie isn't sure:
   // with clear scam signs the reply already says what to do, and on a normal message it is noise.
-  if (check.verdict) body = `${ml.scamLabel[check.verdict]}\n\n${body}`;
-  if (check.verdict === "be_careful") body += `\n\n${ml.scamFooter}`;
+  const shop = check.kind === "shop_check";
+  if (check.verdict) body = `${(shop ? ml.shopLabel : ml.scamLabel)[check.verdict]}\n\n${body}`;
+  if (check.verdict === "be_careful") body += `\n\n${shop ? ml.shopFooter : ml.scamFooter}`;
   if (counts && user.freeUsed === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
   const out: Outbound[] = [];

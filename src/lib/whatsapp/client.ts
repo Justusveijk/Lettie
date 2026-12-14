@@ -168,7 +168,8 @@ export class MetaWhatsAppClient implements WhatsAppClient {
     await this.fetchImpl(this.url(`${this.phoneNumberId}/messages`), {
       method: "POST",
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: messageId }),
+      // Blue ticks plus "typing…" (shown up to 25 s or until Lettie answers).
+      body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: messageId, typing_indicator: { type: "text" } }),
     }).catch(() => undefined);
   }
 

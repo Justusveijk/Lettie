@@ -24,7 +24,7 @@ const nl = {
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
   needConsent: "Ik lees uw bericht pas als u akkoord gaat. Tik op ‘Ja, akkoord’ hierboven, of stuur JA.",
   help: (free: number) =>
-    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Spreek een vraag in.\n\nHandige woorden:\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\n${free} vragen zijn gratis. Vragen? Mail ${config.supportEmail}.`,
+    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Spreek een vraag in.\n\nHandige woorden:\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\n${free} vragen zijn gratis. Vragen? Mail ${config.supportEmail}.`,
   deleted:
     "Klaar. Al uw gegevens bij Lettie zijn gewist: berichten, samenvattingen en herinneringen. Stuurt u weer een bericht, dan begint u opnieuw.",
   remindersOff: "Goed, u krijgt geen herinneringen meer. Stuur HERINNERINGEN AAN om ze weer aan te zetten.",
@@ -58,6 +58,12 @@ const nl = {
   } satisfies Record<ScamVerdict, string>,
   scamFooter:
     "Twijfelt u? Bel het bedrijf zelf, op het nummer van uw pas of afschrift. Nooit het nummer uit het bericht.",
+  shopLabel: {
+    scam_signs: "🚩 Niet bestellen: tekenen van een nepwinkel",
+    be_careful: "⚠️ Wees voorzichtig met deze winkel",
+    no_warning_signs: "✅ Geen waarschuwingstekens gevonden",
+  } satisfies Record<ScamVerdict, string>,
+  shopFooter: "Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.",
   footer: "Lettie geeft uitleg, geen juridisch of financieel advies.",
 };
 
@@ -81,7 +87,7 @@ const en: Messages = {
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
   needConsent: "I only read your message once you agree. Tap 'Yes, I agree' above, or send YES.",
   help: (free) =>
-    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Ask by voice note.\n\nUseful words:\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\n${free} questions are free. Questions? Email ${config.supportEmail}.`,
+    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Unsure about a web shop or an offer on Instagram or Facebook? Send a screenshot or the link: I check whether it's safe to buy there.\n• Ask by voice note.\n\nUseful words:\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\n${free} questions are free. Questions? Email ${config.supportEmail}.`,
   deleted:
     "Done. Everything Lettie had about you is erased: messages, summaries and reminders. If you write again, you start fresh.",
   remindersOff: "OK, no more reminders. Send REMINDERS ON to turn them back on.",
@@ -111,6 +117,12 @@ const en: Messages = {
   },
   scamFooter:
     "Not sure? Call the company yourself, on the number from your card or statement. Never the number in the message.",
+  shopLabel: {
+    scam_signs: "🚩 Don't order: signs of a fake shop",
+    be_careful: "⚠️ Be careful with this shop",
+    no_warning_signs: "✅ No warning signs found",
+  },
+  shopFooter: "Not sure? Buy it from a shop you know, or pay afterwards or by credit card.",
   footer: "Lettie explains; it doesn't give legal or financial advice.",
 };
 
