@@ -18,6 +18,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const { betaald, fout } = await searchParams;
   const deps = getWebDeps();
   const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  const left = await freeLeft(deps, user);
   const status = family?.status ?? null;
   const members = family ? await deps.store.countFamilyMembers(family.id) : 1;
   const active = status === "active" || status === "past_due";
@@ -48,8 +49,10 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
       ) : (
         <>
           <div className="lcard">
-            <p className="stat">{freeLeft(user)}</p>
-            <p>gratis {freeLeft(user) === 1 ? "vraag" : "vragen"} over (van de {config.freeChecks}).</p>
+            <p className="stat">{left}</p>
+            <p>
+              gratis {left === 1 ? "vraag" : "vragen"} over deze maand (van de {config.freeChecks}).
+            </p>
           </div>
           <form className="lcard" method="post" action="/api/app/checkout">
             <h2 style={{ marginTop: 0 }}>Gezinsabonnement</h2>

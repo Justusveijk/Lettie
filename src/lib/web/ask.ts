@@ -1,7 +1,7 @@
 import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
-import { claimAiBudget, claimFreeCheck, withinLimit } from "../limits";
+import { claimAiBudget, claimFreeCheck, freeKeyFor, withinLimit } from "../limits";
 import { newId, redact } from "../privacy";
 import { isIsoDate, todayIn } from "../time";
 import type { Check, ThreadTurn, User } from "../types";
@@ -33,8 +33,9 @@ export async function isPaying(deps: WebDeps, user: User): Promise<boolean> {
   return family?.status === "active" || family?.status === "past_due";
 }
 
-export function freeLeft(user: User): number {
-  return Math.max(0, config.freeChecks - user.freeUsed);
+/** Free questions left this month, from the monthly ledger (it resets on the 1st; user.freeUsed may be stale). */
+export async function freeLeft(deps: WebDeps, user: User, now = new Date()): Promise<number> {
+  return Math.max(0, config.freeChecks - (await deps.store.peekLimit(freeKeyFor(user, now))));
 }
 
 function toPage(file: Upload): AnalysisPage | null {
@@ -78,9 +79,9 @@ export async function askLettie(
   let freeKey: string | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(deps.store, user);
+    const gate = await claimFreeCheck(deps.store, user, deps.now?.() ?? new Date());
     if (!gate.allowed) {
-      if (user.freeUsed < config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
+      if (user.freeUsed !== config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
       return { status: "paywall" };
     }
     freeKey = gate.key;
@@ -136,7 +137,7 @@ export async function askLettie(
   });
 
   // Same rule as WhatsApp: unreadable photos ("other") are free.
-  if (!paying && analysis.kind !== "other") await deps.store.updateUser(user.id, { freeUsed: Math.max(user.freeUsed + 1, freeCount) });
+  if (!paying && analysis.kind !== "other") await deps.store.updateUser(user.id, { freeUsed: freeCount });
   else await refundFree();
   deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length });
   return { status: "ok", check };

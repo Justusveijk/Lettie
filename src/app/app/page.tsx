@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
     deps.store.listChecks(user.id, 3),
     deps.store.listReminders(user.id),
   ]);
-  const left = freeLeft(user);
+  const left = await freeLeft(deps, user);
   const blocked = !paying && left === 0;
   const upcoming = reminders.slice(0, 3);
 

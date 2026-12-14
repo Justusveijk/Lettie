@@ -123,3 +123,17 @@ describe("a taste of the paid features", () => {
     expect((await entitlement(ctx.store, await userOf(ctx))).tasteLeft).toEqual({ reminder: true, shop: false, family: true });
   });
 });
+
+describe("web app follows the monthly ledger", () => {
+  it("free questions come back next month on the web too", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    const { freeLeft } = await import("@/lib/web/ask");
+    const ctx = setup("2027-01-10T09:00:00Z");
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "brief"));
+    const user = await userOf(ctx);
+    const deps = ctx.deps as unknown as Parameters<typeof freeLeft>[0];
+    expect(await freeLeft(deps, user, new Date("2027-01-20T09:00:00Z"))).toBe(0);
+    expect(await freeLeft(deps, user, new Date("2027-02-02T09:00:00Z"))).toBe(1);
+  });
+});
