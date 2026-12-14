@@ -105,11 +105,15 @@ export interface Reminder {
 /** What Lettie sends back. Mapped to WhatsApp API calls by the WhatsApp client. */
 export type Outbound =
   | { type: "text"; to: string; body: string }
+  /** A picture by public URL (Lettie's verdict cards). Caption max 1024 chars. */
+  | { type: "image"; to: string; link: string; caption?: string }
   | {
       type: "buttons";
       to: string;
       body: string;
       buttons: { id: string; title: string }[]; // max 3, title max 20 chars
+      /** Optional picture shown above the text (public URL). */
+      headerImage?: string;
     }
   | {
       type: "template";

@@ -35,7 +35,10 @@ export default function Voorwaarden() {
 
           <h2>4. Gratis proberen en abonnement</h2>
           <ul>
-            <li>De eerste {config.freeChecks} vragen per telefoonnummer zijn gratis.</li>
+            <li>
+              Per persoon zijn elke kalendermaand {config.freeChecks} vragen gratis. Herinneringen en de winkelcheck kunt u één
+              keer gratis proberen. Hulp nadat u bent opgelicht is altijd gratis.
+            </li>
             <li>
               Het gezinsabonnement kost {site.priceNl} per maand (inclusief btw) en geldt voor maximaal 6 telefoonnummers.
             </li>

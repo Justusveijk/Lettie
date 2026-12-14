@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  Lettie's verdict and welcome cards for WhatsApp (WhatsApp can't show custom icons in text,
+  so the verdict travels as a small image above the answer). Rendered to public/cards/*.png
+  by scripts/render-cards.mts. Open with ?card=scam&lang=nl to preview one.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: "Atkinson Hyperlegible Next";
+    src: url("atkinson-latin.woff2") format("woff2");
+    font-weight: 200 800;
+  }
+  :root {
+    --ink: #1f3a5f;
+    --mark: #ffe45c;
+  }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 400px; overflow: hidden; }
+  body {
+    font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    gap: 56px;
+    padding: 0 72px;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .seal {
+    flex: none;
+    width: 216px;
+    height: 216px;
+    border-radius: 50%;
+    background: var(--tone);
+    display: grid;
+    place-items: center;
+    /* a postmark ring: Lettie reads your post */
+    box-shadow: 0 0 0 10px var(--bg), 0 0 0 16px var(--tone);
+  }
+  .seal svg { width: 118px; height: 118px; }
+  .words { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .verdict {
+    font-size: 88px;
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--tone);
+  }
+  .verdict span {
+    /* the highlighter from Lettie's logo */
+    background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%);
+    padding: 0 6px;
+    margin: 0 -6px;
+    -webkit-box-decoration-break: clone;
+  }
+  .by {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 38px;
+    font-weight: 600;
+    color: var(--ink);
+    opacity: 0.85;
+  }
+  .logo { width: 48px; height: 48px; flex: none; }
+
+  /* welcome card */
+  body.welcome { background: var(--ink); color: #fff; gap: 64px; }
+  body.welcome .logo-big { width: 232px; height: 232px; flex: none; }
+  body.welcome h1 { font-size: 104px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; }
+  body.welcome h1 span {
+    background: linear-gradient(transparent 64%, var(--mark) 64%, var(--mark) 90%, transparent 90%);
+    color: #fff;
+    padding: 0 8px;
+    margin: 0 -8px;
+  }
+  body.welcome p { font-size: 44px; margin-top: 26px; opacity: 0.92; line-height: 1.25; }
+</style>
+</head>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const card = q.get("card") || "scam";
+  const lang = q.get("lang") || "nl";
+  const T = {
+    nl: {
+      scam: "Tekenen van oplichting",
+      shop_scam: "Niet bestellen",
+      careful: "Wees voorzichtig",
+      ok: "Geen waarschuwings&shy;tekens",
+      by: "Lettie keek mee",
+      welcomeTitle: 'Vraag <span>Lettie</span>',
+      welcomeText: "Snap uw post.<br>Herken oplichting.",
+    },
+    en: {
+      scam: "Signs of a scam",
+      shop_scam: "Don't order",
+      careful: "Be careful",
+      ok: "No warning signs",
+      by: "Lettie took a look",
+      welcomeTitle: 'Ask <span>Lettie</span>',
+      welcomeText: "Understand your mail.<br>Spot scams.",
+    },
+  }[lang];
+  const tone = {
+    scam: ["#b42318", "#fdecea"],
+    shop_scam: ["#b42318", "#fdecea"],
+    careful: ["#8a4b00", "#fff3d1"],
+    ok: ["#1d6b4b", "#e4f2ea"],
+  };
+  const stroke = 'fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"';
+  const icons = {
+    // a cross drawn like two marker strokes
+    scam: `<svg viewBox="0 0 100 100"><path ${stroke} d="M28 28 72 72M72 28 28 72"/></svg>`,
+    shop_scam: `<svg viewBox="0 0 100 100"><path ${stroke} d="M26 36h48l-5 40H31z"/><path ${stroke} d="M39 36c0-10 4-15 11-15s11 5 11 15"/><path ${stroke} stroke-width="10" d="M17 87 83 17"/></svg>`,
+    careful: `<svg viewBox="0 0 100 100"><path ${stroke} d="M50 22v38"/><circle cx="50" cy="80" r="8" fill="#fff"/></svg>`,
+    ok: `<svg viewBox="0 0 100 100"><path ${stroke} d="M24 52 42 70 77 31"/></svg>`,
+  };
+  const logo = (size, bg) =>
+    `<svg class="${size}" viewBox="0 0 64 64"><rect width="64" height="64" rx="${size === "logo" ? 12 : 14}" fill="${bg}"/><rect x="13" y="37" width="38" height="9" rx="4.5" fill="#ffe45c"/><path d="M23 14v30h20" fill="none" stroke="#fff" stroke-width="7"/></svg>`;
+
+  if (card === "welcome") {
+    document.body.className = "welcome";
+    document.body.innerHTML = `${logo("logo-big", "#2b4c78")}<div><h1>${T.welcomeTitle}</h1><p>${T.welcomeText}</p></div>`;
+  } else {
+    const [fg, bg] = tone[card];
+    document.documentElement.style.setProperty("--tone", fg);
+    document.documentElement.style.setProperty("--bg", bg);
+    document.body.innerHTML = `<div class="seal">${icons[card]}</div><div class="words"><div class="verdict"><span>${T[card]}</span></div><div class="by">${logo("logo", "#1f3a5f")}${T.by}</div></div>`;
+  }
+</script>
+</body>
+</html>

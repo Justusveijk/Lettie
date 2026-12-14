@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { getWebDeps } from "@/lib/web/deps";
+import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { deleteReminderAction, toggleReminderAction } from "../actions";
 import { whenText } from "../_components/format";
+import { FeatureUpsell } from "../_components/upgrade";
 import { AddReminder } from "./add-reminder";
 
 export const metadata = { title: "Herinneringen" };
@@ -13,6 +15,7 @@ export default async function Reminders() {
   const all = await getWebDeps().store.listReminders(user.id, { includeDone: true });
   const open = all.filter((r) => !r.doneAt);
   const done = all.filter((r) => r.doneAt);
+  const plan = await planView(user);
 
   return (
     <>
@@ -57,7 +60,14 @@ export default async function Reminders() {
         </ul>
       )}
 
-      <AddReminder />
+      {plan.tasteLeft.reminder ? (
+        <AddReminder trial={!plan.paying} />
+      ) : (
+        <FeatureUpsell>
+          U heeft uw gratis herinnering al gebruikt. Met het gezinsabonnement zet u zoveel herinneringen als u wilt, en Lettie zet ze
+          zelf klaar bij elke brief met een datum.
+        </FeatureUpsell>
+      )}
 
       {done.length > 0 && (
         <>

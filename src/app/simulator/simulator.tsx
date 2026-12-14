@@ -5,8 +5,25 @@ import styles from "./simulator.module.css";
 
 type Out =
   | { type: "text"; body: string }
-  | { type: "buttons"; body: string; buttons: { id: string; title: string }[] }
+  | { type: "image"; link: string; caption?: string }
+  | { type: "buttons"; body: string; buttons: { id: string; title: string }[]; headerImage?: string }
   | { type: "template"; name: string; params: string[] };
+
+// Lettie's line icons (24px grid, 2px round stroke), same style as the web app.
+function Icon({ d, label }: { d: string; label?: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden={label ? undefined : true} role={label ? "img" : undefined} aria-label={label}>
+      <path d={d} />
+    </svg>
+  );
+}
+const ICON = {
+  clip: "M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9",
+  mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  close: "M6 6l12 12M18 6L6 18",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",
+};
 
 type Bubble = { from: "me" | "lettie" | "system"; out?: Out; text?: string; image?: string; audio?: string; note?: string };
 type Attachment = { dataUrl: string; name: string; isPdf: boolean };
@@ -21,12 +38,15 @@ type Recognition = {
   stop(): void;
 };
 
+/** Links become clickable and *text* turns bold, as in WhatsApp. */
 function linkify(text: string) {
-  return text.split(/(https?:\/\/\S+)/g).map((part, i) =>
+  return text.split(/(https?:\/\/\S+|\*[^*\n]+\*)/g).map((part, i) =>
     /^https?:\/\//.test(part) ? (
       <a key={i} href={part} target="_blank" rel="noreferrer">
         {part}
       </a>
+    ) : /^\*[^*\n]+\*$/.test(part) ? (
+      <strong key={i}>{part.slice(1, -1)}</strong>
     ) : (
       <span key={i}>{part}</span>
     ),
@@ -77,7 +97,10 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
   const recorderRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; speech: Recognition | null; heard: string; timer: number; cancelled: boolean } | null>(null);
   const opened = useRef(false);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [bubbles, recording]);
+  useEffect(() => {
+    // Braces: newer browsers return a Promise from scrollIntoView, and React would call it as a clean-up.
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [bubbles, recording]);
 
   // Messages that arrive later (e.g. after paying in another tab).
   useEffect(() => {
@@ -131,7 +154,7 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
       call(
         { action: "message", file: { dataUrl: attachment.dataUrl, name: attachment.name }, text: caption },
         attachment.isPdf
-          ? { from: "me", text: `📄 ${attachment.name}${caption ? `\n${caption}` : ""}` }
+          ? { from: "me", text: `PDF: ${attachment.name}${caption ? `\n${caption}` : ""}` }
           : { from: "me", image: attachment.dataUrl, text: caption || undefined },
       );
       setAttachment(null);
@@ -283,7 +306,16 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
                     {b.out.params.join(" · ")}
                   </div>
                 )}
-                {b.out && b.out.type !== "template" && <div className={styles.body}>{linkify(b.out.body)}</div>}
+                {b.out?.type === "image" && (
+                  // eslint-disable-next-line @next/next/no-img-element -- Lettie's card, as WhatsApp shows it
+                  <img src={b.out.link} alt={cardAlt(b.out.link)} className={styles.card} />
+                )}
+                {b.out?.type === "buttons" && b.out.headerImage && (
+                  // eslint-disable-next-line @next/next/no-img-element -- Lettie's card, as WhatsApp shows it
+                  <img src={b.out.headerImage} alt={cardAlt(b.out.headerImage)} className={styles.card} />
+                )}
+                {b.out?.type === "image" && b.out.caption && <div className={styles.body}>{linkify(b.out.caption)}</div>}
+                {(b.out?.type === "text" || b.out?.type === "buttons") && <div className={styles.body}>{linkify(b.out.body)}</div>}
                 {b.out?.type === "buttons" && (
                   <div className={styles.btns}>
                     {b.out.buttons.map((btn) => (
@@ -307,14 +339,16 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
         {attachment && (
           <div className={styles.preview}>
             {attachment.isPdf ? (
-              <span>📄 {attachment.name}</span>
+              <span className={styles.file}>
+                <Icon d={ICON.file} /> {attachment.name}
+              </span>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- local data URL preview
               <img src={attachment.dataUrl} alt="Te versturen foto" />
             )}
             <span className={styles.hint}>Typ eventueel een vraag erbij en tik op Stuur.</span>
             <button aria-label="Bijlage weghalen" onClick={() => setAttachment(null)}>
-              ✕
+              <Icon d={ICON.close} />
             </button>
           </div>
         )}
@@ -322,7 +356,7 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
         {recording ? (
           <div className={styles.compose}>
             <button aria-label="Opname weggooien" onClick={() => stopRecording(true)}>
-              🗑
+              <Icon d={ICON.trash} />
             </button>
             <div className={styles.recording}>
               <span className={styles.dot} aria-hidden="true" /> {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, "0")}
@@ -335,7 +369,7 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
         ) : (
           <div className={styles.compose}>
             <button aria-label="Foto of PDF toevoegen" onClick={() => fileRef.current?.click()} disabled={busy}>
-              📎
+              <Icon d={ICON.clip} />
             </button>
             <input
               ref={fileRef}
@@ -362,12 +396,20 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
               </button>
             ) : (
               <button aria-label="Spraakbericht opnemen" onClick={startRecording} disabled={busy}>
-                🎤
+                <Icon d={ICON.mic} />
               </button>
             )}
           </div>
         )}
       </section>
     </main>
+  );
+}
+
+function cardAlt(link: string): string {
+  const card = link.split("/").pop()?.replace(/^\w+-|\.png$/g, "") ?? "";
+  return (
+    { scam: "Tekenen van oplichting", shop_scam: "Niet bestellen", careful: "Wees voorzichtig", ok: "Geen waarschuwingstekens", welcome: "Vraag Lettie" }[card] ??
+    "Lettie"
   );
 }

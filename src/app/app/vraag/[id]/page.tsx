@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MAX_FOLLOW_UPS } from "@/lib/web/ask";
 import { getWebDeps } from "@/lib/web/deps";
+import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { remindFromCheckAction } from "../../actions";
 import { kindLabel, shortDate, verdictFor, whenText } from "../../_components/format";
 import { IconBell, IconCheck, IconShield, IconWarn } from "../../_components/icons";
+import { FeatureUpsell } from "../../_components/upgrade";
 import { FollowUp } from "./follow-up";
 import { ReadAloud } from "./read-aloud";
 
@@ -19,6 +21,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   if (!check || check.userId !== user.id) notFound();
   const reminders = await deps.store.listReminders(user.id, { includeDone: true });
   const reminder = reminders.find((r) => r.checkId === check.id);
+  const plan = await planView(user);
   const thread = check.thread ?? [];
   const asked = thread.filter((t) => t.role === "user").length;
   const deadline = check.deadline ? whenText(check.deadline) : null;
@@ -71,16 +74,28 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
               <IconCheck className="ico" />
               Herinnering staat aan. <Link href="/app/herinneringen">Bekijken</Link>
             </p>
-          ) : !deadline.past ? (
+          ) : deadline.past ? null : !plan.tasteLeft.reminder ? (
+            <FeatureUpsell>
+              Zet deze datum zelf in uw agenda. Met het gezinsabonnement herinnert Lettie u er op tijd aan, per e-mail en in de app.
+            </FeatureUpsell>
+          ) : (
             <form action={remindFromCheckAction} style={{ marginTop: "0.75rem" }}>
               <input type="hidden" name="checkId" value={check.id} />
               <button className="lbtn" type="submit">
                 <IconBell />
                 Herinner mij hieraan
               </button>
+              {!plan.paying && <p className="hint">Herinneringen horen bij het abonnement. Eén keer proberen is gratis.</p>}
             </form>
-          ) : null}
+          )}
         </div>
+      )}
+
+      {!plan.paying && plan.freeLeftThisMonth === 0 && (
+        <FeatureUpsell>
+          Dit was uw laatste gratis vraag van deze maand. Op {plan.resetsOnText} krijgt u er weer {plan.freeLimit}. Met het
+          gezinsabonnement vraagt u onbeperkt.
+        </FeatureUpsell>
       )}
 
       {thread.length > 0 && (

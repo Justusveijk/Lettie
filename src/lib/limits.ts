@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { config } from "./config";
 import type { Store } from "./store/types";
+import { todayIn } from "./time";
 import type { User } from "./types";
 
 /**
@@ -23,24 +24,30 @@ export function hashKey(value: string): string {
 
 /** The free-check ledger key: by phone (WhatsApp), else email (web), else the account itself. */
 export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string | null }, now = new Date()): string {
-  const month = now.toISOString().slice(0, 7);
-  if (user.phone) return `free:${month}:p:${hashKey(user.phone)}`;
-  if (user.email) return `free:${month}:e:${hashKey(user.email.toLowerCase())}`;
-  return `free:${month}:u:${user.id}`;
+  return `free:${todayIn(now).slice(0, 7)}:${personKey(user)}`;
 }
 
-/** Free checks already used by whoever has this phone or email, also after WIS ALLES. */
-export async function freeUsedBefore(store: Store, who: { phone?: string; email?: string | null }): Promise<number> {
-  const key = freeKeyFor({ id: "", phone: who.phone ?? "", email: who.email ?? null });
+/** Who someone is for the hidden ledgers: hashed phone (WhatsApp), else hashed email (web), else the account. */
+export function personKey(user: Pick<User, "id" | "phone"> & { email?: string | null }): string {
+  if (user.phone) return `p:${hashKey(user.phone)}`;
+  if (user.email) return `e:${hashKey(user.email.toLowerCase())}`;
+  return `u:${user.id}`;
+}
+
+/** Free checks already used this month by whoever has this phone or email, also after WIS ALLES. */
+export async function freeUsedBefore(store: Store, who: { phone?: string; email?: string | null }, now = new Date()): Promise<number> {
+  const key = freeKeyFor({ id: "", phone: who.phone ?? "", email: who.email ?? null }, now);
   return Math.min(await store.peekLimit(key), config.freeChecks);
 }
 
 export type FreeGate = { allowed: true; key: string; count: number } | { allowed: false };
 
-/** Claims one free check before the AI runs (atomic, so ten photos at once can't all slip through). */
-export async function claimFreeCheck(store: Store, user: User): Promise<FreeGate> {
-  if (user.freeUsed >= config.freeChecks) return { allowed: false };
-  const key = freeKeyFor(user);
+/**
+ * Claims one free check of this month before the AI runs (atomic, so ten photos at once can't all
+ * slip through). The monthly ledger is the source of truth; `user.freeUsed` only mirrors it.
+ */
+export async function claimFreeCheck(store: Store, user: User, now = new Date()): Promise<FreeGate> {
+  const key = freeKeyFor(user, now);
   const r = await store.hitLimit(key, FREE_LEDGER_SECONDS, config.freeChecks);
   return r.allowed ? { allowed: true, key, count: r.count } : { allowed: false };
 }

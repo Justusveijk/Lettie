@@ -12,6 +12,7 @@
     "eval": "tsx scripts/eval.mts",
     "whatsapp:setup": "tsx scripts/whatsapp-setup.mts",
     "launch:check": "tsx scripts/launch-check.mts",
+    "cards": "tsx scripts/render-cards.mts",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

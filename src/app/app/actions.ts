@@ -89,7 +89,7 @@ export async function remindFromCheckAction(form: FormData) {
   refresh();
 }
 
-export type ReminderFormState = { ok?: boolean; error?: string };
+export type ReminderFormState = { ok?: boolean; taste?: boolean; error?: string };
 
 export async function addReminderAction(_prev: ReminderFormState, form: FormData): Promise<ReminderFormState> {
   const user = await requireUser();
@@ -100,11 +100,16 @@ export async function addReminderAction(_prev: ReminderFormState, form: FormData
   });
   if (!res.ok) {
     return {
-      error: res.reason === "past" ? "Die datum is al voorbij." : "Vul in waaraan u herinnerd wilt worden, en een datum.",
+      error:
+        res.reason === "past"
+          ? "Die datum is al voorbij."
+          : res.reason === "paywall"
+            ? "U heeft uw gratis herinnering al gebruikt. Met het gezinsabonnement zet u er zoveel als u wilt."
+            : "Vul in waaraan u herinnerd wilt worden, en een datum.",
     };
   }
   refresh();
-  return { ok: true };
+  return { ok: true, taste: res.taste };
 }
 
 export async function toggleReminderAction(form: FormData) {
@@ -134,7 +139,9 @@ export async function inviteAction(_prev: InviteState, form: FormData): Promise<
           ? "Vul een naam in."
           : res.reason === "rate"
             ? "U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw."
-            : `Er passen ${config.familySeats} mensen in één gezin.`,
+            : res.reason === "paywall"
+              ? "U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee."
+              : `Er passen ${config.familySeats} mensen in één gezin.`,
     };
   }
   refresh();

@@ -3,10 +3,12 @@ import { StartCard } from "@/components/start-card";
 import { config } from "@/lib/config";
 import { getWebDeps } from "@/lib/web/deps";
 import { familyOverview } from "@/lib/web/family";
+import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { leaveFamilyAction } from "../actions";
 import { shortDate, verdictFor, whenText } from "../_components/format";
 import { KindBadge } from "../_components/kind-badge";
+import { FeatureUpsell } from "../_components/upgrade";
 import { InviteForm, MemberLinkButton } from "./forms";
 
 export const metadata = { title: "Familie" };
@@ -17,6 +19,7 @@ export default async function FamilyPage() {
   const others = members.filter((m) => !m.isMe);
   const full = members.length >= config.familySeats;
   const paid = family?.status === "active" || family?.status === "past_due";
+  const plan = await planView(user);
 
   return (
     <>
@@ -90,7 +93,17 @@ export default async function FamilyPage() {
         </>
       )}
 
-      <InviteForm baseUrl={config.baseUrl} full={full} />
+      {plan.tasteLeft.family || full ? (
+        <>
+          {!paid && !full && <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>}
+          <InviteForm baseUrl={config.baseUrl} full={full} />
+        </>
+      ) : (
+        <FeatureUpsell>
+          U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats} mensen,
+          en stelt iedereen onbeperkt vragen.
+        </FeatureUpsell>
+      )}
 
       {family && (
         <details className="lcard" style={{ maxWidth: "none" }}>

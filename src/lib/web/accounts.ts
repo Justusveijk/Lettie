@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { config } from "../config";
 import { createPendingFamily } from "../families";
 import { freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
+import { claimFeature, isPaying } from "../plan";
 import { newId } from "../privacy";
 import type { LoginToken } from "../store/types";
 import type { User } from "../types";
@@ -119,7 +120,7 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
     lang: "nl",
     // The sign-in form asks for agreement before a code is sent.
     consentAt: t.toISOString(),
-    freeUsed: await freeUsedBefore(deps.store, { email }),
+    freeUsed: await freeUsedBefore(deps.store, { email }, now(deps)),
     familyId: null,
     remindersOff: false,
     lastInboundAt: null,
@@ -196,7 +197,7 @@ export async function ensureFamily(deps: WebDeps, user: User) {
   return { user: updated, family };
 }
 
-export type InviteResult = { ok: true; secret: string } | { ok: false; reason: "name" | "full" | "rate" };
+export type InviteResult = { ok: true; secret: string } | { ok: false; reason: "name" | "full" | "rate" | "paywall" };
 
 export async function createInvite(deps: WebDeps, inviter: User, rawName: string): Promise<InviteResult> {
   const name = rawName.trim().slice(0, 40);
@@ -208,6 +209,8 @@ export async function createInvite(deps: WebDeps, inviter: User, rawName: string
   }
   const { family } = await ensureFamily(deps, inviter);
   if ((await deps.store.countFamilyMembers(family.id)) >= config.familySeats) return { ok: false, reason: "full" };
+  // Family is paid, with one free invite per person to try it.
+  if ((await claimFeature(deps.store, inviter, "family", isPaying(family))) === "no") return { ok: false, reason: "paywall" };
   const secret = await makeToken(deps, { kind: "invite", familyId: family.id, name, createdBy: inviter.id, userId: null });
   deps.log?.("web_invite_created");
   return { ok: true, secret };
