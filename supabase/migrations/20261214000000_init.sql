@@ -77,7 +77,7 @@ alter table checks enable row level security;
 alter table reminders enable row level security;
 
 -- Daily numbers for the kill check (150 paying families, churn under 10%). Read from the SQL editor.
-create view stats_daily as
+create view stats_daily with (security_invoker = true) as
 select
   (select count(*) from users) as users_total,
   (select count(*) from users where consent_at is not null) as users_consented,
@@ -85,3 +85,7 @@ select
   (select count(*) from families where status = 'cancelled') as families_cancelled,
   (select count(*) from checks where created_at > now() - interval '1 day') as checks_24h,
   (select count(*) from checks where verdict = 'scam_signs' and created_at > now() - interval '7 days') as scams_flagged_7d;
+
+
+-- Keep the view server-only too.
+revoke all on stats_daily from anon, authenticated;
