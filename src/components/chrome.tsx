@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { site } from "@/lib/site";
+
+export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
+  const nl = lang === "nl";
+  return (
+    <header className="top">
+      <div className="wrap">
+        <Link href={nl ? "/" : "/en"} className="logo">
+          {nl ? "Vraag " : "Ask "}
+          <span>Lettie</span>
+        </Link>
+        <nav aria-label={nl ? "Hoofdmenu" : "Main menu"}>
+          {nl ? (
+            <>
+              <Link href="/#hoe">Hoe werkt het</Link>
+              <Link href="/#prijs">Prijs</Link>
+              <Link href="/betalen">Betalen voor uw ouder</Link>
+            </>
+          ) : (
+            <>
+              <Link href="/en#how">How it works</Link>
+              <Link href="/en#price">Price</Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function Footer({ lang = "nl" }: { lang?: "nl" | "en" }) {
+  const nl = lang === "nl";
+  return (
+    <footer>
+      <div className="wrap">
+        <div>
+          {nl ? site.brandNl : site.brandEn} is {nl ? "een product van" : "a product of"} {site.company}
+          <br />
+          {site.address} · KvK {site.kvk} · {nl ? "btw" : "VAT"} {site.btw}
+          <br />
+          <a href={`mailto:${site.email}`}>{site.email}</a>
+        </div>
+        <div>
+          <Link href="/privacy">{nl ? "Privacy" : "Privacy (Dutch)"}</Link> ·{" "}
+          <Link href="/voorwaarden">{nl ? "Voorwaarden" : "Terms (Dutch)"}</Link> ·{" "}
+          {nl ? <Link href="/en">English</Link> : <Link href="/">Nederlands</Link>}
+        </div>
+      </div>
+    </footer>
+  );
+}

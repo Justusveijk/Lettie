@@ -1,69 +1,189 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { Footer, Header } from "@/components/chrome";
+import { config } from "@/lib/config";
+import { site } from "@/lib/site";
 
 export default function Home() {
+  const free = config.freeChecks;
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <Header />
+      <main>
+        <section className="hero">
+          <div className="wrap">
+            <div>
+              <h1>Snapt u een brief niet? Vraag het Lettie.</h1>
+              <p className="lede">
+                Stuur via WhatsApp een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is,
+                wat u moet doen en wanneer. En ze zegt het eerlijk als iets op oplichting lijkt.
+              </p>
+              <div className="actions">
+                <a className="btn" href={site.waLink}>
+                  Stuur Lettie een bericht
+                </a>
+                <Link className="btn secondary" href="/betalen">
+                  Regel het voor uw ouder
+                </Link>
+              </div>
+              <p className="small">
+                De eerste {free} vragen zijn gratis. Daarna {site.priceNl} per maand voor het hele gezin. Geen app nodig.
+              </p>
+            </div>
+
+            <div className="demo" aria-label="Voorbeeld: een brief en het antwoord van Lettie">
+              <div className="letter" aria-hidden="true">
+                <div className="head">Gemeente · Aanslagbiljet gemeentelijke belastingen</div>
+                <p>
+                  Krachtens de Verordening afvalstoffenheffing wordt u hierbij een aanslag opgelegd ten bedrage van € 389,00.
+                </p>
+                <p>
+                  <mark>Het verschuldigde bedrag dient uiterlijk 28 februari te zijn bijgeschreven</mark>, tenzij u gebruikmaakt
+                  van automatische incasso.
+                </p>
+                <p>Tegen deze aanslag kunt u binnen zes weken na dagtekening bezwaar aantekenen.</p>
+              </div>
+              <div className="bubble">
+                <span className="who">Lettie</span>
+                Dit is de rekening van de gemeente voor het ophalen van uw afval: € 389.{" "}
+                <strong>Betaal dit vóór 28 februari</strong>, of laat het in termijnen afschrijven. Klopt het bedrag niet? Dan
+                kunt u tot 11 februari bezwaar maken.
+                <br />
+                Zal ik u een paar dagen van tevoren herinneren?
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="band">
+          <div className="wrap">
+            <h2>Waar Lettie bij helpt</h2>
+            <div className="uses">
+              <div>
+                <h3>Brieven uitleggen</h3>
+                <p>
+                  Van de Belastingdienst, de gemeente, het CJIB, uw zorgverzekeraar of de energiemaatschappij. Wat staat er,
+                  wat moet u doen, en vóór wanneer.
+                </p>
+              </div>
+              <div>
+                <h3>Oplichting herkennen</h3>
+                <p>
+                  Een sms van ‘de bank’, een betaalverzoek van ‘uw kind met een nieuw nummer’, een pakketje met
+                  verzendkosten. Lettie wijst de waarschuwingstekens aan en zegt wat u nu doet.
+                </p>
+              </div>
+              <div>
+                <h3>Op tijd herinnerd worden</h3>
+                <p>
+                  Staat er een datum in de brief? Met één tik krijgt u een paar dagen van tevoren een herinnering via
+                  WhatsApp.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="hoe">
+          <div className="wrap split">
+            <div>
+              <h2>Zo werkt het</h2>
+              <ol className="steps">
+                <li>
+                  <span>
+                    Sla het nummer van Lettie op: <strong>{site.waDisplay}</strong>, of tik op de groene knop.
+                  </span>
+                </li>
+                <li>
+                  <span>Maak een foto van de brief, stuur een screenshot, of spreek uw vraag in.</span>
+                </li>
+                <li>
+                  <span>Binnen een minuut krijgt u één duidelijk antwoord terug.</span>
+                </li>
+              </ol>
+            </div>
+            <div className="trust">
+              <h3>Uw post blijft van u</h3>
+              <p>
+                Lettie leest uw bericht alleen om u te antwoorden. Foto’s worden niet bewaard. Uw gegevens blijven in Europa,
+                worden niet gebruikt om AI te trainen en zijn beschermd door de AVG.
+              </p>
+              <p>
+                Stuur <strong>WIS ALLES</strong> en alles wat Lettie over u weet, is weg.
+              </p>
+              <p>Lettie geeft uitleg, geen juridisch of financieel advies. Bij grote zaken wijst ze u de weg naar hulp.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="band" id="prijs">
+          <div className="wrap split">
+            <div>
+              <h2>Eén prijs voor het hele gezin</h2>
+              <p>
+                Probeer Lettie eerst gratis. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
+                het ook voor u regelen: zij betalen, u krijgt een linkje of een kaartje met een QR-code, en u stuurt één
+                berichtje om te beginnen.
+              </p>
+              <p>
+                <Link href="/betalen">Betalen voor uw ouder</Link>
+              </p>
+            </div>
+            <div className="price">
+              <div className="amount">{site.priceNl}</div>
+              <div>per maand, maandelijks opzegbaar</div>
+              <ul>
+                <li>{free} vragen gratis om te proberen</li>
+                <li>Daarna onbeperkt brieven en berichten</li>
+                <li>Tot 6 telefoonnummers in één gezin</li>
+                <li>Betalen met iDEAL, daarna automatische incasso</li>
+              </ul>
+              <a className="btn" href={site.waLink}>
+                Probeer het gratis
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="wrap">
+            <h2>Vragen</h2>
+            <details>
+              <summary>Is Lettie een mens?</summary>
+              <p>
+                Nee. Lettie is een computerprogramma dat brieven leest met kunstmatige intelligentie (AI). Daarom kan ze dag
+                en nacht antwoorden. Twijfelt u aan een antwoord, bel dan zelf de afzender via het nummer op hun officiële
+                website.
+              </p>
+            </details>
+            <details>
+              <summary>Kan Lettie zeggen dat een bericht veilig is?</summary>
+              <p>
+                Nee, en dat zal ze ook nooit zeggen. Ze zegt ‘tekenen van oplichting gevonden’, ‘wees voorzichtig’ of ‘geen
+                waarschuwingstekens gevonden’. Bel bij twijfel altijd zelf het nummer van uw bankpas of afschrift.
+              </p>
+            </details>
+            <details>
+              <summary>Werkt het ook in België?</summary>
+              <p>Ja, met een Belgisch nummer kunt u Lettie gewoon gebruiken. Belgische brieven leert ze nog beter kennen.</p>
+            </details>
+            <details>
+              <summary>Hoe zeg ik op?</summary>
+              <p>
+                Stuur <strong>OPZEGGEN</strong> naar Lettie. U krijgt een link waarmee u met één klik opzegt. Daarna wordt er
+                niets meer afgeschreven.
+              </p>
+            </details>
+            <details>
+              <summary>Wie zit erachter?</summary>
+              <p>
+                Lettie is gemaakt in Nederland door {site.company}. Mail gerust naar{" "}
+                <a href={`mailto:${site.email}`}>{site.email}</a>.
+              </p>
+            </details>
+          </div>
+        </section>
       </main>
-    </div>
+      <Footer />
+    </>
   );
 }

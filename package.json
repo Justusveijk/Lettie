@@ -6,19 +6,38 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "eval": "tsx scripts/eval.mts",
+    "whatsapp:setup": "tsx scripts/whatsapp-setup.mts",
+    "launch:check": "tsx scripts/launch-check.mts",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@mollie/api-client": "^4.7.0",
+    "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
+    "qrcode": "^1.5.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "stripe": "^23.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -1,0 +1,48 @@
+[
+  {
+    "name": "lettie_herinnering_nl",
+    "language": "nl",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hallo, dit is Lettie met de herinnering die u vroeg: {{1}}. Dat moet uiterlijk {{2}} geregeld zijn.\n\nVragen over de brief? Stuur mij gerust een bericht. Geen herinneringen meer? Stuur STOP.",
+        "example": { "body_text": [["aanslag gemeentebelasting betalen", "maandag 1 februari"]] }
+      }
+    ]
+  },
+  {
+    "name": "lettie_reminder_en",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi, it's Lettie with the reminder you asked for: {{1}}. This needs to be done by {{2}}.\n\nQuestions about the letter? Just send me a message. No more reminders? Send STOP.",
+        "example": { "body_text": [["pay the council tax bill", "Monday 1 February"]] }
+      }
+    ]
+  },
+  {
+    "name": "lettie_betaling_gelukt_nl",
+    "language": "nl",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Uw betaling voor Lettie is gelukt. Uw gezinsabonnement is actief: u kunt nu onbeperkt brieven en berichten sturen. Opzeggen kan altijd: stuur OPZEGGEN."
+      }
+    ]
+  },
+  {
+    "name": "lettie_payment_done_en",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your payment for Lettie went through. Your family plan is active: you can now send as many letters and messages as you like. To cancel at any time, send CANCEL."
+      }
+    ]
+  }
+]

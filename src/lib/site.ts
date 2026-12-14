@@ -1,0 +1,31 @@
+import { config } from "./config";
+import { eur } from "./i18n";
+
+/**
+ * Public business details. Meta and Mollie both check that the website shows the business
+ * name, address, KvK number and VAT id, so these must be filled in before verification.
+ */
+export const site = {
+  brandNl: "Vraag Lettie",
+  brandEn: "Ask Lettie",
+  company: "Numina Labs",
+  kvk: process.env.NEXT_PUBLIC_KVK ?? "[KvK-nummer]",
+  btw: process.env.NEXT_PUBLIC_BTW ?? "[btw-id]",
+  address: process.env.NEXT_PUBLIC_ADDRESS ?? "[adres]",
+  get email() {
+    return config.supportEmail;
+  },
+  get waLink() {
+    return `https://wa.me/${config.whatsappNumber}?text=${encodeURIComponent("Hallo Lettie")}`;
+  },
+  get waDisplay() {
+    const n = config.whatsappNumber;
+    return n.startsWith("31") ? `+31 ${n.slice(2, 3)} ${n.slice(3, 7)} ${n.slice(7)}` : `+${n}`;
+  },
+  get priceNl() {
+    return eur(config.priceEurCents);
+  },
+  get priceUs() {
+    return `$${(config.priceUsdCents / 100).toFixed(2)}`;
+  },
+};

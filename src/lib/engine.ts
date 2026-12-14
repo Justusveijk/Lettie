@@ -1,0 +1,468 @@
+import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
+import { config, type Lang } from "./config";
+import { defaultLangForPhone, formatDate, t } from "./i18n";
+import type { PaymentEvent } from "./payments";
+import { newId, redact, signToken } from "./privacy";
+import type { Store } from "./store/types";
+import type { Transcriber } from "./stt";
+import { addDays, atLocalHour, isIsoDate, todayIn } from "./time";
+import type { Family, InboundMessage, Outbound, User } from "./types";
+import type { WhatsAppClient } from "./whatsapp/client";
+
+export interface Deps {
+  store: Store;
+  wa: WhatsAppClient;
+  analyzer: Analyzer;
+  transcriber: Transcriber | null;
+  now?: () => Date;
+  log?: (event: string, data?: Record<string, unknown>) => void;
+}
+
+const BTN = {
+  consentYes: "consent:yes",
+  consentNo: "consent:no",
+  remind: "remind:",
+  noRemind: "noremind",
+} as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WINDOW_MS = 23.5 * 60 * 60 * 1000; // WhatsApp's 24h customer-service window, with margin
+
+/** Entry point for every WhatsApp message. Idempotent per message id when called via processQueued. */
+export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<void> {
+  const now = deps.now?.() ?? new Date();
+  const { store } = deps;
+
+  let user = await store.getUserByPhone(msg.from);
+  const isNew = !user;
+  if (!user) {
+    user = await store.createUser({
+      id: newId(),
+      phone: msg.from,
+      lang: defaultLangForPhone(msg.from),
+      consentAt: null,
+      freeUsed: 0,
+      familyId: null,
+      remindersOff: false,
+      lastInboundAt: now.toISOString(),
+      pendingMessage: null,
+      createdAt: now.toISOString(),
+    });
+  } else {
+    user = await store.updateUser(user.id, { lastInboundAt: now.toISOString() });
+  }
+
+  const say = (body: string) => deps.wa.send({ type: "text", to: msg.from, body });
+
+  if (config.paused) {
+    await say(
+      user.lang === "nl"
+        ? "Lettie is even met onderhoud. Probeer het over een paar uur opnieuw. Twijfelt u aan een bericht? Klik nergens op en bel zelf het nummer van uw bankpas."
+        : "Lettie is down for maintenance. Please try again in a few hours. Unsure about a message? Don't click anything and call the number on your bank card.",
+    );
+    return;
+  }
+
+  // WhatsApp's terms allow AI-first services only for EEA (and Brazil) numbers.
+  if (!config.allowedCountryCodes.some((cc) => msg.from.startsWith(cc))) {
+    await say(t("en").notAllowedCountry);
+    await store.deleteUserData(user.id); // keep nothing about people we can't serve
+    return;
+  }
+
+  const raw = (msg.text ?? "").trim();
+  const cmd = raw.toUpperCase().replace(/\s+/g, " ");
+
+  // ---- commands that work in any state ----
+  if (cmd === "WIS ALLES" || cmd === "DELETE ALL") {
+    const lang = user.lang;
+    await store.deleteUserData(user.id);
+    await deps.wa.send({ type: "text", to: msg.from, body: t(lang).deleted });
+    deps.log?.("user_deleted");
+    return;
+  }
+  if (cmd === "ENGLISH" || cmd === "NEDERLANDS") {
+    const lang: Lang = cmd === "ENGLISH" ? "en" : "nl";
+    user = await store.updateUser(user.id, { lang });
+    await say(t(lang).langSwitched);
+    return;
+  }
+  const startMatch = cmd.match(/\bSTART-([A-Z0-9]{4,8})\b/);
+  if (startMatch) {
+    await linkFamily(deps, user, startMatch[1]);
+    return;
+  }
+
+  const m = t(user.lang);
+
+  // ---- consent gate: nothing is read before a yes ----
+  if (!user.consentAt) {
+    const yes = msg.buttonId === BTN.consentYes || ["JA", "YES", "JA, AKKOORD", "AKKOORD"].includes(cmd);
+    const no = msg.buttonId === BTN.consentNo || cmd === "NEE" || cmd === "NO";
+    if (yes) {
+      const pending = user.pendingMessage;
+      user = await store.updateUser(user.id, { consentAt: now.toISOString(), pendingMessage: null });
+      if (pending) await handleContent(deps, user, pending, now);
+      else await say(m.consentThanks);
+      return;
+    }
+    if (no) {
+      await store.deleteUserData(user.id);
+      await say(m.consentDeclined);
+      return;
+    }
+    const firstTime = isNew || !user.pendingMessage;
+    if (isContent(msg)) user = await store.updateUser(user.id, { pendingMessage: msg });
+    if (firstTime) await sendWelcome(deps, user);
+    else await say(m.needConsent);
+    return;
+  }
+
+  if (cmd === "HULP" || cmd === "HELP" || cmd === "?" || cmd === "MENU") {
+    await say(m.help(config.freeChecks));
+    return;
+  }
+  if (cmd === "STOP") {
+    await store.updateUser(user.id, { remindersOff: true });
+    await say(m.remindersOff);
+    return;
+  }
+  if (cmd === "HERINNERINGEN AAN" || cmd === "REMINDERS ON") {
+    await store.updateUser(user.id, { remindersOff: false });
+    await say(m.remindersOn);
+    return;
+  }
+  if (cmd === "OPZEGGEN" || cmd === "CANCEL") {
+    await say(cancelMessage(user));
+    return;
+  }
+
+  // ---- buttons ----
+  if (msg.kind === "button") {
+    if (msg.buttonId?.startsWith(BTN.remind)) {
+      await setReminder(deps, user, msg.buttonId.slice(BTN.remind.length), now);
+    } else if (msg.buttonId === BTN.noRemind) {
+      await say(m.reminderSkipped);
+    } else if (msg.buttonId === BTN.consentYes) {
+      await say(m.consentThanks);
+    }
+    return;
+  }
+
+  if (msg.kind === "unsupported") {
+    await say(m.unsupported);
+    return;
+  }
+
+  await handleContent(deps, user, msg, now);
+}
+
+function isContent(msg: InboundMessage): boolean {
+  return ["text", "image", "document", "audio"].includes(msg.kind);
+}
+
+async function sendWelcome(deps: Deps, user: User, prefix?: string) {
+  const m = t(user.lang);
+  await deps.wa.send({
+    type: "buttons",
+    to: user.phone,
+    body: `${prefix ? `${prefix}\n\n` : ""}${m.welcome(config.freeChecks)}`,
+    buttons: [
+      { id: BTN.consentYes, title: m.consentYes },
+      { id: BTN.consentNo, title: m.consentNo },
+    ],
+  });
+}
+
+const SMALL_TALK = /^(hoi|hallo|hey|hi|hello|goedemorgen|goedemiddag|goedenavond|dank(je| je| u)?( wel)?|bedankt|thanks|thank you|ok(é|e|ay)?|top|fijn|super|👍|🙏)[!. ]*$/i;
+
+/** A letter, screenshot, voice note or question. Checks entitlement, asks the AI, answers once. */
+async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: Date) {
+  const { store, wa } = deps;
+  const m = t(user.lang);
+  const say = (body: string) => wa.send({ type: "text", to: user.phone, body });
+
+  // Greetings and thanks don't use up a free check and don't need the AI.
+  if (msg.kind === "text" && SMALL_TALK.test((msg.text ?? "").trim())) {
+    await say(user.lang === "nl" ? "Graag gedaan! Stuur gerust een brief of bericht als u ergens over twijfelt." : "You're welcome! Send a letter or message any time you're unsure.");
+    return;
+  }
+
+  const family = user.familyId ? await store.getFamily(user.familyId) : null;
+  const paying = family?.status === "active" || family?.status === "past_due";
+  if (!paying && user.freeUsed >= config.freeChecks) {
+    await say(m.paywall(paymentLink(user, now), config.freeChecks));
+    deps.log?.("paywall_shown");
+    return;
+  }
+
+  await wa.markRead?.(msg.id);
+
+  // Build the AI input.
+  let input: AnalysisInput;
+  try {
+    input = await toAnalysisInput(deps, user, msg);
+  } catch (err) {
+    if (err instanceof VoiceUnavailable) {
+      await say(m.voiceUnavailable);
+      return;
+    }
+    if (err instanceof UnsupportedMedia) {
+      await say(m.unsupported);
+      return;
+    }
+    throw err;
+  }
+
+  const today = todayIn(now);
+  let analysis: Analysis;
+  try {
+    analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
+  } catch (err) {
+    deps.log?.("analyze_failed", { error: String(err) });
+    await say(m.readError);
+    if (err instanceof AnalyzeError) return;
+    throw err;
+  }
+
+  // Follow the user's own language if they clearly wrote in the other one.
+  let lang = user.lang;
+  if (analysis.user_language !== "unknown" && analysis.user_language !== user.lang) {
+    lang = analysis.user_language;
+    user = await store.updateUser(user.id, { lang });
+  }
+  const ml = t(lang);
+
+  const deadline =
+    analysis.kind === "letter" && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
+      ? analysis.deadline
+      : null;
+
+  const check = await store.createCheck({
+    id: newId(),
+    userId: user.id,
+    kind: analysis.kind,
+    verdict: analysis.kind === "scam_check" ? (analysis.verdict ?? "be_careful") : null,
+    summary: redact(analysis.summary).slice(0, 200),
+    deadline: deadline?.date ?? null,
+    deadlineWhat: deadline ? redact(deadline.what).slice(0, 120) : null,
+    createdAt: now.toISOString(),
+  });
+
+  // Count it. Unreadable photos and small talk ("other") are free.
+  const counts = !paying && analysis.kind !== "other";
+  if (counts) user = await store.updateUser(user.id, { freeUsed: user.freeUsed + 1 });
+
+  let body = redact(analysis.reply.trim());
+  if (check.verdict) body = `${ml.scamLabel[check.verdict]}\n\n${body}\n\n${ml.scamFooter}`;
+  if (counts && user.freeUsed === config.freeChecks) body += `\n\n${ml.lastFree}`;
+
+  const out: Outbound[] = [];
+  if (deadline && !user.remindersOff) {
+    const buttons = [
+      { id: `${BTN.remind}${check.id}`, title: ml.remindButton },
+      { id: BTN.noRemind, title: ml.noThanksButton },
+    ];
+    if (body.length <= 1024) {
+      out.push({ type: "buttons", to: user.phone, body, buttons });
+    } else {
+      out.push({ type: "text", to: user.phone, body });
+      out.push({
+        type: "buttons",
+        to: user.phone,
+        body: lang === "nl" ? `Zal ik u herinneren aan: ${deadline.what}?` : `Shall I remind you to: ${deadline.what}?`,
+        buttons,
+      });
+    }
+  } else {
+    out.push({ type: "text", to: user.phone, body });
+  }
+  for (const o of out) await wa.send(o);
+  deps.log?.("check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline });
+}
+
+class VoiceUnavailable extends Error {}
+class UnsupportedMedia extends Error {}
+
+async function toAnalysisInput(deps: Deps, user: User, msg: InboundMessage): Promise<AnalysisInput> {
+  if (msg.kind === "text") return { type: "text", text: msg.text ?? "" };
+  if (!msg.mediaId) throw new UnsupportedMedia();
+  if (msg.kind === "audio") {
+    if (!deps.transcriber) throw new VoiceUnavailable();
+    const media = await deps.wa.downloadMedia(msg.mediaId);
+    const text = await deps.transcriber.transcribe(media.data, media.mimeType, user.lang);
+    if (!text) throw new VoiceUnavailable();
+    return { type: "text", text: `(spraakbericht, uitgeschreven) ${text}` };
+  }
+  const media = await deps.wa.downloadMedia(msg.mediaId);
+  const mime = media.mimeType.split(";")[0];
+  if (mime === "application/pdf") return { type: "pdf", data: media.data, caption: msg.caption };
+  if (isSupportedImage(mime)) return { type: "image", data: media.data, mimeType: mime, caption: msg.caption };
+  throw new UnsupportedMedia();
+}
+
+function paymentLink(user: User, now: Date): string {
+  const token = signToken({ u: user.id, exp: Math.floor(now.getTime() / 1000) + 14 * 24 * 3600 });
+  return `${config.baseUrl}/betalen?t=${token}`;
+}
+
+function cancelMessage(user: User): string {
+  const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 });
+  const link = `${config.baseUrl}/opzeggen?t=${token}`;
+  return user.lang === "nl"
+    ? `U kunt uw abonnement hier opzeggen: ${link}\nEr wordt daarna niets meer afgeschreven.`
+    : `You can cancel your subscription here: ${link}\nNothing more will be charged after that.`;
+}
+
+async function linkFamily(deps: Deps, user: User, code: string) {
+  const { store } = deps;
+  const m = t(user.lang);
+  const family = await store.getFamilyByStartCode(code);
+  if (!family || family.status === "cancelled") {
+    await deps.wa.send({ type: "text", to: user.phone, body: m.linkUnknown });
+    return;
+  }
+  if (user.familyId !== family.id) {
+    if ((await store.countFamilyMembers(family.id)) >= config.familySeats) {
+      await deps.wa.send({ type: "text", to: user.phone, body: m.linkFull });
+      return;
+    }
+    user = await store.updateUser(user.id, { familyId: family.id });
+  }
+  deps.log?.("family_linked");
+  if (!user.consentAt) await sendWelcome(deps, user, m.linked);
+  else await deps.wa.send({ type: "text", to: user.phone, body: m.linked });
+}
+
+async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
+  const { store } = deps;
+  const m = t(user.lang);
+  const check = await store.getCheck(checkId);
+  if (!check || check.userId !== user.id || !check.deadline) {
+    await deps.wa.send({ type: "text", to: user.phone, body: m.reminderTooLate });
+    return;
+  }
+  const due = reminderTime(check.deadline, now);
+  if (!due) {
+    await deps.wa.send({ type: "text", to: user.phone, body: m.reminderTooLate });
+    return;
+  }
+  const what = check.deadlineWhat ?? (user.lang === "nl" ? "uw brief" : "your letter");
+  await store.createReminder({
+    id: newId(),
+    userId: user.id,
+    checkId: check.id,
+    dueAt: due.toISOString(),
+    what,
+    deadline: check.deadline,
+    sentAt: null,
+    createdAt: now.toISOString(),
+  });
+  await deps.wa.send({
+    type: "text",
+    to: user.phone,
+    body: m.reminderSet(formatDate(todayIn(due), user.lang), what),
+  });
+  deps.log?.("reminder_set");
+}
+
+/**
+ * When to remind: N days before the deadline at the reminder hour, but never in the past.
+ * Returns null if even tomorrow morning would be after the deadline.
+ */
+export function reminderTime(deadline: string, now: Date): Date | null {
+  const ideal = atLocalHour(addDays(deadline, -config.reminderDaysBefore), config.reminderHour);
+  if (ideal > now) return ideal;
+  const today = todayIn(now);
+  const todayAt = atLocalHour(today, config.reminderHour);
+  const next = todayAt > new Date(now.getTime() + 60 * 60 * 1000) ? todayAt : atLocalHour(addDays(today, 1), config.reminderHour);
+  return todayIn(next) < deadline ? next : null;
+}
+
+// ---------------- scheduled jobs ----------------
+
+/** Sends reminders that are due. Runs from the cron route every 15 minutes. */
+export async function sendDueReminders(deps: Deps): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  const due = await deps.store.dueReminders(now, 200);
+  let sent = 0;
+  for (const r of due) {
+    const user = await deps.store.getUser(r.userId);
+    if (user && !user.remindersOff) {
+      await deps.wa.send({
+        type: "template",
+        to: user.phone,
+        name: user.lang === "nl" ? "lettie_herinnering_nl" : "lettie_reminder_en",
+        lang: user.lang,
+        params: [r.what, formatDate(r.deadline, user.lang)],
+      });
+      sent++;
+    }
+    await deps.store.markReminderSent(r.id, now);
+  }
+  return sent;
+}
+
+/** Re-runs messages whose background processing died, and purges old raw records. */
+export async function maintenance(deps: Deps): Promise<{ retried: number; purged: number }> {
+  const now = deps.now?.() ?? new Date();
+  const stuck = await deps.store.stuckInbound(new Date(now.getTime() - 2 * 60 * 1000), 50);
+  for (const msg of stuck) await processQueued(deps, msg);
+  const purged = await deps.store.purgeInbound(new Date(now.getTime() - config.retentionDays * DAY_MS));
+  return { retried: stuck.length, purged };
+}
+
+/** Processes one recorded message and marks it done/failed. */
+export async function processQueued(deps: Deps, msg: InboundMessage): Promise<void> {
+  try {
+    await handleInbound(deps, msg);
+    await deps.store.markInbound(msg.id, "done");
+  } catch (err) {
+    deps.log?.("inbound_failed", { error: String(err) });
+    await deps.store.markInbound(msg.id, "failed", String(err).slice(0, 500));
+  }
+}
+
+// ---------------- payments ----------------
+
+/** Applies a payment webhook to the family and tells its members. */
+export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provider: Family["provider"]): Promise<void> {
+  if (event.type === "ignored") return;
+  const { store } = deps;
+  const family =
+    (event.familyId ? await store.getFamily(event.familyId) : null) ??
+    (await store.getFamilyByProviderRef({ customerId: event.customerId, subscriptionId: event.subscriptionId }));
+  if (!family) {
+    deps.log?.("payment_family_not_found", { type: event.type });
+    return;
+  }
+  if (event.type === "activated") {
+    const wasActive = family.status === "active";
+    await store.updateFamily(family.id, {
+      status: "active",
+      provider,
+      providerCustomerId: event.customerId ?? family.providerCustomerId,
+      providerSubscriptionId: event.subscriptionId ?? family.providerSubscriptionId,
+    });
+    if (!wasActive) await notifyFamily(deps, family.id);
+    deps.log?.("family_activated");
+  } else if (event.type === "past_due") {
+    await store.updateFamily(family.id, { status: "past_due" });
+  } else if (event.type === "cancelled") {
+    await store.updateFamily(family.id, { status: "cancelled" });
+  }
+}
+
+async function notifyFamily(deps: Deps, familyId: string) {
+  const now = deps.now?.() ?? new Date();
+  // Only people who already wrote to Lettie are members; a parent joins later via the START link.
+  const members = await deps.store.usersInFamily(familyId);
+  for (const u of members) {
+    const inWindow = u.lastInboundAt && now.getTime() - new Date(u.lastInboundAt).getTime() < WINDOW_MS;
+    await deps.wa.send(
+      inWindow
+        ? { type: "text", to: u.phone, body: t(u.lang).paymentDone }
+        : { type: "template", to: u.phone, name: u.lang === "nl" ? "lettie_betaling_gelukt_nl" : "lettie_payment_done_en", lang: u.lang, params: [] },
+    );
+  }
+}

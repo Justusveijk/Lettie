@@ -1,0 +1,163 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import { config, type Lang } from "../config";
+import { buildSystemPrompt } from "./prompt";
+
+export const AnalysisSchema = z.object({
+  kind: z.enum(["letter", "scam_check", "question", "other"]),
+  /** Language the user wrote in, if clear from their own words (not the letter's). */
+  user_language: z.enum(["nl", "en", "unknown"]),
+  verdict: z.enum(["scam_signs", "be_careful", "no_warning_signs"]).nullable(),
+  /** The chat reply, plain text, no markdown headings. */
+  reply: z.string(),
+  /** One-line neutral summary for the user's history, no personal numbers. */
+  summary: z.string(),
+  deadline: z
+    .object({
+      date: z.string(), // YYYY-MM-DD
+      what: z.string(), // e.g. "aanslag gemeentebelasting betalen"
+    })
+    .nullable(),
+});
+
+export type Analysis = z.infer<typeof AnalysisSchema>;
+
+export type AnalysisInput =
+  | { type: "text"; text: string }
+  | { type: "image"; data: Buffer; mimeType: string; caption?: string }
+  | { type: "pdf"; data: Buffer; caption?: string };
+
+export interface AnalyzeOptions {
+  lang: Lang;
+  today: string; // YYYY-MM-DD in Europe/Amsterdam
+}
+
+export interface Analyzer {
+  analyze(input: AnalysisInput, opts: AnalyzeOptions): Promise<Analysis>;
+}
+
+export class AnalyzeError extends Error {}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+type ImageType = (typeof IMAGE_TYPES)[number];
+
+export function isSupportedImage(mime: string): mime is ImageType {
+  return (IMAGE_TYPES as readonly string[]).includes(mime);
+}
+
+export class ClaudeAnalyzer implements Analyzer {
+  private client: Anthropic;
+
+  constructor(client?: Anthropic) {
+    this.client = client ?? new Anthropic();
+  }
+
+  async analyze(input: AnalysisInput, opts: AnalyzeOptions): Promise<Analysis> {
+    const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+    if (input.type === "image") {
+      if (!isSupportedImage(input.mimeType)) throw new AnalyzeError(`unsupported image ${input.mimeType}`);
+      content.push({
+        type: "image",
+        source: { type: "base64", media_type: input.mimeType, data: input.data.toString("base64") },
+      });
+    } else if (input.type === "pdf") {
+      content.push({
+        type: "document",
+        source: { type: "base64", media_type: "application/pdf", data: input.data.toString("base64") },
+      });
+    }
+    const userText =
+      input.type === "text"
+        ? `Bericht van de gebruiker:\n<bericht>\n${input.text}\n</bericht>`
+        : input.caption
+          ? `De gebruiker stuurde dit bestand met de tekst:\n<bericht>\n${input.caption}\n</bericht>`
+          : "De gebruiker stuurde dit bestand zonder tekst.";
+    content.push({
+      type: "text",
+      text: `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.\n\n${userText}`,
+    });
+
+    const response = await this.client.beta.messages.parse({
+      model: config.model,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: [{ type: "text", text: buildSystemPrompt(), cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content }],
+      output_config: { effort: "medium", format: betaZodOutputFormat(AnalysisSchema) },
+    });
+
+    if (response.stop_reason === "refusal") throw new AnalyzeError("model refused");
+    if (response.stop_reason === "max_tokens") throw new AnalyzeError("answer too long");
+    const parsed = response.parsed_output;
+    if (!parsed) throw new AnalyzeError("no structured output");
+    return parsed;
+  }
+}
+
+/**
+ * Offline stand-in used by tests and the simulator when no ANTHROPIC_API_KEY is set.
+ * Rough keyword rules only; it is not the product.
+ */
+export class MockAnalyzer implements Analyzer {
+  async analyze(input: AnalysisInput, opts: AnalyzeOptions): Promise<Analysis> {
+    const text = input.type === "text" ? input.text : (input.caption ?? "");
+    const lower = text.toLowerCase();
+    const nl = opts.lang === "nl";
+
+    const scamWords = ["klik", "click", "link", "verifieer", "verify", "binnen 24 uur", "geblokkeerd", "blocked", "nieuw nummer", "new number", "pakket", "parcel", "bit.ly", "betaalverzoek"];
+    const hits = scamWords.filter((w) => lower.includes(w));
+    if (hits.length >= 2) {
+      return {
+        kind: "scam_check",
+        user_language: "unknown",
+        verdict: "scam_signs",
+        reply: nl
+          ? `Dit bericht heeft kenmerken van oplichting: er wordt haast gemaakt en u moet op een link klikken. Klik niet op de link en reageer niet.`
+          : `This message has scam signs: it rushes you and asks you to click a link. Don't click it and don't reply.`,
+        summary: nl ? "Verdacht bericht met link en haast" : "Suspicious message with link and urgency",
+        deadline: null,
+      };
+    }
+    if (hits.length === 1) {
+      return {
+        kind: "scam_check",
+        user_language: "unknown",
+        verdict: "be_careful",
+        reply: nl ? "Ik zie één waarschuwingsteken. Reageer niet voordat u het zelf hebt nagevraagd." : "I see one warning sign. Don't respond before checking it yourself.",
+        summary: nl ? "Bericht met één waarschuwingsteken" : "Message with one warning sign",
+        deadline: null,
+      };
+    }
+
+    const dateMatch = text.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    const deadline = dateMatch
+      ? {
+          date: `${dateMatch[3]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[1].padStart(2, "0")}`,
+          what: nl ? "de brief afhandelen" : "deal with the letter",
+        }
+      : null;
+
+    if (input.type !== "text" || /brief|aanslag|factuur|beschikking|letter|invoice|bill/.test(lower)) {
+      return {
+        kind: "letter",
+        user_language: "unknown",
+        verdict: null,
+        reply: nl
+          ? `(Testantwoord zonder AI) Dit lijkt een officiële brief.${deadline ? ` Er staat een datum in: ${deadline.date}.` : ""} Met een echte API-sleutel legt Lettie hier uit wat het is, wat u moet doen en wanneer.`
+          : `(Test answer without AI) This looks like an official letter.${deadline ? ` It mentions a date: ${deadline.date}.` : ""} With a real API key Lettie explains what it is, what to do and by when.`,
+        summary: nl ? "Officiële brief (test)" : "Official letter (test)",
+        deadline,
+      };
+    }
+    return {
+      kind: "question",
+      user_language: "unknown",
+      verdict: null,
+      reply: nl ? "(Testantwoord zonder AI) Goede vraag! Met een echte API-sleutel beantwoordt Lettie deze." : "(Test answer without AI) Good question! With a real API key Lettie answers this.",
+      summary: nl ? "Algemene vraag" : "General question",
+      deadline: null,
+    };
+  }
+}

@@ -1,0 +1,52 @@
+import { Footer, Header } from "@/components/chrome";
+import { StartCard } from "@/components/start-card";
+import { getDeps } from "@/lib/deps";
+import { verifyToken } from "@/lib/privacy";
+import { site } from "@/lib/site";
+
+export const metadata = { title: "Bedankt – Vraag Lettie" };
+
+export default async function Bedankt({ searchParams }: { searchParams: Promise<{ f?: string; self?: string }> }) {
+  const { f, self } = await searchParams;
+  const token = verifyToken<{ f: string }>(f);
+  const family = token ? await getDeps().store.getFamily(token.f) : null;
+
+  return (
+    <>
+      <Header />
+      <main className="page">
+        <div className="wrap">
+          {!family ? (
+            <>
+              <h1>Deze link werkt niet</h1>
+              <p>
+                Mail ons op <a href={`mailto:${site.email}`}>{site.email}</a>, dan helpen we u verder.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Bedankt, het is geregeld</h1>
+              {family.status === "pending" && (
+                <p className="notice">We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden.</p>
+              )}
+              {self ? (
+                <p>
+                  U kunt terug naar WhatsApp. Lettie stuurt u een bevestiging, en vanaf nu kunt u onbeperkt vragen stellen.
+                </p>
+              ) : (
+                <StartCard family={family} lang="nl" />
+              )}
+              <p>
+                Wilt u later meer familieleden toevoegen? Stuur hen dezelfde link. Er passen 6 nummers in één gezin.
+              </p>
+            </>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+// Reads the query string or the database on every request.
+export const instant = false;

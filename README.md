@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vraag Lettie (version 1)
 
-## Getting Started
+Lettie explains official letters, checks scams and sets reminders over WhatsApp, for Dutch and Belgian numbers. A Numina Labs product.
 
-First, run the development server:
+People send a photo, screenshot, PDF, voice note or text. Lettie answers once, in plain Dutch (or English), and offers a reminder when a letter has a deadline. The first few questions are free (`LETTIE_FREE_CHECKS`, 3 or 5), then a family plan via Mollie (iDEAL first payment, then SEPA direct debit). An adult child can pay on the website and forward a START link to a parent.
+
+## Run it locally (no accounts needed)
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Landing page: http://localhost:3000
+- **Simulator** (WhatsApp stand-in): http://localhost:3000/simulator. Send text, photos and PDFs, tap buttons, pay through a fake checkout, jump days ahead to see reminders arrive.
+- Health: http://localhost:3000/api/health shows which services are real and which are stand-ins.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without keys, every outside service has a stand-in: in-memory database, fake WhatsApp, rough keyword "AI", fake checkout. Add `ANTHROPIC_API_KEY` to `.env.local` and the simulator uses the real Claude. See `.env.example` for every setting.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```bash
+npm test               # 36 tests: consent, paywall, reminders, START links, payments, deletion, webhooks
+npm run typecheck
+npm run lint
+npm run eval           # launch gate on real Claude: >= 95% letters right, no scam called safe
+npm run eval -- --mock # dry run of the grader, no API key
+```
 
-To learn more about Next.js, take a look at the following resources:
+Add real (blacked-out) letter photos to `evals/photos/` to grow the eval set. They are git-ignored.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How it fits together
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+WhatsApp ──> /api/whatsapp/webhook ── verify signature, record once, 200 OK
+                     │ after()
+                     v
+              lib/engine.ts ── consent gate, commands, free-check counter, paywall
+                     │
+          ┌──────────┼───────────────┐
+          v          v               v
+   lib/ai (Claude)  lib/stt (voice)  lib/store (Supabase EU)
+                     │
+                     v
+             WhatsApp reply (one message per check)
 
-## Deploy on Vercel
+Schedules (vercel.json, every 15 min): /api/cron/reminders, /api/cron/maintenance
+Payments: /betalen -> /api/checkout -> Mollie -> /api/payments/mollie/webhook -> family active
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Path | What it is |
+| --- | --- |
+| `src/lib/engine.ts` | The conversation: consent, commands (WIS ALLES, STOP, HULP, ENGLISH, OPZEGGEN, START-code), checks, reminders, payments |
+| `src/lib/ai/prompt.ts` | Lettie's instructions. Run `npm run eval` after every change |
+| `src/lib/i18n.ts` | Every chat sentence, Dutch and English |
+| `src/lib/config.ts` | All settings, overridable by environment variables |
+| `supabase/migrations/` | Database schema (RLS on, server-only access) |
+| `templates/whatsapp/templates.json` | Reminder and payment templates for Meta review |
+| `scripts/whatsapp-setup.mts` | Submits templates and subscribes the webhook through the Graph API |
+| `scripts/launch-check.mts` | Smoke test against the live site before go-live |
+| `docs/GO-LIVE.md` | Step-by-step launch runbook with dates |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Privacy by design
+
+- Nothing is read before the user taps "Ja, akkoord"; "Nee" deletes the record.
+- Photos, PDFs and audio are streamed from Meta to Claude and never stored.
+- Only a short summary (BSNs masked) and deadline are kept; raw message records are purged after 30 days.
+- `WIS ALLES` / `DELETE ALL` erases the user, their checks and reminders.
+- Logs contain events only, never message text or phone numbers.
+- Non-EEA numbers get a pointer to the website and nothing is kept (WhatsApp's AI-provider terms).
+- `LETTIE_PAUSED=true` is a kill switch: everyone gets a short "back soon" message.

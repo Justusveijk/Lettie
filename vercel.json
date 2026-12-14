@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "schedules": {
+    "send-reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/reminders",
+      "requestMethod": "GET"
+    },
+    "maintenance": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/maintenance",
+      "requestMethod": "GET"
+    }
+  }
+}
