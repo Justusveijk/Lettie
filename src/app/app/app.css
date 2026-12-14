@@ -32,7 +32,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.lapp-logo span {
+.lapp-logo span:not(.lapp-logo-pre) {
   background: linear-gradient(100deg, transparent 1%, var(--marker) 4%, var(--marker) 96%, transparent 99%);
   padding: 0 0.15em;
 }
@@ -593,10 +593,12 @@
   }
 }
 .ico { width: 1.3rem; height: 1.3rem; flex: none; }
-@media (max-width: 24rem) {
-  .lapp-logo {
-    font-size: 1.25rem;
+@media (max-width: 27rem) {
+  .lapp-logo-pre {
+    display: none;
   }
+}
+@media (max-width: 22rem) {
   .lapp-toplinks a {
     font-size: 0.95rem;
     padding: 0.5rem 0.4rem;

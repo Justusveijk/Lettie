@@ -19,7 +19,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="lapp-top">
         <div className="in">
           <Link href="/app" className="lapp-logo">
-            Vraag <span>Lettie</span>
+            <span className="lapp-logo-pre">Vraag </span>
+            <span>Lettie</span>
           </Link>
           {user && <TopLinks />}
         </div>

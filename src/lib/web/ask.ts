@@ -1,4 +1,4 @@
-import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput } from "../ai/analyzer";
+import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
 import { config } from "../config";
 import { newId, redact } from "../privacy";
 import { isIsoDate, todayIn } from "../time";
@@ -21,7 +21,7 @@ export interface Upload {
 export type AskResult =
   | { status: "ok"; check: Check }
   | { status: "paywall" }
-  | { status: "invalid"; reason: "empty" | "too_big" | "file_type" | "too_long" }
+  | { status: "invalid"; reason: "empty" | "too_big" | "file_type" | "too_long" | "too_many" }
   | { status: "error" };
 
 export async function isPaying(deps: WebDeps, user: User): Promise<boolean> {
@@ -34,25 +34,36 @@ export function freeLeft(user: User): number {
   return Math.max(0, config.freeChecks - user.freeUsed);
 }
 
-function toInput(text: string, file: Upload | null): AnalysisInput | { invalid: "file_type" } {
-  if (!file) return { type: "text", text };
+function toPage(file: Upload): AnalysisPage | null {
   const mime = file.mimeType.split(";")[0].trim();
-  const caption = text || undefined;
-  if (mime === "application/pdf") return { type: "pdf", data: file.data, caption };
-  if (isSupportedImage(mime)) return { type: "image", data: file.data, mimeType: mime, caption };
-  return { invalid: "file_type" };
+  if (mime === "application/pdf") return { type: "pdf", data: file.data };
+  if (isSupportedImage(mime)) return { type: "image", data: file.data, mimeType: mime };
+  return null;
 }
 
-export async function askLettie(deps: WebDeps, user: User, rawText: string, file: Upload | null): Promise<AskResult> {
+function toInput(text: string, files: Upload[]): AnalysisInput | { invalid: "file_type" } {
+  if (files.length === 0) return { type: "text", text };
+  const pages = files.map(toPage);
+  if (pages.some((p) => !p)) return { invalid: "file_type" };
+  const caption = text || undefined;
+  const ok = pages as AnalysisPage[];
+  if (ok.length === 1) return ok[0].type === "pdf" ? { type: "pdf", data: ok[0].data, caption } : { ...ok[0], caption };
+  return { type: "pages", pages: ok, caption };
+}
+
+/** `files`: one photo or PDF, or up to MAX_PAGES pages of the same letter. */
+export async function askLettie(deps: WebDeps, user: User, rawText: string, upload: Upload | Upload[] | null): Promise<AskResult> {
+  const files = upload ? (Array.isArray(upload) ? upload : [upload]) : [];
   const text = rawText.trim();
-  if (!text && !file) return { status: "invalid", reason: "empty" };
+  if (!text && files.length === 0) return { status: "invalid", reason: "empty" };
   if (text.length > 4000) return { status: "invalid", reason: "too_long" };
-  if (file && file.data.length > MAX_UPLOAD_BYTES) return { status: "invalid", reason: "too_big" };
+  if (files.length > MAX_PAGES) return { status: "invalid", reason: "too_many" };
+  if (files.reduce((n, f) => n + f.data.length, 0) > MAX_UPLOAD_BYTES) return { status: "invalid", reason: "too_big" };
 
   const paying = await isPaying(deps, user);
   if (!paying && user.freeUsed >= config.freeChecks) return { status: "paywall" };
 
-  const input = toInput(text, file);
+  const input = toInput(text, files);
   if ("invalid" in input) return { status: "invalid", reason: input.invalid };
 
   const now = deps.now?.() ?? new Date();
@@ -91,7 +102,7 @@ export async function askLettie(deps: WebDeps, user: User, rawText: string, file
 
   // Same rule as WhatsApp: unreadable photos ("other") are free.
   if (!paying && analysis.kind !== "other") await deps.store.updateUser(user.id, { freeUsed: user.freeUsed + 1 });
-  deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, file: !!file });
+  deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length });
   return { status: "ok", check };
 }
 

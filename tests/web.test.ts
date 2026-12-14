@@ -139,6 +139,16 @@ describe("asking from the web app", () => {
     expect((await askLettie(ctx.deps, user, "nog een", null)).status).toBe("ok");
   });
 
+  it("sends several photos as pages of one letter", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const page = { data: Buffer.from("img"), mimeType: "image/jpeg" };
+    expect((await askLettie(ctx.deps, user, "", [page, page, page])).status).toBe("ok");
+    expect(ctx.analyzer.calls[0]).toMatchObject({ type: "pages" });
+    expect(ctx.analyzer.calls[0].type === "pages" && ctx.analyzer.calls[0].pages).toHaveLength(3);
+    expect(await askLettie(ctx.deps, user, "", Array(6).fill(page))).toEqual({ status: "invalid", reason: "too_many" });
+  });
+
   it("rejects empty questions and unreadable file types before calling the AI", async () => {
     const ctx = webSetup();
     const user = await signedUp(ctx);

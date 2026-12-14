@@ -4,22 +4,30 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconCamera, IconFile, IconMic, IconSend, IconStop } from "./icons";
 
-const MAX_BYTES = 4 * 1024 * 1024;
-const MAX_SIDE = 2200; // enough to read small print, small enough to upload quickly
+const MAX_BYTES = 4 * 1024 * 1024; // all pages together
+const MAX_PAGES = 5;
 const MAX_RECORD_SECONDS = 120;
 
 type Picked = { file: File; preview: string | null };
 
-/** Shrinks a phone photo (often 4–8 MB, sometimes HEIC) to a readable JPEG under the upload limit. */
-async function shrinkImage(file: File): Promise<File> {
-  if (file.size < 1.5 * 1024 * 1024 && /image\/(jpeg|png|webp)/.test(file.type)) return file;
+
+const isPdf = (f: File) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+
+/**
+ * Shrinks a phone photo (often 4–8 MB, sometimes HEIC) to a readable JPEG, so that all pages
+ * together stay under the upload limit. More pages means a little smaller each.
+ */
+async function shrinkImage(file: File, pages: number): Promise<File> {
+  const budget = MAX_BYTES / pages;
+  if (file.size < Math.min(budget * 0.8, 1.2 * 1024 * 1024) && /image\/(jpeg|png|webp)/.test(file.type)) return file;
+  const maxSide = pages > 2 ? 1800 : 2200; // enough to read small print
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.85));
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", pages > 2 ? 0.78 : 0.85));
   if (!blob) throw new Error("could not convert photo");
   return new File([blob], "brief.jpg", { type: "image/jpeg" });
 }
@@ -31,7 +39,7 @@ function pickRecorderType(): string | undefined {
 
 export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   const router = useRouter();
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<null | "sending" | "listening">(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,25 +67,42 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     if (recording && seconds >= MAX_RECORD_SECONDS) recorder.current?.stop();
   }, [recording, seconds]);
 
-  useEffect(() => () => {
-    if (picked?.preview) URL.revokeObjectURL(picked.preview);
-  }, [picked]);
-
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const files = [...(e.target.files ?? [])];
     e.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
     setError(null);
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf && !file.type.startsWith("image/")) {
-      setError("Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF.");
-      return;
+    const next = [...picked];
+    for (const file of files) {
+      if (!isPdf(file) && !file.type.startsWith("image/")) {
+        setError("Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF.");
+        continue;
+      }
+      if (isPdf(file) && file.size > MAX_BYTES) {
+        setError("Deze PDF is te groot (meer dan 4 MB). Maak liever foto's van de brief.");
+        continue;
+      }
+      if (isPdf(file) && next.length > 0) {
+        setError("Een PDF stuurt u los. Haal eerst de andere foto's weg.");
+        continue;
+      }
+      if (next.some((p) => isPdf(p.file))) {
+        setError("Bij een PDF kunnen geen foto's. Haal eerst de PDF weg.");
+        continue;
+      }
+      if (next.length >= MAX_PAGES) {
+        setError(`Hoogstens ${MAX_PAGES} pagina's tegelijk.`);
+        break;
+      }
+      next.push({ file, preview: isPdf(file) ? null : URL.createObjectURL(file) });
     }
-    if (isPdf && file.size > MAX_BYTES) {
-      setError("Deze PDF is te groot (meer dan 4 MB). Maak liever een foto van de brief.");
-      return;
-    }
-    setPicked({ file, preview: isPdf ? null : URL.createObjectURL(file) });
+    setPicked(next);
+  }
+
+  function removePage(i: number) {
+    const p = picked[i];
+    if (p?.preview) URL.revokeObjectURL(p.preview);
+    setPicked(picked.filter((_, j) => j !== i));
   }
 
   async function startRecording() {
@@ -117,7 +142,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   }
 
   async function send() {
-    if (!picked && !text.trim()) {
+    if (picked.length === 0 && !text.trim()) {
       setError("Kies eerst een foto of PDF, of typ uw vraag.");
       return;
     }
@@ -126,11 +151,16 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     try {
       const form = new FormData();
       form.append("text", text);
-      if (picked) {
-        const isPdf = picked.file.type === "application/pdf" || picked.file.name.toLowerCase().endsWith(".pdf");
-        const file = isPdf ? picked.file : await shrinkImage(picked.file);
-        if (file.size > MAX_BYTES) throw new Error("too_big");
-        form.append("file", file, isPdf ? "brief.pdf" : "brief.jpg");
+      let total = 0;
+      for (const [i, p] of picked.entries()) {
+        const file = isPdf(p.file) ? p.file : await shrinkImage(p.file, picked.length);
+        total += file.size;
+        form.append("file", file, isPdf(p.file) ? "brief.pdf" : `pagina-${i + 1}.jpg`);
+      }
+      if (total > MAX_BYTES) {
+        setError("Samen zijn deze pagina's te groot. Probeer minder pagina's tegelijk.");
+        setBusy(null);
+        return;
       }
       const res = await fetch("/api/app/ask", { method: "POST", body: form });
       const json = (await res.json().catch(() => ({}))) as { status?: string; checkId?: string; reason?: string };
@@ -166,9 +196,9 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   return (
     <div className="lcard ask">
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
-      <input ref={chooser} type="file" accept="image/*,application/pdf" hidden onChange={onPick} />
+      <input ref={chooser} type="file" accept="image/*,application/pdf" multiple hidden onChange={onPick} />
 
-      {!picked && (
+      {picked.length === 0 && (
         <div className="ask-pick">
           <button type="button" className="lbtn" onClick={() => camera.current?.click()} disabled={sending}>
             <IconCamera />
@@ -181,23 +211,35 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         </div>
       )}
 
-      {picked && (
-        <div className="ask-file">
+      {picked.map((p, i) => (
+        <div className="ask-file" key={p.preview ?? p.file.name}>
           {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a blob URL */}
-          {picked.preview ? <img src={picked.preview} alt="Uw foto" /> : <span className="pdf">PDF</span>}
-          <span className="name">{picked.preview ? "Foto gekozen" : picked.file.name}</span>
-          <button type="button" className="linkbtn" onClick={() => setPicked(null)} disabled={sending}>
+          {p.preview ? <img src={p.preview} alt={`Pagina ${i + 1}`} /> : <span className="pdf">PDF</span>}
+          <span className="name">{p.preview ? (picked.length > 1 ? `Pagina ${i + 1}` : "Foto gekozen") : p.file.name}</span>
+          <button type="button" className="linkbtn" onClick={() => removePage(i)} disabled={sending}>
             Weghalen
+          </button>
+        </div>
+      ))}
+      {picked.length > 0 && picked.length < MAX_PAGES && !picked.some((p) => isPdf(p.file)) && (
+        <div className="row-actions" style={{ marginTop: 0 }}>
+          <button type="button" className="lbtn quiet small" onClick={() => camera.current?.click()} disabled={sending}>
+            <IconCamera />
+            Nog een pagina
+          </button>
+          <button type="button" className="lbtn quiet small" onClick={() => chooser.current?.click()} disabled={sending}>
+            <IconFile />
+            Kiezen
           </button>
         </div>
       )}
 
-      <label htmlFor="vraag">{picked ? "Wilt u er iets bij vragen? (mag leeg)" : "Of typ uw vraag"}</label>
+      <label htmlFor="vraag">{picked.length ? "Wilt u er iets bij vragen? (mag leeg)" : "Of typ uw vraag"}</label>
       <textarea
         id="vraag"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={picked ? "Bijvoorbeeld: moet ik dit betalen?" : "Bijvoorbeeld: ik kreeg een sms van de bank, is dit echt?"}
+        placeholder={picked.length ? "Bijvoorbeeld: moet ik dit betalen?" : "Bijvoorbeeld: ik kreeg een sms van de bank, is dit echt?"}
         disabled={sending}
         maxLength={4000}
       />
