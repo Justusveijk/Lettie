@@ -4,7 +4,7 @@ import { getDeps } from "@/lib/deps";
 import { parseWebhook, verifySignature } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 180; // shop checks search the web first
 
 /** Meta's one-time webhook verification handshake. */
 export async function GET(request: Request) {

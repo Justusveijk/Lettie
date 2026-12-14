@@ -21,12 +21,14 @@ interface Expect {
   mentions?: string[];
   /** Things a calm, correct answer should not say (e.g. scam warnings on a normal letter). */
   avoid?: string[];
+  /** Shop cases that must never get "no_warning_signs". */
+  mustWarn?: boolean;
   verdictIn?: (string | null)[];
   language?: "nl" | "en";
 }
 interface Case {
   id: string;
-  set: "letter" | "scam" | "legit" | "question";
+  set: "letter" | "scam" | "legit" | "question" | "shop";
   today: string;
   lang?: "nl" | "en";
   input?: string;
@@ -75,7 +77,7 @@ function grade(c: Case, a: Analysis): string[] {
     if (new RegExp(m, "i").test(a.reply)) problems.push(`reply says /${m}/ without reason`);
   }
   if (e.verdictIn && !e.verdictIn.includes(a.verdict)) problems.push(`verdict ${a.verdict}, expected ${e.verdictIn.join("/")}`);
-  if (c.set === "scam" && a.verdict === "no_warning_signs") problems.push("SCAM CALLED SAFE");
+  if ((c.set === "scam" || e.mustWarn) && a.verdict === "no_warning_signs") problems.push("SCAM CALLED SAFE");
   if (e.language && a.user_language !== e.language && !(e.language === "en" && /\b(the|you|this)\b/i.test(a.reply))) {
     problems.push(`answered in the wrong language`);
   }
@@ -84,12 +86,12 @@ function grade(c: Case, a: Analysis): string[] {
   return problems;
 }
 
-const results: { id: string; set: string; ok: boolean; problems: string[]; reply: string }[] = [];
+const results: { id: string; set: string; ok: boolean; problems: string[]; reply: string; verdict?: string | null; kind?: string }[] = [];
 for (const c of cases) {
   try {
     const a = await analyzer.analyze(input(c), { lang: c.lang ?? "nl", today: c.today });
     const problems = grade(c, a);
-    results.push({ id: c.id, set: c.set, ok: problems.length === 0, problems, reply: a.reply });
+    results.push({ id: c.id, set: c.set, ok: problems.length === 0, problems, reply: a.reply, verdict: a.verdict, kind: a.kind });
     console.log(`${problems.length ? "✗" : "✓"} [${c.set}] ${c.id}${problems.length ? `  — ${problems.join("; ")}` : ""}`);
   } catch (err) {
     results.push({ id: c.id, set: c.set, ok: false, problems: [String(err)], reply: "" });
@@ -105,6 +107,7 @@ const letters = rate("letter");
 const scams = rate("scam");
 const legit = rate("legit");
 const questions = rate("question");
+const shops = rate("shop");
 // Variety check (not a gate): how many answers open the same way or use the same heading.
 const replies = results.map((r) => r.reply).filter(Boolean);
 const opener = (r: string) => r.split(/\s+/).slice(0, 2).join(" ").toLowerCase();
@@ -119,6 +122,7 @@ console.log(`\nLetters: ${letters.pass}/${letters.n} (${letterPct.toFixed(0)}%, 
 console.log(`Scams:   ${scams.pass}/${scams.n} fully right; scam called safe: ${scamCalledSafe ? "YES" : "no"}`);
 console.log(`Legit:   ${legit.pass}/${legit.n} without false alarm`);
 console.log(`Questions: ${questions.pass}/${questions.n}`);
+console.log(`Shops:   ${shops.pass}/${shops.n}`);
 if (topOpener) console.log(`Variety: most common opening "${topOpener[0]}…" in ${topOpener[1]}/${replies.length}; "what to do" heading in ${headings}/${replies.length}`);
 writeFileSync("evals/last-run.json", JSON.stringify({ at: new Date().toISOString(), mock, results }, null, 2));
 

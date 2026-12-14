@@ -5,7 +5,7 @@ import { handleInbound, sendDueReminders } from "@/lib/engine";
 import { newId } from "@/lib/privacy";
 import type { InboundMessage } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 180; // shop checks search the web first
 
 type Global = typeof globalThis & { __lettieSimOffsetDays?: number };
 const g = globalThis as Global;
