@@ -3,6 +3,9 @@
  *   npm run whatsapp:setup -- templates   submit the message templates for review
  *   npm run whatsapp:setup -- subscribe   subscribe this app to the WhatsApp Business Account's webhooks
  *   npm run whatsapp:setup -- status      list templates and their review status
+ *   npm run whatsapp:setup -- automations set the ice breakers and / commands on the phone number
+ *                                         (needs WHATSAPP_PHONE_NUMBER_ID). Welcome Messages itself is a
+ *                                         toggle in WhatsApp Manager: Phone numbers > Automations.
  *
  * Needs WHATSAPP_TOKEN (a System User token with whatsapp_business_management) and WHATSAPP_WABA_ID.
  * Submitting templates sends them to Meta for review: run it only with Justus's OK.
@@ -45,6 +48,19 @@ if (cmd === "templates") {
     data: { name: string; status: string; language: string }[];
   };
   for (const t of r.data.filter((t) => t.name.startsWith("lettie_"))) console.log(`${t.name} (${t.language}): ${t.status}`);
+} else if (cmd === "automations") {
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!phoneId) throw new Error("Set WHATSAPP_PHONE_NUMBER_ID");
+  // Ice breakers: max 4, max 80 characters, no emoji. Tapping one sends the text as a normal message.
+  const body = {
+    prompts: ["Ik heb een brief die ik niet begrijp", "Is dit bericht te vertrouwen?", "Hoe werkt Lettie?", "Wat kost Lettie?"],
+    commands: [
+      { command_name: "hulp", command_description: "Uitleg over Lettie" },
+      { command_name: "wisalles", command_description: "Al uw gegevens wissen" },
+      { command_name: "opzeggen", command_description: "Uw abonnement opzeggen" },
+    ],
+  };
+  console.log(await graph(`${phoneId}/conversational_automation`, { method: "POST", body: JSON.stringify(body) }));
 } else {
-  console.log("usage: npm run whatsapp:setup -- templates | subscribe | status");
+  console.log("usage: npm run whatsapp:setup -- templates | subscribe | status | automations");
 }

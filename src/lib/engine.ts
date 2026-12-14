@@ -71,7 +71,8 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   }
 
   const raw = (msg.text ?? "").trim();
-  const cmd = raw.toUpperCase().replace(/\s+/g, " ");
+  // "/hulp" from WhatsApp's slash commands works like "HULP".
+  const cmd = normalizeCommand(raw);
 
   // ---- commands that work in any state ----
   if (cmd === "WIS ALLES" || cmd === "DELETE ALL") {
@@ -95,6 +96,13 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
 
   const m = t(user.lang);
 
+  // ---- WhatsApp's request_welcome: the person opened the chat for the first time ----
+  if (msg.kind === "welcome") {
+    if (!user.consentAt) await sendWelcome(deps, user);
+    else await say(m.welcomeBack);
+    return;
+  }
+
   // ---- consent gate: nothing is read before a yes ----
   if (!user.consentAt) {
     const yes = msg.buttonId === BTN.consentYes || ["JA", "YES", "JA, AKKOORD", "AKKOORD"].includes(cmd);
@@ -102,7 +110,8 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
     if (yes) {
       const pending = user.pendingMessage;
       user = await store.updateUser(user.id, { consentAt: now.toISOString(), pendingMessage: null });
-      if (pending) await handleContent(deps, user, pending, now);
+      const onlyHello = pending?.kind === "text" && GREETING.test((pending.text ?? "").trim());
+      if (pending && !onlyHello) await handleContent(deps, user, pending, now);
       else await say(m.consentThanks);
       return;
     }
@@ -157,6 +166,12 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   await handleContent(deps, user, msg, now);
 }
 
+function normalizeCommand(raw: string): string {
+  const c = raw.toUpperCase().replace(/\s+/g, " ").replace(/^\//, "").replace(/[.!]+$/, "");
+  const aliases: Record<string, string> = { WISALLES: "WIS ALLES", DELETEALL: "DELETE ALL", HERINNERINGENAAN: "HERINNERINGEN AAN" };
+  return aliases[c] ?? c;
+}
+
 function isContent(msg: InboundMessage): boolean {
   return ["text", "image", "document", "audio"].includes(msg.kind);
 }
@@ -174,7 +189,19 @@ async function sendWelcome(deps: Deps, user: User, prefix?: string) {
   });
 }
 
-const SMALL_TALK = /^(hoi|hallo|hey|hi|hello|goedemorgen|goedemiddag|goedenavond|dank(je| je| u)?( wel)?|bedankt|thanks|thank you|ok(é|e|ay)?|top|fijn|super|👍|🙏)[!. ]*$/i;
+const GREETING = /^(hoi|hallo|hey|hi|hello|goedemorgen|goedemiddag|goedenavond|dag|hallo lettie|hoi lettie|hi lettie|hello lettie)[!. ]*$/i;
+const THANKS = /^(dank(je| je| u)?( wel)?|bedankt|thanks|thank you|ok(é|e|ay)?|top|fijn|super|duidelijk|👍|🙏)[!. ]*$/i;
+
+/** The ice breakers set by `npm run whatsapp:setup -- automations`, answered without the AI and for free. */
+function intentReply(text: string, lang: Lang): string | null {
+  const s = text.trim().toLowerCase().replace(/[?!.]+$/, "");
+  const m = t(lang);
+  if (/^(ik heb een brief die ik niet (begrijp|snap)|i have a letter i don'?t understand)$/.test(s)) return m.intentLetter;
+  if (/^(is dit bericht te vertrouwen|can i trust this message)$/.test(s)) return m.intentScam;
+  if (/^(hoe werkt lettie|how does lettie work)$/.test(s)) return m.help(config.freeChecks);
+  if (/^(wat kost lettie|what does lettie cost|how much is lettie)$/.test(s)) return m.price(config.freeChecks);
+  return null;
+}
 
 /** A letter, screenshot, voice note or question. Checks entitlement, asks the AI, answers once. */
 async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: Date) {
@@ -182,10 +209,13 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const m = t(user.lang);
   const say = (body: string) => wa.send({ type: "text", to: user.phone, body });
 
-  // Greetings and thanks don't use up a free check and don't need the AI.
-  if (msg.kind === "text" && SMALL_TALK.test((msg.text ?? "").trim())) {
-    await say(user.lang === "nl" ? "Graag gedaan! Stuur gerust een brief of bericht als u ergens over twijfelt." : "You're welcome! Send a letter or message any time you're unsure.");
-    return;
+  // Greetings, thanks and the ice breakers don't use up a free check and don't need the AI.
+  if (msg.kind === "text") {
+    const text = (msg.text ?? "").trim();
+    if (GREETING.test(text)) return void (await say(m.greeting));
+    if (THANKS.test(text)) return void (await say(m.thanks));
+    const intent = intentReply(text, user.lang);
+    if (intent) return void (await say(intent));
   }
 
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
@@ -254,7 +284,10 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   if (counts) user = await store.updateUser(user.id, { freeUsed: user.freeUsed + 1 });
 
   let body = redact(analysis.reply.trim());
-  if (check.verdict) body = `${ml.scamLabel[check.verdict]}\n\n${body}\n\n${ml.scamFooter}`;
+  // The label always goes on top. The "call them yourself" line only when Lettie isn't sure:
+  // with clear scam signs the reply already says what to do, and on a normal message it is noise.
+  if (check.verdict) body = `${ml.scamLabel[check.verdict]}\n\n${body}`;
+  if (check.verdict === "be_careful") body += `\n\n${ml.scamFooter}`;
   if (counts && user.freeUsed === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
   const out: Outbound[] = [];

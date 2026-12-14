@@ -80,4 +80,12 @@ describe("time", () => {
     expect(atLocalHour("2027-07-15", 10).toISOString()).toBe("2027-07-15T08:00:00.000Z");
     expect(todayIn(new Date("2027-01-15T23:30:00Z"))).toBe("2027-01-16");
   });
+
+  it("turns request_welcome into a welcome event", () => {
+    const parsed = parseWebhook({
+      object: "whatsapp_business_account",
+      entry: [{ changes: [{ value: { messages: [{ from: "31612345678", id: "wamid.W", timestamp: "1", type: "request_welcome" }] } }] }],
+    });
+    expect(parsed[0]).toMatchObject({ kind: "welcome", from: "31612345678" });
+  });
 });

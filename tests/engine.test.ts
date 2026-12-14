@@ -121,14 +121,27 @@ describe("free checks and paywall", () => {
 });
 
 describe("scam checks", () => {
-  it("puts the verdict label on top and the call-the-company footer below", async () => {
+  it("puts the verdict label on top, without a repeated footer when the signs are clear", async () => {
     const ctx = setup();
     await consented(ctx);
     ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Er wordt haast gemaakt en er staat een link in." };
     await handleInbound(ctx.deps, text(NL, "Uw pas wordt geblokkeerd, klik hier"));
     const [body] = bodies(ctx.wa.drain());
     expect(body.startsWith("🚩 Tekenen van oplichting gevonden")).toBe(true);
-    expect(body).toContain("nummer van uw pas of afschrift");
+    expect(body).not.toContain("nummer van uw pas of afschrift");
+  });
+
+  it("adds the call-the-company line only when Lettie isn't sure", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    ctx.analyzer.next = { kind: "scam_check", verdict: "be_careful", reply: "Ik ken deze afzender niet." };
+    await handleInbound(ctx.deps, text(NL, "Betaal deze factuur"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("nummer van uw pas of afschrift");
+    ctx.analyzer.next = { kind: "scam_check", verdict: "no_warning_signs", reply: "Dit lijkt een gewone herinnering van uw tandarts." };
+    await handleInbound(ctx.deps, text(NL, "Herinnering tandarts dinsdag"));
+    const body = bodies(ctx.wa.drain())[0];
+    expect(body.startsWith("✅")).toBe(true);
+    expect(body).not.toContain("nummer van uw pas of afschrift");
   });
 
   it("never stores a scam check without a verdict", async () => {
@@ -303,5 +316,64 @@ describe("commands and robustness", () => {
     const res = await maintenance(ctx.deps);
     expect(res.retried).toBe(1);
     expect(ctx.store.inbound.get(msg.id)?.status).toBe("done");
+  });
+});
+
+describe("opening the chat and small talk", () => {
+  it("speaks first when WhatsApp says the chat was opened (request_welcome)", async () => {
+    const ctx = setup();
+    await handleInbound(ctx.deps, { id: "w1", from: NL, kind: "welcome", timestamp: 0 });
+    const out = ctx.wa.drain();
+    expect(out[0].type).toBe("buttons");
+    expect(bodies(out)[0]).toContain("ik ben Lettie");
+    expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("welcomes back someone who already agreed", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, { id: "w2", from: NL, kind: "welcome", timestamp: 0 });
+    expect(bodies(ctx.wa.drain())[0]).toContain("weer bent");
+  });
+
+  it("a bare hello before consent does not get analysed after yes", async () => {
+    const ctx = setup();
+    await handleInbound(ctx.deps, text(NL, "Hallo Lettie"));
+    ctx.wa.drain();
+    await handleInbound(ctx.deps, button(NL, "consent:yes"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Stuur maar een foto");
+    expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("answers hello with a greeting and thanks with you're welcome, for free", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "Hoi"));
+    await handleInbound(ctx.deps, text(NL, "Dank u wel!"));
+    const [hi, thanks] = bodies(ctx.wa.drain());
+    expect(hi).toContain("Waar kan ik u mee helpen");
+    expect(thanks).toContain("Graag gedaan");
+    expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("answers the ice breakers without the AI", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "Wat kost Lettie?"));
+    await handleInbound(ctx.deps, text(NL, "Ik heb een brief die ik niet begrijp"));
+    const [price, letter] = bodies(ctx.wa.drain());
+    expect(price).toContain("per maand");
+    expect(letter).toContain("foto van de brief");
+    expect(ctx.analyzer.calls).toHaveLength(0);
+    expect((await ctx.store.getUserByPhone(NL))?.freeUsed).toBe(0);
+  });
+
+  it("understands WhatsApp slash commands", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "/hulp"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Zo werkt Lettie");
+    await handleInbound(ctx.deps, text(NL, "/wisalles"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("gewist");
   });
 });

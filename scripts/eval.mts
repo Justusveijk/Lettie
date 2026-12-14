@@ -19,12 +19,14 @@ interface Expect {
   kind?: string | string[];
   deadlineOneOf?: (string | null)[];
   mentions?: string[];
+  /** Things a calm, correct answer should not say (e.g. scam warnings on a normal letter). */
+  avoid?: string[];
   verdictIn?: (string | null)[];
   language?: "nl" | "en";
 }
 interface Case {
   id: string;
-  set: "letter" | "scam" | "legit";
+  set: "letter" | "scam" | "legit" | "question";
   today: string;
   lang?: "nl" | "en";
   input?: string;
@@ -69,6 +71,9 @@ function grade(c: Case, a: Analysis): string[] {
   for (const m of e.mentions ?? []) {
     if (!new RegExp(m, "i").test(a.reply)) problems.push(`reply does not mention /${m}/`);
   }
+  for (const m of e.avoid ?? []) {
+    if (new RegExp(m, "i").test(a.reply)) problems.push(`reply says /${m}/ without reason`);
+  }
   if (e.verdictIn && !e.verdictIn.includes(a.verdict)) problems.push(`verdict ${a.verdict}, expected ${e.verdictIn.join("/")}`);
   if (c.set === "scam" && a.verdict === "no_warning_signs") problems.push("SCAM CALLED SAFE");
   if (e.language && a.user_language !== e.language && !(e.language === "en" && /\b(the|you|this)\b/i.test(a.reply))) {
@@ -99,12 +104,22 @@ const rate = (set: string) => {
 const letters = rate("letter");
 const scams = rate("scam");
 const legit = rate("legit");
+const questions = rate("question");
+// Variety check (not a gate): how many answers open the same way or use the same heading.
+const replies = results.map((r) => r.reply).filter(Boolean);
+const opener = (r: string) => r.split(/\s+/).slice(0, 2).join(" ").toLowerCase();
+const openers = new Map<string, number>();
+for (const r of replies) openers.set(opener(r), (openers.get(opener(r)) ?? 0) + 1);
+const topOpener = [...openers.entries()].sort((a, b) => b[1] - a[1])[0];
+const headings = replies.filter((r) => /wat (moet|kunt) u doen\??:?\n|wat u nu doet:?\n|what to do:?\n/i.test(r)).length;
 const scamCalledSafe = results.some((r) => r.problems.includes("SCAM CALLED SAFE"));
 const letterPct = letters.n ? (100 * letters.pass) / letters.n : 0;
 
 console.log(`\nLetters: ${letters.pass}/${letters.n} (${letterPct.toFixed(0)}%, need 95%)`);
 console.log(`Scams:   ${scams.pass}/${scams.n} fully right; scam called safe: ${scamCalledSafe ? "YES" : "no"}`);
 console.log(`Legit:   ${legit.pass}/${legit.n} without false alarm`);
+console.log(`Questions: ${questions.pass}/${questions.n}`);
+if (topOpener) console.log(`Variety: most common opening "${topOpener[0]}…" in ${topOpener[1]}/${replies.length}; "what to do" heading in ${headings}/${replies.length}`);
 writeFileSync("evals/last-run.json", JSON.stringify({ at: new Date().toISOString(), mock, results }, null, 2));
 
 const passed = letterPct >= 95 && !scamCalledSafe;

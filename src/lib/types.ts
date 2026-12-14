@@ -1,6 +1,7 @@
 import type { Lang } from "./config";
 
-export type InboundKind = "text" | "image" | "document" | "audio" | "button" | "unsupported";
+/** "welcome" is WhatsApp's request_welcome: someone opened the chat for the first time, before typing. */
+export type InboundKind = "text" | "image" | "document" | "audio" | "button" | "welcome" | "unsupported";
 
 /** A message as it arrives from WhatsApp, after parsing the webhook. */
 export interface InboundMessage {

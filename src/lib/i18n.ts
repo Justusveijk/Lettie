@@ -8,10 +8,17 @@ import type { ScamVerdict } from "./types";
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie. 👋\n\nStuur mij een foto van een brief, een screenshot van een vreemd bericht, of een spraakbericht. Ik leg in gewone taal uit wat het is en wat u moet doen.\n\nWat gebeurt er met uw bericht? Ik lees het alleen om u te antwoorden. Foto's bewaar ik niet. Uw gegevens blijven in Europa en worden niet gebruikt om AI te trainen. U kunt alles wissen met: WIS ALLES.\n\nDe eerste ${free} vragen zijn gratis. Gaat u akkoord?`,
-  consentYes: "Ja, akkoord",
-  consentNo: "Nee",
-  consentThanks: "Dank u. Stuur gerust uw brief of bericht.",
+    `Hallo, ik ben Lettie! 👋\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nDe eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
+  consentYes: "Ja, graag",
+  consentNo: "Nee, dank u",
+  consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
+  welcomeBack: "Fijn dat u er weer bent! Stuur gerust een foto van een brief of een bericht waar u over twijfelt.",
+  greeting: "Hallo! Waar kan ik u mee helpen? Stuur gerust een foto van een brief, of een bericht waar u niet zeker van bent.",
+  thanks: "Graag gedaan! Ik ben er als u weer iets krijgt waar u over twijfelt.",
+  intentLetter: "Stuur maar een foto van de brief. Zorg dat de hele pagina in beeld is en dat er genoeg licht is. Zijn het meer pagina's? Stuur ze dan na elkaar.",
+  intentScam: "Stuur mij het bericht maar door, of maak een screenshot. Dan kijk ik met u mee. Klik intussen nergens op en betaal niets.",
+  price: (free: number) =>
+    `De eerste ${free} vragen zijn gratis. Daarna kost Lettie ${eur(config.priceEurCents)} per maand voor het hele gezin, tot 6 telefoonnummers. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via vraaglettie.nl.`,
   consentThanksPending: "Dank u. Ik kijk nu naar wat u stuurde…",
   consentDeclined:
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
@@ -58,10 +65,17 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie. 👋\n\nSend me a photo of a letter, a screenshot of a strange message, or a voice note. I'll explain in plain words what it is and what to do.\n\nWhat happens to your message? I only read it to answer you. I don't keep photos. Your data stays in Europe and is never used to train AI. You can erase everything with: DELETE ALL.\n\nYour first ${free} questions are free. Do you agree?`,
-  consentYes: "Yes, I agree",
-  consentNo: "No",
-  consentThanks: "Thank you. Go ahead and send your letter or message.",
+    `Hi, I'm Lettie! 👋\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
+  consentYes: "Yes, please",
+  consentNo: "No, thanks",
+  consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",
+  welcomeBack: "Good to see you again! Send a photo of a letter or a message you're unsure about any time.",
+  greeting: "Hello! How can I help? Send a photo of a letter, or a message you're not sure about.",
+  thanks: "You're welcome! I'm here whenever something else turns up.",
+  intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
+  intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
+  price: (free) =>
+    `Your first ${free} questions are free. After that Lettie is ${eur(config.priceEurCents)} a month for the whole family, up to 6 phone numbers. Cancel any month. A son or daughter can also set it up for you at vraaglettie.nl.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
