@@ -45,7 +45,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       lang: defaultLangForPhone(msg.from),
       consentAt: null,
       // Free checks used before a WIS ALLES still count (hashed ledger, see limits.ts).
-      freeUsed: await freeUsedBefore(store, { phone: msg.from }),
+      freeUsed: await freeUsedBefore(store, { phone: msg.from }, now),
       familyId: null,
       remindersOff: false,
       lastInboundAt: now.toISOString(),

@@ -3,7 +3,7 @@ import { config } from "../config";
 import { safeReply } from "../ai/guard";
 import { claimAiBudget, claimFreeCheck, withinLimit } from "../limits";
 import { t } from "../i18n";
-import { isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
+import { entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
 import { newId, redact } from "../privacy";
 import { isIsoDate, todayIn } from "../time";
 import type { Check, ThreadTurn, User } from "../types";
@@ -49,6 +49,11 @@ function toInput(text: string, files: Upload[]): AnalysisInput | { invalid: "fil
   const ok = pages as AnalysisPage[];
   if (ok.length === 1) return ok[0].type === "pdf" ? { type: "pdf", data: ok[0].data, caption } : { ...ok[0], caption };
   return { type: "pages", pages: ok, caption };
+}
+
+/** Free questions left this month (from the monthly ledger, so it resets on the 1st). */
+export async function freeLeft(deps: WebDeps, user: User, now = deps.now?.() ?? new Date()): Promise<number> {
+  return (await entitlement(deps.store, user, now)).freeLeftThisMonth;
 }
 
 /** `files`: one photo or PDF, or up to MAX_PAGES pages of the same letter. */
