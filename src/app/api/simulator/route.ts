@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
-import { getSimulator, resetSimulator } from "@/lib/deps";
+import { getSimulator, resetSimulator, serviceStatus } from "@/lib/deps";
+import { MockTranscriber } from "@/lib/stt";
 import { handleInbound, sendDueReminders } from "@/lib/engine";
 import { newId } from "@/lib/privacy";
 import type { InboundMessage } from "@/lib/types";
@@ -16,13 +17,15 @@ const g = globalThis as Global;
 export async function POST(request: Request) {
   if (!config.simulatorEnabled) return new Response("Not found", { status: 404 });
   const body = (await request.json()) as {
-    action: "message" | "reset" | "advance" | "state" | "poll";
+    action: "message" | "open" | "reset" | "advance" | "state" | "poll";
     from?: string;
     text?: string;
     buttonId?: string;
     buttonTitle?: string;
     file?: { dataUrl: string; name: string };
     voice?: boolean;
+    /** What the browser heard while recording; stands in for speech-to-text when none is configured. */
+    transcript?: string;
     days?: number;
   };
 
@@ -53,12 +56,18 @@ export async function POST(request: Request) {
   const from = (body.from ?? "31612345678").replace(/\D/g, "");
   const base = { id: `sim_${newId()}`, from, timestamp: Math.floor(deps.now().getTime() / 1000) };
   let msg: InboundMessage;
-  if (body.buttonId) {
+  if (body.action === "open") {
+    // Like WhatsApp's request_welcome: the chat was opened, nothing typed yet.
+    msg = { ...base, kind: "welcome" };
+  } else if (body.buttonId) {
     msg = { ...base, kind: "button", buttonId: body.buttonId, text: body.buttonTitle };
   } else if (body.voice) {
     const mediaId = `sim_media_${newId()}`;
-    sim.wa.media.set(mediaId, { data: Buffer.from("fake-ogg"), mimeType: "audio/ogg" });
-    msg = { ...base, kind: "audio", mediaId, mimeType: "audio/ogg" };
+    const audio = body.file?.dataUrl.match(/^data:([^;,]+)[^,]*;base64,(.*)$/);
+    const mimeType = audio ? audio[1] : "audio/ogg";
+    sim.wa.media.set(mediaId, { data: audio ? Buffer.from(audio[2], "base64") : Buffer.from("fake-ogg"), mimeType });
+    msg = { ...base, kind: "audio", mediaId, mimeType };
+    if (!serviceStatus().voice && body.transcript?.trim()) deps.transcriber = new MockTranscriber(body.transcript.trim());
   } else if (body.file) {
     const match = body.file.dataUrl.match(/^data:([^;]+);base64,(.*)$/);
     if (!match) return new Response("bad file", { status: 400 });

@@ -76,6 +76,9 @@ export function parseWebhook(body: unknown): InboundMessage[] {
               out.push({ ...base, kind: "button", buttonId: m.interactive.button_reply.id, text: m.interactive.button_reply.title });
             } else out.push({ ...base, kind: "unsupported" });
             break;
+          case "request_welcome": // first time someone opens the chat (Welcome Messages switched on)
+            out.push({ ...base, kind: "welcome" });
+            break;
           case "button": // quick-reply button on a template
             out.push({ ...base, kind: "button", buttonId: m.button?.payload ?? "", text: m.button?.text });
             break;

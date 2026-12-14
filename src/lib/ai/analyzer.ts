@@ -23,10 +23,16 @@ export const AnalysisSchema = z.object({
 
 export type Analysis = z.infer<typeof AnalysisSchema>;
 
+export type AnalysisPage = { type: "image"; data: Buffer; mimeType: string } | { type: "pdf"; data: Buffer };
+
 export type AnalysisInput =
   | { type: "text"; text: string }
   | { type: "image"; data: Buffer; mimeType: string; caption?: string }
-  | { type: "pdf"; data: Buffer; caption?: string };
+  | { type: "pdf"; data: Buffer; caption?: string }
+  /** Several pages of one letter (the web app sends up to 5). */
+  | { type: "pages"; pages: AnalysisPage[]; caption?: string };
+
+export const MAX_PAGES = 5;
 
 export interface AnalyzeOptions {
   lang: Lang;
@@ -55,24 +61,24 @@ export class ClaudeAnalyzer implements Analyzer {
 
   async analyze(input: AnalysisInput, opts: AnalyzeOptions): Promise<Analysis> {
     const content: Anthropic.Beta.BetaContentBlockParam[] = [];
-    if (input.type === "image") {
-      if (!isSupportedImage(input.mimeType)) throw new AnalyzeError(`unsupported image ${input.mimeType}`);
-      content.push({
-        type: "image",
-        source: { type: "base64", media_type: input.mimeType, data: input.data.toString("base64") },
-      });
-    } else if (input.type === "pdf") {
-      content.push({
-        type: "document",
-        source: { type: "base64", media_type: "application/pdf", data: input.data.toString("base64") },
-      });
+    const pages: AnalysisPage[] =
+      input.type === "pages" ? input.pages : input.type === "text" ? [] : [input.type === "image" ? { type: "image", data: input.data, mimeType: input.mimeType } : { type: "pdf", data: input.data }];
+    if (pages.length > MAX_PAGES) throw new AnalyzeError(`too many pages (${pages.length})`);
+    for (const page of pages) {
+      if (page.type === "image") {
+        if (!isSupportedImage(page.mimeType)) throw new AnalyzeError(`unsupported image ${page.mimeType}`);
+        content.push({ type: "image", source: { type: "base64", media_type: page.mimeType, data: page.data.toString("base64") } });
+      } else {
+        content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: page.data.toString("base64") } });
+      }
     }
+    const what = pages.length > 1 ? `deze ${pages.length} pagina's` : "dit bestand";
     const userText =
       input.type === "text"
         ? `Bericht van de gebruiker:\n<bericht>\n${input.text}\n</bericht>`
         : input.caption
-          ? `De gebruiker stuurde dit bestand met de tekst:\n<bericht>\n${input.caption}\n</bericht>`
-          : "De gebruiker stuurde dit bestand zonder tekst.";
+          ? `De gebruiker stuurde ${what} met de tekst:\n<bericht>\n${input.caption}\n</bericht>`
+          : `De gebruiker stuurde ${what} zonder tekst.`;
     content.push({
       type: "text",
       text: `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.\n\n${userText}`,

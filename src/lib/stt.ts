@@ -4,6 +4,8 @@
  *
  * Any provider with an OpenAI-compatible /audio/transcriptions endpoint works here by setting
  * STT_API_URL, STT_API_KEY and STT_MODEL. With none set, Lettie politely asks people to type.
+ * Suggested: Mistral Voxtral (EU company, Dutch supported):
+ *   STT_API_URL=https://api.mistral.ai/v1/audio/transcriptions  STT_MODEL=voxtral-mini-transcribe-3
  */
 export interface Transcriber {
   transcribe(audio: Buffer, mimeType: string, lang: "nl" | "en"): Promise<string>;
@@ -19,7 +21,8 @@ export class HttpTranscriber implements Transcriber {
 
   async transcribe(audio: Buffer, mimeType: string, lang: "nl" | "en"): Promise<string> {
     const form = new FormData();
-    const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mpeg") ? "mp3" : "m4a";
+    // WhatsApp sends ogg/opus; browsers record webm (Chrome, Firefox) or mp4 (Safari).
+    const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("webm") ? "webm" : mimeType.includes("mpeg") ? "mp3" : mimeType.includes("wav") ? "wav" : "m4a";
     form.append("file", new Blob([new Uint8Array(audio)], { type: mimeType }), `voice.${ext}`);
     form.append("model", this.model);
     form.append("language", lang);
