@@ -5,7 +5,7 @@ import { verifyToken } from "@/lib/privacy";
 /** Online cancellation (the link Lettie sends after OPZEGGEN). */
 export async function POST(request: Request) {
   const form = await request.formData();
-  const token = verifyToken<{ u: string }>(String(form.get("t") ?? ""));
+  const token = verifyToken<{ u: string }>(String(form.get("t") ?? ""), "cancel");
   if (!token) return Response.redirect(`${config.baseUrl}/opzeggen?status=invalid`, 303);
   const { store } = getDeps();
   const user = await store.getUser(token.u);

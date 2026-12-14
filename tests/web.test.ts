@@ -302,7 +302,10 @@ describe("family", () => {
     try {
       const ctx = webSetup();
       const child = await signedUp(ctx);
-      const a = await createInvite(ctx.deps, child, "Mam");
+      const first = await createInvite(ctx.deps, child, "Oma"); // makes the family
+      if (!first.ok) throw new Error();
+      await ctx.store.updateFamily((await ctx.store.getUser(child.id))!.familyId!, { status: "active" });
+      const a = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Mam");
       const b = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Pap");
       if (!a.ok || !b.ok) throw new Error();
       expect((await redeemInvite(ctx.deps, a.secret, { consent: true, shareWithFamily: false })).ok).toBe(true);
@@ -371,5 +374,85 @@ describe("settings from Justus's review", () => {
     expect(await createMemberLink(ctx.deps, sanne, res.user.id)).toBeNull();
     const view = await familyOverview(ctx.deps, sanne);
     expect(view.members.find((m) => m.id === res.user.id)!.canRelink).toBe(false);
+  });
+});
+
+describe("free and paid (same rules as WhatsApp)", () => {
+  const letterWithDeadline = { kind: "letter" as const, summary: "Aanslag", deadline: { date: "2027-02-01", what: "Betalen" } };
+
+  it("gives help after a scam for free, also when the free questions are used, without the AI", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    expect((await askLettie(ctx.deps, user, "brief", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, user, "nog een brief", null)).status).toBe("paywall");
+    const calls = ctx.analyzer.calls.length;
+    const res = await askLettie(ctx.deps, user, "Ik heb net betaald aan een nepbank, wat nu?", null);
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.check.reply).toContain("Bel direct uw bank");
+    expect(ctx.analyzer.calls.length).toBe(calls);
+    // Asking again the same day gives the same answer, not a new stored one.
+    const again = await askLettie(ctx.deps, user, "Ik heb net betaald, help", null);
+    expect(again.status === "ok" && again.check.id).toBe(res.check.id);
+  });
+
+  it("gives the free questions back next month", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    const ctx = webSetup("2027-01-20T09:00:00Z");
+    const user = await signedUp(ctx);
+    expect((await askLettie(ctx.deps, user, "brief", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, user, "brief", null)).status).toBe("paywall");
+    ctx.setNow("2027-02-02T09:00:00Z");
+    expect((await askLettie(ctx.deps, (await ctx.store.getUser(user.id))!, "brief", null)).status).toBe("ok");
+  });
+
+  it("lets a free user try one shop check in full, then gives a teaser (a clear fake shop is always said)", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { kind: "shop_check", verdict: "be_careful", reply: "De site is pas 3 weken oud." };
+    const first = await askLettie(ctx.deps, user, "is deze webwinkel goed?", null);
+    expect(first.status === "ok" && first.check.reply).toContain("3 weken oud");
+    expect(first.status === "ok" && first.check.reply).toContain("gratis proef van de winkelcheck");
+    ctx.analyzer.next = { kind: "shop_check", verdict: "be_careful", reply: "Reviews zijn wisselend." };
+    const second = await askLettie(ctx.deps, user, "en deze?", null);
+    expect(second.status === "ok" && second.check.reply).not.toContain("wisselend");
+    expect(second.status === "ok" && second.check.reply).toContain("/app/abonnement");
+    ctx.analyzer.next = { kind: "shop_check", verdict: "scam_signs", reply: "Nepwinkel: de site is 2 weken oud." };
+    const third = await askLettie(ctx.deps, user, "en deze?", null);
+    expect(third.status === "ok" && third.check.reply).toContain("Nepwinkel");
+  });
+
+  it("lets a free user set one reminder, then asks for the plan; paying is unlimited", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = letterWithDeadline;
+    const a = await askLettie(ctx.deps, user, "brief", null);
+    if (a.status !== "ok") throw new Error();
+    const first = await remindFromCheck(ctx.deps, user, a.check.id);
+    expect(first.ok && first.taste).toBe(true);
+    expect(await addOwnReminder(ctx.deps, user, { what: "Tandarts", date: "2027-01-20", daysBefore: 1 })).toEqual({ ok: false, reason: "paywall" });
+
+    const invite = await createInvite(ctx.deps, user, "Mam"); // makes a family (the free family try)
+    expect(invite.ok).toBe(true);
+    const me = (await ctx.store.getUser(user.id))!;
+    await ctx.store.updateFamily(me.familyId!, { status: "active" });
+    const paid = await addOwnReminder(ctx.deps, me, { what: "Tandarts", date: "2027-01-20", daysBefore: 1 });
+    expect(paid.ok && paid.taste).toBe(false);
+  });
+
+  it("does not use up the free reminder on a refused one", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    expect((await addOwnReminder(ctx.deps, user, { what: "", date: "2027-01-20", daysBefore: 1 })).ok).toBe(false);
+    expect((await addOwnReminder(ctx.deps, user, { what: "Oud", date: "2026-12-01", daysBefore: 1 })).ok).toBe(false);
+    expect((await addOwnReminder(ctx.deps, user, { what: "Tandarts", date: "2027-01-20", daysBefore: 1 })).ok).toBe(true);
+  });
+
+  it("lets a free user send one family invite to try it", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    expect((await createInvite(ctx.deps, user, "Mam")).ok).toBe(true);
+    expect(await createInvite(ctx.deps, (await ctx.store.getUser(user.id))!, "Pap")).toEqual({ ok: false, reason: "paywall" });
   });
 });

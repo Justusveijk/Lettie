@@ -1,4 +1,4 @@
-import createMollieClient, { SequenceType, PaymentStatus, type MollieClient } from "@mollie/api-client";
+import createMollieClient, { SequenceType, PaymentStatus, SubscriptionStatus, type MollieClient } from "@mollie/api-client";
 import Stripe from "stripe";
 import { config } from "./config";
 import type { Family } from "./types";
@@ -81,6 +81,11 @@ export class MollieProvider implements PaymentProvider {
 
     if (payment.sequenceType === SequenceType.first) {
       if (payment.status !== PaymentStatus.paid || !meta.familyId || !payment.customerId) return { type: "ignored" };
+      // Mollie retries webhooks, and anyone can post a known payment id here. Create the monthly
+      // subscription only once per customer, or a replay would charge the family twice a month.
+      const existing = await this.mollie.customerSubscriptions.page({ customerId: payment.customerId });
+      const live = [...existing].find((s) => s.status === SubscriptionStatus.active || s.status === SubscriptionStatus.pending);
+      if (live) return { type: "activated", familyId: meta.familyId, customerId: payment.customerId, subscriptionId: live.id };
       // The first payment created a mandate. Start the monthly subscription one month from now.
       const start = new Date();
       start.setMonth(start.getMonth() + 1);
@@ -92,6 +97,7 @@ export class MollieProvider implements PaymentProvider {
         description: `Lettie gezinsabonnement ${meta.familyId.slice(0, 8)}`,
         webhookUrl: this.webhookUrl(),
         metadata: { familyId: meta.familyId },
+        idempotencyKey: `lettie-sub-${payment.id}`,
       });
       return { type: "activated", familyId: meta.familyId, customerId: payment.customerId, subscriptionId: subscription.id };
     }
@@ -151,7 +157,7 @@ export class StripeProvider implements PaymentProvider {
       case "checkout.session.completed": {
         const s = event.data.object;
         const familyId = s.metadata?.familyId ?? s.client_reference_id;
-        if (!familyId) return { type: "ignored" };
+        if (!familyId || s.payment_status === "unpaid") return { type: "ignored" };
         return {
           type: "activated",
           familyId,

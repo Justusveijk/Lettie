@@ -6,7 +6,7 @@ export const metadata = { title: "Opzeggen – Vraag Lettie" };
 
 export default async function Opzeggen({ searchParams }: { searchParams: Promise<{ t?: string; status?: string }> }) {
   const { t, status } = await searchParams;
-  const valid = !!verifyToken(t);
+  const valid = !!verifyToken(t, "cancel");
   return (
     <>
       <Header />

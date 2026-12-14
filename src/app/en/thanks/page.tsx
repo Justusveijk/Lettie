@@ -6,7 +6,7 @@ import { verifyToken } from "@/lib/privacy";
 
 export default async function Thanks({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const { f } = await searchParams;
-  const token = verifyToken<{ f: string }>(f);
+  const token = verifyToken<{ f: string }>(f, "thanks");
   const family = token ? await getDeps().store.getFamily(token.f) : null;
   return (
     <div lang="en">

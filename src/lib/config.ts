@@ -3,6 +3,8 @@
  * environment variable, so nothing here needs a code change before launch.
  */
 
+const DEV_SECRET = "dev-only-secret-change-me";
+
 function num(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw === "") return fallback;
@@ -72,12 +74,37 @@ export const config = {
   get graphVersion() {
     return str("WHATSAPP_GRAPH_VERSION", "v26.0");
   },
-  /** Secret for signing payment links and thank-you pages. Must be set in production. */
+  /**
+   * Secret for signing payment/cancel links and hashing sign-in codes. Must be a long random
+   * string in production: with the public fallback anyone could forge links, so we refuse to run.
+   */
   get linkSecret() {
-    return str("LETTIE_LINK_SECRET", "dev-only-secret-change-me");
+    const raw = process.env.LETTIE_LINK_SECRET ?? "";
+    if (raw.length >= 16 && raw !== DEV_SECRET) return raw;
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("LETTIE_LINK_SECRET must be set to a long random string (32+ characters)");
+    }
+    return raw || DEV_SECRET;
   },
   get cronSecret() {
     return process.env.CRON_SECRET ?? "";
+  },
+  /**
+   * Safety caps against runaway AI spend. Per person per day, a short burst limit, and one
+   * ceiling for the whole service per day (when hit, everyone gets a "busy" note and an alert is logged).
+   */
+  get checksPerUserPerDay() {
+    return num("LETTIE_CHECKS_PER_USER_PER_DAY", 40);
+  },
+  get checksPerUserPer10Min() {
+    return num("LETTIE_CHECKS_PER_USER_PER_10MIN", 8);
+  },
+  get checksPerDayTotal() {
+    return num("LETTIE_CHECKS_PER_DAY_TOTAL", 3000);
+  },
+  /** Free checks (not paid) per network address per day on the web app, across accounts. */
+  get freeWebChecksPerIpPerDay() {
+    return num("LETTIE_FREE_WEB_CHECKS_PER_IP_PER_DAY", 10);
   },
   get simulatorEnabled() {
     return process.env.LETTIE_SIMULATOR === "true" || process.env.NODE_ENV !== "production";
@@ -87,7 +114,15 @@ export const config = {
     return process.env.LETTIE_PAUSED === "true";
   },
   get supportEmail() {
-    return str("NEXT_PUBLIC_SUPPORT_EMAIL", "hallo@vraaglettie.nl");
+    return str("NEXT_PUBLIC_SUPPORT_EMAIL", "lettie@numinalabs.app");
+  },
+  /** The site's host name for messages, e.g. "lettie.numinalabs.app". */
+  get siteHost() {
+    try {
+      return new URL(this.baseUrl).host;
+    } catch {
+      return "lettie.numinalabs.app";
+    }
   },
 };
 

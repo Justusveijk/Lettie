@@ -26,7 +26,7 @@ export default function Home() {
                 </Link>
               </div>
               <p className="small">
-                De eerste {free} vragen zijn gratis. Daarna {site.priceNl} per maand voor het hele gezin. Geen app nodig.
+                Elke maand {free} vragen gratis. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
               </p>
             </div>
 
@@ -120,7 +120,8 @@ export default function Home() {
             <div>
               <h2>Eén prijs voor het hele gezin</h2>
               <p>
-                Probeer Lettie eerst gratis. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
+                Gratis krijgt u elke maand {free} vragen, en hulp als u al bent opgelicht is altijd gratis. Herinneringen en de
+                winkelcheck mag u één keer gratis proberen. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
                 het ook voor u regelen: zij betalen, u krijgt een linkje of een kaartje met een QR-code, en u stuurt één
                 berichtje om te beginnen.
               </p>
@@ -132,8 +133,9 @@ export default function Home() {
               <div className="amount">{site.priceNl}</div>
               <div>per maand, maandelijks opzegbaar</div>
               <ul>
-                <li>{free} vragen gratis om te proberen</li>
-                <li>Daarna onbeperkt brieven en berichten</li>
+                <li>Onbeperkt brieven, berichten en vragen</li>
+                <li>Herinneringen voor betaaldata</li>
+                <li>Webwinkels en aanbiedingen laten checken</li>
                 <li>Tot 6 telefoonnummers in één gezin</li>
                 <li>Betalen met iDEAL, daarna automatische incasso</li>
               </ul>

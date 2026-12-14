@@ -1,6 +1,7 @@
 import { config } from "@/lib/config";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { createPendingFamily } from "@/lib/families";
+import { ipKey, LIMITS, withinLimit } from "@/lib/limits";
 import { signToken, verifyToken } from "@/lib/privacy";
 
 /**
@@ -13,10 +14,16 @@ export async function POST(request: Request) {
   const currency = form.get("currency") === "USD" ? "USD" : "EUR";
   const emailRaw = String(form.get("email") ?? "").trim();
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : null;
-  const userToken = verifyToken<{ u: string }>(String(form.get("t") ?? ""));
+  const userToken = verifyToken<{ u: string }>(String(form.get("t") ?? ""), "pay");
   if (!form.get("agree")) return new Response("Accept the terms first", { status: 400 });
 
-  const { store } = getDeps();
+  const { store, log } = getDeps();
+  // Each checkout makes a family and a payment-provider customer: cap it per network address.
+  const { window, limit } = LIMITS.checkoutsPerIpPerHour;
+  if (!(await withinLimit(store, `checkout:${ipKey(request.headers)}`, window, limit))) {
+    log?.("security_rate_limited", { gate: "checkout" });
+    return new Response("Too many attempts. Please try again later.", { status: 429 });
+  }
   const family = await createPendingFamily(store, { email, currency });
   if (userToken?.u) {
     const user = await store.getUser(userToken.u);
@@ -24,7 +31,7 @@ export async function POST(request: Request) {
   }
 
   const provider = getPaymentProvider(currency);
-  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id })}${userToken ? "&self=1" : ""}`;
+  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 90 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}`;
   const back = `${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}`;
   const { url, customerId } = await provider.createCheckout({ family, email, redirectUrl: thanks, cancelUrl: back });
   if (customerId) await store.updateFamily(family.id, { providerCustomerId: customerId, provider: provider.name });

@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addReminderAction, type ReminderFormState } from "../actions";
 
-export function AddReminder() {
+/** `trial`: not paying yet, so this is the one free reminder. */
+export function AddReminder({ trial = false }: { trial?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<ReminderFormState, FormData>(addReminderAction, {});
   const form = useRef<HTMLFormElement>(null);
@@ -15,7 +16,7 @@ export function AddReminder() {
   if (!open) {
     return (
       <button type="button" className="lbtn quiet wide" onClick={() => setOpen(true)}>
-        Zelf een herinnering maken
+        Zelf een herinnering maken{trial ? " (1 keer gratis)" : ""}
       </button>
     );
   }
@@ -28,7 +29,11 @@ export function AddReminder() {
           {state.error}
         </p>
       )}
-      {state.ok && <p className="ok">Komt goed, de herinnering staat erin.</p>}
+      {state.ok && (
+        <p className="ok">
+          Komt goed, de herinnering staat erin.{state.taste ? " Dit was uw gratis proef van herinneringen." : ""}
+        </p>
+      )}
       <div className="field">
         <label htmlFor="what">Waaraan wilt u herinnerd worden?</label>
         <input id="what" name="what" type="text" required maxLength={120} placeholder="Bijvoorbeeld: huisarts bellen" />

@@ -1,5 +1,6 @@
+import { stripContent } from "../privacy";
 import type { Check, Family, InboundMessage, Reminder, User } from "../types";
-import type { InboundStatus, LoginToken, Store, WebSession } from "./types";
+import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 interface InboundRow {
   msg: InboundMessage;
@@ -16,6 +17,7 @@ export class InMemoryStore implements Store {
   reminders = new Map<string, Reminder>();
   sessions = new Map<string, WebSession>();
   loginTokens = new Map<string, LoginToken>();
+  limits = new Map<string, { count: number; start: number; windowMs: number }>();
   /** Injectable clock for tests. */
   now: () => Date = () => new Date();
 
@@ -26,7 +28,7 @@ export class InMemoryStore implements Store {
   }
   async markInbound(id: string, status: InboundStatus, error?: string) {
     const row = this.inbound.get(id);
-    if (row) Object.assign(row, { status, error });
+    if (row) Object.assign(row, { status, error, msg: status === "queued" ? row.msg : stripContent(row.msg) });
   }
   async stuckInbound(olderThan: Date, limit: number) {
     return [...this.inbound.values()]
@@ -221,4 +223,66 @@ export class InMemoryStore implements Store {
       (x) => x.kind === "email_code" && x.email === email && new Date(x.createdAt) >= since,
     ).length;
   }
+
+  async claimLoginToken(id: string, usedAt: string) {
+    const t = this.loginTokens.get(id);
+    if (!t || t.usedAt) return false;
+    t.usedAt = usedAt;
+    return true;
+  }
+  async bumpLoginAttempts(id: string, expected: number) {
+    const t = this.loginTokens.get(id);
+    if (!t || t.attempts !== expected) return false;
+    t.attempts = expected + 1;
+    return true;
+  }
+  async revokeMemberLinks(userId: string) {
+    const at = this.now().toISOString();
+    for (const t of this.loginTokens.values()) if (t.kind === "link" && t.userId === userId && !t.usedAt) t.usedAt = at;
+  }
+
+  private liveLimit(key: string) {
+    const l = this.limits.get(key);
+    if (l && this.now().getTime() >= l.start + l.windowMs) {
+      this.limits.delete(key);
+      return undefined;
+    }
+    return l;
+  }
+  async hitLimit(key: string, windowSeconds: number, limit: number): Promise<LimitResult> {
+    const l = this.liveLimit(key) ?? { count: 0, start: this.now().getTime(), windowMs: windowSeconds * 1000 };
+    this.limits.set(key, l);
+    if (l.count >= limit) return { allowed: false, count: l.count };
+    l.count++;
+    return { allowed: true, count: l.count };
+  }
+  async peekLimit(key: string) {
+    return this.liveLimit(key)?.count ?? 0;
+  }
+  async refundLimit(key: string) {
+    const l = this.liveLimit(key);
+    if (l && l.count > 0) l.count--;
+  }
+  async purgeExpired(now: Date): Promise<PurgeResult> {
+    const out: PurgeResult = { sessions: 0, loginTokens: 0, limits: 0, unconsentedUsers: 0 };
+    for (const [id, s] of this.sessions) {
+      if (new Date(s.expiresAt) < now && this.sessions.delete(id)) out.sessions++;
+    }
+    const tokenCutoff = now.getTime() - 24 * 3600 * 1000;
+    for (const [id, t] of this.loginTokens) {
+      if (new Date(t.expiresAt).getTime() < tokenCutoff && this.loginTokens.delete(id)) out.loginTokens++;
+    }
+    for (const [key, l] of this.limits) {
+      if (now.getTime() >= l.start + l.windowMs && this.limits.delete(key)) out.limits++;
+    }
+    const userCutoff = now.getTime() - UNCONSENTED_DAYS * 24 * 3600 * 1000;
+    for (const u of [...this.users.values()]) {
+      if (!u.consentAt && new Date(u.createdAt).getTime() < userCutoff) {
+        await this.deleteUserData(u.id);
+        out.unconsentedUsers++;
+      }
+    }
+    return out;
+  }
 }
+

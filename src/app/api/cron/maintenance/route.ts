@@ -10,5 +10,7 @@ export async function GET(request: Request) {
   if (!cronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
   const result = await maintenance(getDeps());
   const answersForgotten = await forgetOldAnswers(getWebDeps());
-  return Response.json({ ...result, answersForgotten });
+  // Retention: expired sessions and sign-in secrets, old limit counters, people who never said yes.
+  const purgedExpired = await getDeps().store.purgeExpired(new Date());
+  return Response.json({ ...result, answersForgotten, purgedExpired });
 }

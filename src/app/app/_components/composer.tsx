@@ -169,6 +169,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         return;
       }
       if (json.status === "paywall") {
+        setError("Uw gratis vragen van deze maand zijn op. Kijk hierboven wat u kunt doen.");
         router.refresh();
         setBusy(null);
         return;
@@ -182,7 +183,11 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
           ? "Dit bestand is te groot. Maak liever een foto van de brief."
           : json.reason === "file_type"
             ? "Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF."
-            : "Dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
+            : json.reason === "too_many_today"
+              ? "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens?"
+              : json.reason === "service_busy"
+                ? "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw?"
+                : "Dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
       );
       setBusy(null);
     } catch {

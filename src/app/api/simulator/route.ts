@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
-import { getSimulator, resetSimulator, serviceStatus } from "@/lib/deps";
+import { ipKey, LIMITS, withinLimit } from "@/lib/limits";
+import { getDeps, getSimulator, resetSimulator, serviceStatus } from "@/lib/deps";
 import { MockTranscriber } from "@/lib/stt";
 import { handleInbound, sendDueReminders } from "@/lib/engine";
 import { newId } from "@/lib/privacy";
@@ -16,6 +17,14 @@ const g = globalThis as Global;
  */
 export async function POST(request: Request) {
   if (!config.simulatorEnabled) return new Response("Not found", { status: 404 });
+  // On a deployed demo the simulator calls the real AI: cap it so a leaked URL can't run up a bill.
+  if (process.env.NODE_ENV === "production") {
+    const { window, limit } = LIMITS.simulatorPerIpPerHour;
+    if (!(await withinLimit(getDeps().store, `sim:${ipKey(request.headers)}`, window, limit))) {
+      return new Response("Too many requests", { status: 429 });
+    }
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > 6 * 1024 * 1024) return new Response("Too large", { status: 413 });
   const body = (await request.json()) as {
     action: "message" | "open" | "reset" | "advance" | "state" | "poll";
     from?: string;

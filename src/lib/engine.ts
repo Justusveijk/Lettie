@@ -1,7 +1,10 @@
+import { safeReply } from "./ai/guard";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
+import { claimAiBudget, claimFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
+import { canUseFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer, claimFeature } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
@@ -41,7 +44,8 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       phone: msg.from,
       lang: defaultLangForPhone(msg.from),
       consentAt: null,
-      freeUsed: 0,
+      // Free checks used before a WIS ALLES still count (hashed ledger, see limits.ts).
+      freeUsed: await freeUsedBefore(store, { phone: msg.from }, now),
       familyId: null,
       remindersOff: false,
       lastInboundAt: now.toISOString(),
@@ -90,6 +94,11 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   }
   const startMatch = cmd.match(/\bSTART-([A-Z0-9]{4,8})\b/);
   if (startMatch) {
+    if (!(await withinLimit(store, `start:${user.id}`, LIMITS.startCodesPerUserPerDay.window, LIMITS.startCodesPerUserPerDay.limit))) {
+      deps.log?.("security_rate_limited", { gate: "start_code" });
+      await say(t(user.lang).linkUnknown);
+      return;
+    }
     await linkFamily(deps, user, startMatch[1]);
     return;
   }
@@ -105,7 +114,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
 
   // ---- consent gate: nothing is read before a yes ----
   if (!user.consentAt) {
-    const yes = msg.buttonId === BTN.consentYes || ["JA", "YES", "JA, AKKOORD", "AKKOORD"].includes(cmd);
+    const yes = msg.buttonId === BTN.consentYes || ["JA", "YES", "JA, AKKOORD", "AKKOORD", "JA, GRAAG", "JA GRAAG", "YES, PLEASE", "YES PLEASE"].includes(cmd);
     const no = msg.buttonId === BTN.consentNo || cmd === "NEE" || cmd === "NO";
     if (yes) {
       const pending = user.pendingMessage;
@@ -228,12 +237,39 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     const intent = intentReply(text, user.lang);
     if (intent) return void (await say(intent));
   }
+  // Already scammed? Help is always free, also past the monthly limit, and needs no AI.
+  const said = msg.kind === "text" ? msg.text : msg.caption;
+  if (said && isScamAftermath(said)) {
+    await say(m.aftermath);
+    deps.log?.("aftermath_help");
+    return;
+  }
 
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
-  const paying = family?.status === "active" || family?.status === "past_due";
-  if (!paying && user.freeUsed >= config.freeChecks) {
-    await say(m.paywall(paymentLink(user, now), config.freeChecks));
-    deps.log?.("paywall_shown");
+  const paying = isPaying(family);
+  // Claim the free check up front (atomic), so a burst of photos can't all get through.
+  let freeKey: string | null = null;
+  let freeCount = 0;
+  if (!paying) {
+    const gate = await claimFreeCheck(store, user, now);
+    if (!gate.allowed) {
+      if (user.freeUsed !== config.freeChecks) user = await store.updateUser(user.id, { freeUsed: config.freeChecks });
+      const done = await monthSummary(store, user.id, now);
+      await say(m.paywall(paymentLink(user, now), config.freeChecks, done, formatDate(nextMonthStart(now), user.lang)));
+      deps.log?.("paywall_shown");
+      return;
+    }
+    freeKey = gate.key;
+    freeCount = gate.count;
+  }
+  const refundFree = async () => {
+    if (freeKey) await store.refundLimit(freeKey);
+  };
+
+  const budget = await claimAiBudget(store, user.id, deps.log);
+  if (budget !== "ok") {
+    await refundFree();
+    await say(budget === "service_day" ? m.busy : m.tooMany);
     return;
   }
 
@@ -244,6 +280,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   try {
     input = await toAnalysisInput(deps, user, msg);
   } catch (err) {
+    await refundFree();
     if (err instanceof VoiceUnavailable) {
       await say(m.voiceUnavailable);
       return;
@@ -260,7 +297,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   try {
     analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
   } catch (err) {
-    deps.log?.("analyze_failed", { error: String(err) });
+    deps.log?.("analyze_failed", { error: String(err).slice(0, 200) });
+    await refundFree();
     await say(m.readError);
     if (err instanceof AnalyzeError) return;
     throw err;
@@ -292,20 +330,29 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
 
   // Count it. Unreadable photos and small talk ("other") are free.
   const counts = !paying && analysis.kind !== "other";
-  if (counts) user = await store.updateUser(user.id, { freeUsed: user.freeUsed + 1 });
+  // freeUsed mirrors this month's ledger count (the ledger decides).
+  if (counts) user = await store.updateUser(user.id, { freeUsed: freeCount });
+  else await refundFree();
 
-  let body = redact(analysis.reply.trim());
+  let body = safeReply(analysis.reply, check.verdict);
+  // Shop checks are a paid feature with one free try; a clear fake-shop warning is always given.
+  const shop = check.kind === "shop_check";
+  const shopMode = shop && check.verdict ? await shopAnswer(store, user, paying, check.verdict) : "full";
+  if (shopMode === "teaser") body = ml.shopTeaser(paymentLink(user, now));
   // The label always goes on top. The "call them yourself" line only when Lettie isn't sure:
   // with clear scam signs the reply already says what to do, and on a normal message it is noise.
-  const shop = check.kind === "shop_check";
   if (check.verdict) body = `${(shop ? ml.shopLabel : ml.scamLabel)[check.verdict]}\n\n${body}`;
-  if (check.verdict === "be_careful") body += `\n\n${shop ? ml.shopFooter : ml.scamFooter}`;
-  if (counts && user.freeUsed === config.freeChecks) body += `\n\n${ml.lastFree}`;
+  if (check.verdict === "be_careful" && shopMode !== "teaser") body += `\n\n${shop ? ml.shopFooter : ml.scamFooter}`;
+  if (shopMode === "taste") body += `\n\n${ml.shopTaste}`;
+  // Reminders: paid, with one free try. Without it, Lettie says what the plan would do.
+  const offerReminder = !!deadline && !user.remindersOff && (await canUseFeature(store, user, "reminder", paying));
+  if (deadline && !user.remindersOff && !offerReminder) body += `\n\n${ml.reminderUpsell(formatDate(deadline.date, lang))}`;
+  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree(formatDate(nextMonthStart(now), lang))}`;
 
   // With a verdict, Lettie's card goes on top as a picture (caption = the answer when it fits).
   const card = check.verdict ? cardUrl(lang, verdictCard(check.kind, check.verdict)) : null;
   const out: Outbound[] = [];
-  if (deadline && !user.remindersOff) {
+  if (deadline && offerReminder) {
     const buttons = [
       { id: `${BTN.remind}${check.id}`, title: ml.remindButton },
       { id: BTN.noRemind, title: ml.noThanksButton },
@@ -329,7 +376,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     out.push({ type: "text", to: user.phone, body });
   }
   for (const o of out) await wa.send(o);
-  deps.log?.("check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline });
+  deps.log?.("check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, shop: shop ? shopMode : undefined });
 }
 
 class VoiceUnavailable extends Error {}
@@ -353,12 +400,12 @@ async function toAnalysisInput(deps: Deps, user: User, msg: InboundMessage): Pro
 }
 
 function paymentLink(user: User, now: Date): string {
-  const token = signToken({ u: user.id, exp: Math.floor(now.getTime() / 1000) + 14 * 24 * 3600 });
+  const token = signToken({ u: user.id, exp: Math.floor(now.getTime() / 1000) + 14 * 24 * 3600 }, "pay");
   return `${config.baseUrl}/betalen?t=${token}`;
 }
 
 function cancelMessage(user: User): string {
-  const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 });
+  const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 }, "cancel");
   const link = `${config.baseUrl}/opzeggen?t=${token}`;
   return user.lang === "nl"
     ? `U kunt uw abonnement hier opzeggen: ${link}\nEr wordt daarna niets meer afgeschreven.`
@@ -398,6 +445,13 @@ async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.reminderTooLate });
     return;
   }
+  const family = user.familyId ? await store.getFamily(user.familyId) : null;
+  const use = await claimFeature(store, user, "reminder", isPaying(family));
+  if (use === "no") {
+    await deps.wa.send({ type: "text", to: user.phone, body: m.reminderUpsell(formatDate(check.deadline, user.lang)) });
+    deps.log?.("reminder_upsell");
+    return;
+  }
   const what = check.deadlineWhat ?? (user.lang === "nl" ? "uw brief" : "your letter");
   await store.createReminder({
     id: newId(),
@@ -412,7 +466,7 @@ async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
   await deps.wa.send({
     type: "text",
     to: user.phone,
-    body: m.reminderSet(formatDate(todayIn(due), user.lang), what),
+    body: m.reminderSet(formatDate(todayIn(due), user.lang), what) + (use === "taste" ? `\n\n${m.reminderTaste}` : ""),
   });
   deps.log?.("reminder_set");
 }
@@ -469,7 +523,7 @@ export async function processQueued(deps: Deps, msg: InboundMessage): Promise<vo
     await handleInbound(deps, msg);
     await deps.store.markInbound(msg.id, "done");
   } catch (err) {
-    deps.log?.("inbound_failed", { error: String(err) });
+    deps.log?.("inbound_failed", { error: String(err).slice(0, 200) });
     await deps.store.markInbound(msg.id, "failed", String(err).slice(0, 500));
   }
 }

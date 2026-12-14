@@ -57,7 +57,7 @@ describe("country rule", () => {
   it("refuses US numbers on WhatsApp and keeps nothing", async () => {
     const ctx = setup();
     await handleInbound(ctx.deps, text("15551234567", "hello"));
-    expect(bodies(ctx.wa.drain())[0]).toContain("asklettie.com");
+    expect(bodies(ctx.wa.drain())[0]).toContain("Lettie website");
     expect(ctx.store.users.size).toBe(0);
   });
 
@@ -123,7 +123,9 @@ describe("free checks and paywall", () => {
 describe("scam checks", () => {
   it("never sends emoji in Lettie's own texts", async () => {
     const { t } = await import("../src/lib/i18n");
-    const all = JSON.stringify([t("nl"), t("en")], (_k, v) => (typeof v === "function" ? v(3) : v));
+    const done = { letters: 2, scams: 1, shops: 1, questions: 1, deadlines: 1 };
+    const args: Record<string, unknown[]> = { paywall: ["https://x", 3, done, "1 januari"] };
+    const all = JSON.stringify([t("nl"), t("en")], (k, v) => (typeof v === "function" ? v(...(args[k] ?? [3, "x"])) : v));
     expect(all).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
