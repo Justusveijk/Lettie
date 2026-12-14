@@ -1,6 +1,7 @@
 import { config } from "../config";
 import { reminderTime } from "../engine";
 import { formatDate } from "../i18n";
+import { claimFeature, isPaying } from "../plan";
 import { newId, redact } from "../privacy";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
 import type { Reminder, User } from "../types";
@@ -8,7 +9,15 @@ import type { WebDeps } from "./deps";
 
 /** Reminders made in the web app: from a letter's deadline, or typed in by the user. */
 
-export type ReminderResult = { ok: true; reminder: Reminder } | { ok: false; reason: "not_found" | "past" | "invalid" | "exists" };
+export type ReminderResult =
+  | { ok: true; reminder: Reminder; taste: boolean }
+  | { ok: false; reason: "not_found" | "past" | "invalid" | "exists" | "paywall" };
+
+/** Reminders are paid, with one free try per person (shared with WhatsApp). Claimed only once all else is fine. */
+async function claimReminder(deps: WebDeps, user: User) {
+  const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  return claimFeature(deps.store, user, "reminder", isPaying(family));
+}
 
 export async function remindFromCheck(deps: WebDeps, user: User, checkId: string): Promise<ReminderResult> {
   const check = await deps.store.getCheck(checkId);
@@ -18,6 +27,8 @@ export async function remindFromCheck(deps: WebDeps, user: User, checkId: string
   if (existing.some((r) => r.checkId === check.id)) return { ok: false, reason: "exists" };
   const due = reminderTime(check.deadline, now);
   if (!due) return { ok: false, reason: "past" };
+  const use = await claimReminder(deps, user);
+  if (use === "no") return { ok: false, reason: "paywall" };
   const reminder = await deps.store.createReminder({
     id: newId(),
     userId: user.id,
@@ -30,8 +41,8 @@ export async function remindFromCheck(deps: WebDeps, user: User, checkId: string
     channel: "web",
     doneAt: null,
   });
-  deps.log?.("web_reminder_set", { source: "letter" });
-  return { ok: true, reminder };
+  deps.log?.("web_reminder_set", { source: "letter", taste: use === "taste" });
+  return { ok: true, reminder, taste: use === "taste" };
 }
 
 /** `daysBefore`: 0 = on the day itself. */
@@ -48,6 +59,8 @@ export async function addOwnReminder(
   const days = [0, 1, 3, 7].includes(input.daysBefore) ? input.daysBefore : 1;
   let due = atLocalHour(addDays(input.date, -days), config.reminderHour);
   if (due < now) due = new Date(now.getTime() + 5 * 60 * 1000); // too late for the ideal moment: soon
+  const use = await claimReminder(deps, user);
+  if (use === "no") return { ok: false, reason: "paywall" };
   const reminder = await deps.store.createReminder({
     id: newId(),
     userId: user.id,
@@ -60,8 +73,8 @@ export async function addOwnReminder(
     channel: "web",
     doneAt: null,
   });
-  deps.log?.("web_reminder_set", { source: "own" });
-  return { ok: true, reminder };
+  deps.log?.("web_reminder_set", { source: "own", taste: use === "taste" });
+  return { ok: true, reminder, taste: use === "taste" };
 }
 
 async function ownReminder(deps: WebDeps, user: User, id: string) {
