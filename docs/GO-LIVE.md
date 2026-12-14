@@ -1,6 +1,6 @@
 # Lettie go-live runbook
 
-Pilot launch: **Wednesday 6 January 2027**, Netherlands. This runbook follows the day-by-day schedule in the [plan doc](https://claude.ai/artifact/WiaZ4doUhwBWjYvtGrXGcU) and adds the technical step that each of Justus's to-dos unlocks.
+Pilot launch: **Monday 11 January 2027**, Netherlands. Closed beta 5–8 January, dad's talks from 18 January. This runbook follows the day-by-day schedule in the [plan doc](https://claude.ai/artifact/WiaZ4doUhwBWjYvtGrXGcU) (Justus's own tasks start Friday 18 December) and adds the technical step that each of his to-dos unlocks.
 
 **Who does what.** Justus does everything that needs his ID, KvK, money or signature. Claude does the code, config and checks, but pushes, deploys, submits and sends nothing without Justus's OK.
 
@@ -37,27 +37,28 @@ Each account Justus opens fills in some settings. Claude can set them on Vercel 
 
 ## Day by day
 
+Most of the "Claude builds" column in the plan doc is already done (reminders, paywall, Mollie checkout, pay-for-parent, landing page). What is left is connecting real accounts and testing with real letters.
+
 | Date | Justus | Claude, right after |
 | --- | --- | --- |
-| Mon 14 Dec | Meta Business portfolio + developer app, start verification. Open Mollie. Trademark search. **Say yes to a GitHub repo and a Vercel + Supabase project.** | Create private repo `lettie`, push, connect CI. Create Supabase project in Frankfurt and run the migration. Create Vercel project in fra1, deploy a preview with the simulator on. |
-| Tue 15 Dec | Domains, business SIM, business email. **Create an Anthropic API key.** | Point the domain at Vercel. Set `ANTHROPIC_API_KEY`, run `npm run eval` on the 22 cases, tune the prompt. Connect the Meta test number: webhook URL `https://<domain>/api/whatsapp/webhook`, verify token, `npm run whatsapp:setup -- subscribe`. First real WhatsApp round trip. |
-| Wed 16 Dec | Link business bank to Mollie. Ask dad for 10 beta testers. | Mollie test key: run a test payment end to end (iDEAL test bank), check the family unlocks. |
-| Thu 17 Dec | Collect 20 real letters, names blacked out. | Add them to `evals/photos/`, write the expected answers with Justus, run the eval, fix the prompt until 90%+. |
-| Fri 18 Dec | Newsletter account, read the legal drafts. | Apply his edits to `/privacy` and `/voorwaarden`. Fill KvK, btw and address. |
-| 19–20 Dec | | Grow the scam set from dad's talk material and Fraudehelpdesk warnings. No scam may get "no warning signs". |
-| Mon 21 Dec | Book a lawyer for the terms and scam-warning liability. | Send the lawyer the privacy and terms text (as a doc) on his OK. |
-| Tue 22 Dec | Add the real number in WhatsApp Manager, request display name "Lettie". | Update `NEXT_PUBLIC_WHATSAPP_NUMBER` and `WHATSAPP_PHONE_NUMBER_ID` on a preview. |
-| Wed 23 Dec | Accept processor agreements (Meta, Anthropic, Supabase, Vercel, STT). **OK to submit templates.** | `npm run whatsapp:setup -- templates`, then `-- status` daily until approved. |
-| 24–27 Dec | Christmas | Letter set to 50 cases; rerun eval after every prompt change (CI does this automatically). |
-| Mon 28 Dec | Payment method in Meta Business settings. Open Stripe. | Stripe test checkout on `/en` (or move to week of 11 Jan). |
-| Tue 29 Dec | **Decide 3 or 5 free checks.** | Set `LETTIE_FREE_CHECKS` and redeploy; landing page and chat wording follow. |
-| 30–31 Dec | Approve price (€9,99) and landing page text. | Final copy edits. Remove the "concept" notices once the lawyer has read the drafts. |
-| Sat 2 Jan | Order flyers and QR cards. | Generate the QR card from `/bedankt` design if wanted. |
-| Sun 3 Jan | Lawyer comments in. Send beta invite. | Production deploy with the real number, Mollie **test** key, simulator off. Run `npm run launch:check -- https://<domain>`. Watch the first ten users in logs. |
-| 4–5 Jan | Beta feedback | Fix what testers hit; add their letters to the eval set. |
-| **Wed 6 Jan** | **Go / no-go.** Publish page, first newsletter. | Switch `MOLLIE_API_KEY` to live. Run launch check and the four gates below. |
+| 14–17 Dec | **OK to create a private GitHub repo, a Vercel project and a Supabase project** (you already have both connected). **Create an Anthropic API key.** | Push the repo, turn on CI. Supabase in Frankfurt, run the migration. Vercel project in fra1, preview deploy with the simulator on. Run `npm run eval` on real Claude and tune the prompt. Grow the letter set from public sample letters. |
+| Fri 18 Dec | Domains, business email, Meta Business portfolio + developer app, **start Meta verification**, open Mollie, trademark search. | Point the domain at Vercel with your KvK, btw and address in the footer (Meta and Mollie check this). Connect the Meta **test number**: webhook URL `https://<domain>/api/whatsapp/webhook`, verify token, then `npm run whatsapp:setup -- subscribe`. First real WhatsApp round trip. |
+| Sat 19 Dec | Business SIM. Newsletter account. Ask dad for 10 beta testers. | Newsletter sign-up page (separate thread). |
+| Mon 21 Dec | Link bank to Mollie. Book the lawyer. Hand over 20 real letters, names blacked out. | Letters into `evals/photos/` with expected answers; eval run; prompt fixes. Mollie **test key**: full test payment with the iDEAL test bank. Voice notes on once an STT provider is picked. |
+| Tue 22 Dec | Add the real number in WhatsApp Manager, request display name "Lettie". Read the legal drafts. | Apply your edits to `/privacy` and `/voorwaarden`. |
+| Wed 23 Dec | **Submit the 4 templates** (or say OK and Claude runs `npm run whatsapp:setup -- templates`). Accept the processor agreements. | Letter set at 50; eval at 90%+. `npm run whatsapp:setup -- status` until approved. |
+| 24–27 Dec | Christmas. Optional: try Lettie on the test number. | Prompt fixes; CI reruns the eval on every prompt change. |
+| Mon 28 Dec | Payment method in Meta. Open Stripe. | Stripe test checkout on `/en`. |
+| Tue 29 Dec | **Decide 3 or 5 free checks.** Approve the chat texts in `src/lib/i18n.ts`. | Set `LETTIE_FREE_CHECKS` and redeploy; landing page and chat wording follow. |
+| Wed 30 Dec | Approve prices in Mollie and Stripe. | Gate: a test payment unlocks a test parent's number via its START link. |
+| Thu 31 Dec | Approve the landing page text. | Page ready on the domain, not promoted. |
+| Mon 4 Jan | Lawyer comments in. | Remove the "concept" notices from the legal pages. Gate: Meta verified, display name approved. |
+| Tue 5 Jan | Send the beta invite. Order flyers. | Production deploy on the **real number**, Mollie test key, simulator off. `npm run launch:check -- https://<domain>`. |
+| 6–8 Jan | Watch the testers, forward what went wrong. | Fixes; testers' letters into the eval set; final eval run. |
+| **Mon 11 Jan** | **Go / no-go.** Publish the page, first newsletter. | Mollie **live** key. Launch check and the four gates below. |
+| 12–15 Jan | Reply to first users. Stripe live. | US upload page; Twilio SMS documents. |
 
-## The four launch gates (6 January)
+## The four launch gates (11 January)
 
 All four must pass, or everything moves a week, including the talks.
 
@@ -85,7 +86,7 @@ Plus `npm run launch:check -- https://<domain>` all green: real services, filled
 | Payment paid but family not active | Mollie dashboard > payment > resend webhook. |
 | Data breach | Report to the Autoriteit Persoonsgegevens within 72 hours. |
 
-## After launch (week of 11 January)
+## After launch (from 12 January)
 
 - Stripe and the US page if they slipped; US web upload page.
 - Weekly: `select * from stats_daily` in Supabase for the kill check (150 paying families, churn under 10% by 1 June).
