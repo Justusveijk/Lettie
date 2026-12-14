@@ -492,6 +492,7 @@ async function notifyFamily(deps: Deps, familyId: string) {
   // Only people who already wrote to Lettie are members; a parent joins later via the START link.
   const members = await deps.store.usersInFamily(familyId);
   for (const u of members) {
+    if (!u.phone) continue; // web-only family members have no WhatsApp number
     const inWindow = u.lastInboundAt && now.getTime() - new Date(u.lastInboundAt).getTime() < WINDOW_MS;
     await deps.wa.send(
       inWindow
