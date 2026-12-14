@@ -324,7 +324,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const ml = t(lang);
 
   const deadline =
-    analysis.kind === "letter" && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
+    (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
       ? analysis.deadline
       : null;
 
@@ -358,7 +358,10 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Reply writing, the bills check and the receipts list: paid, with one free try. Without it,
   // Lettie says what the plan would do, and the question doesn't count.
   const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
-  const feature = paidKind[analysis.kind as keyof typeof paidKind];
+  // Only claim the try when Lettie actually delivers it: a reply that only asks for missing
+  // details (no draft) or an unreadable receipt doesn't use it up.
+  const delivers = analysis.kind === "reply_writing" ? !!analysis.draft?.trim() : analysis.kind === "receipt" ? !!analysis.receipt : true;
+  const feature = delivers ? paidKind[analysis.kind as keyof typeof paidKind] : undefined;
   const featureUse = feature ? await claimFeature(store, user, feature, paying) : "paid";
   let draft: string | null = null;
   if (featureUse === "no") {
@@ -368,7 +371,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     body = analysis.kind === "reply_writing" ? `${body}\n\n${ml.replyTeaser(link)}` : analysis.kind === "bill_check" ? ml.billsTeaser(link) : ml.receiptTeaser(link);
   } else if (analysis.kind === "reply_writing") {
     draft = analysis.draft ? redact(analysis.draft.trim()) : null;
-    if (featureUse === "taste" && draft) body += `\n\n${ml.replyTaste}`;
+    if (featureUse === "taste") body += `\n\n${ml.replyTaste}`;
   } else if (analysis.kind === "bill_check") {
     if (featureUse === "taste") body += `\n\n${ml.billsTaste}`;
   } else if (analysis.kind === "receipt" && analysis.receipt) {
@@ -409,7 +412,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   }
   if (draft) out.push({ type: "text", to: user.phone, body: `${ml.draftIntro}\n\n${draft}` });
   for (const o of out) await wa.send(o);
-  if (check.verdict === "scam_signs" && user.shareWithFamily && user.familyId) await alertFamily(deps, user, now);
+  // Family alerts are part of the paid family plan: only while the subscription is active.
+  if (check.verdict === "scam_signs" && paying && user.shareWithFamily && user.familyId) await alertFamily(deps, user, now);
   deps.log?.("check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, shop: shop ? shopMode : undefined });
 }
 
@@ -581,7 +585,7 @@ async function keepReceipt(
     shop: redact(r.shop).slice(0, 80),
     item: redact(r.item).slice(0, 120),
     purchaseDate,
-    amount: r.amount ? r.amount.slice(0, 30) : null,
+    amount: r.amount ? redact(r.amount).slice(0, 30) : null,
     warrantyUntil,
     createdAt: now.toISOString(),
   });

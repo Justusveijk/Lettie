@@ -53,6 +53,24 @@ describe("reply writing", () => {
     expect((await ctx.store.getUserByPhone(NL))!.freeUsed).toBe(1);
   });
 
+  it("keeps the free try when Lettie only asks for missing details, and still offers the deadline reminder", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Wat is het kenmerk van de brief?", draft: null };
+    await handleInbound(ctx.deps, text(NL, "Schrijf een bezwaar"));
+    expect(bodies(ctx.wa.drain())[0]).not.toContain("Deze vraag telt niet mee");
+    ctx.analyzer.next = {
+      kind: "reply_writing",
+      reply: "Hier is uw bezwaar. Stuur het op tijd.",
+      draft: "Geachte heer, mevrouw, ...",
+      deadline: { date: "2099-03-01", what: "bezwaar insturen" },
+    };
+    await handleInbound(ctx.deps, text(NL, "Kenmerk 123, schrijf het bezwaar"));
+    const out = ctx.wa.drain();
+    expect(bodies(out)[0]).toContain("gratis proef van brieven laten schrijven");
+    expect(out.some((o) => o.type === "buttons")).toBe(true);
+  });
+
   it("paying families get every draft, without taste notes", async () => {
     const ctx = setup();
     await payingFamily(ctx, [NL]);
@@ -105,6 +123,20 @@ describe("receipts and warranties", () => {
     await handleInbound(ctx.deps, text(NL, "WIS ALLES"));
     expect(ctx.store.vault.size).toBe(0);
   });
+
+  it("masks an account number that ends up in the amount", async () => {
+    const ctx = setup("2027-01-10T09:00:00Z");
+    await payingFamily(ctx, [NL]);
+    ctx.analyzer.next = {
+      kind: "receipt",
+      reply: "Bon bewaard.",
+      receipt: { shop: "Winkel", item: "lamp", purchase_date: null, amount: "NL91ABNA0417164300", warranty_until: null },
+    };
+    await handleInbound(ctx.deps, text(NL, "kassabon"));
+    ctx.wa.drain();
+    const [item] = [...ctx.store.vault.values()];
+    expect(item.amount).not.toContain("0417164300");
+  });
 });
 
 describe("family alerts", () => {
@@ -121,6 +153,17 @@ describe("family alerts", () => {
     expect(JSON.stringify(alert)).not.toContain("pas");
 
     await handleInbound(ctx.deps, text(NL, "Nog een rare sms"));
+    expect(ctx.wa.drain().some((o) => o.to === KID)).toBe(false);
+  });
+
+  it("stops when the family plan is cancelled", async () => {
+    const ctx = setup();
+    const fam = await payingFamily(ctx, [NL, KID]);
+    await handleInbound(ctx.deps, text(NL, "FAMILIE AAN"));
+    await applyPaymentEvent(ctx.deps, { type: "cancelled", familyId: fam.id }, "mollie");
+    ctx.wa.drain();
+    ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Oplichting." };
+    await handleInbound(ctx.deps, text(NL, "klik hier"));
     expect(ctx.wa.drain().some((o) => o.to === KID)).toBe(false);
   });
 
