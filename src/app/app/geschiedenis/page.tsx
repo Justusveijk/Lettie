@@ -13,6 +13,9 @@ export default async function History() {
     <>
       <h1>Eerder gevraagd</h1>
       <p className="lapp-lede">Alles wat u Lettie vroeg. Foto&apos;s bewaren we niet, de uitleg wel, zodat u die kunt teruglezen.</p>
+      <p>
+        <Link href="/app/bonnetjes">Bonnetjes en garanties</Link>
+      </p>
       {checks.length === 0 ? (
         <p className="empty">
           U heeft nog niets gevraagd. <Link href="/app">Stel uw eerste vraag</Link>.

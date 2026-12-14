@@ -8,6 +8,7 @@ import { remindFromCheckAction } from "../../actions";
 import { kindLabel, shortDate, verdictFor, whenText } from "../../_components/format";
 import { IconBell, IconCheck, IconShield, IconWarn } from "../../_components/icons";
 import { FeatureUpsell } from "../../_components/upgrade";
+import { CopyDraft } from "./copy-draft";
 import { FollowUp } from "./follow-up";
 import { ReadAloud } from "./read-aloud";
 
@@ -22,7 +23,8 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   const reminders = await deps.store.listReminders(user.id, { includeDone: true });
   const reminder = reminders.find((r) => r.checkId === check.id);
   const plan = await planView(user);
-  const thread = check.thread ?? [];
+  const draft = (check.thread ?? []).find((t) => t.role === "draft")?.text ?? null;
+  const thread = (check.thread ?? []).filter((t) => t.role !== "draft");
   const asked = thread.filter((t) => t.role === "user").length;
   const deadline = check.deadline ? whenText(check.deadline) : null;
   const verdict = verdictFor(check);
@@ -52,6 +54,13 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           {check.channel === "web"
             ? "Dit antwoord is gewist, omdat ‘Antwoorden bewaren’ uit staat. Alleen de korte samenvatting is er nog."
             : "Dit antwoord kreeg u via WhatsApp. Daar staat het nog in het gesprek met Lettie; hier bewaren we alleen de korte samenvatting."}
+        </p>
+      )}
+
+      {draft && <CopyDraft text={draft} />}
+      {check.kind === "receipt" && (
+        <p>
+          <Link href="/app/bonnetjes">Al uw bonnen en garanties bekijken</Link>
         </p>
       )}
 
@@ -110,7 +119,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
         </>
       )}
 
-      {check.reply && (asked < MAX_FOLLOW_UPS ? <FollowUp checkId={check.id} first={asked === 0} /> : (
+      {check.reply && (asked < MAX_FOLLOW_UPS ? <FollowUp checkId={check.id} first={asked === 0} kind={check.kind} /> : (
         <p className="hint">U heeft het maximum aantal vervolgvragen gesteld. Stel een nieuwe vraag op het beginscherm.</p>
       ))}
 

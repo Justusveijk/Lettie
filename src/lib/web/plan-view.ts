@@ -24,6 +24,10 @@ export function helpedText(m: MonthSummary): string {
     m.letters && `${m.letters} ${m.letters === 1 ? "brief" : "brieven"} uitgelegd`,
     m.scams && `${m.scams} verdacht${m.scams === 1 ? " bericht" : "e berichten"} gecheckt`,
     m.shops && `${m.shops} ${m.shops === 1 ? "winkel" : "winkels"} gecheckt`,
+    m.replies && `${m.replies} ${m.replies === 1 ? "brief" : "brieven"} geschreven`,
+    m.bills && `${m.bills === 1 ? "uw vaste lasten" : `${m.bills} keer uw vaste lasten`} nagekeken`,
+    m.receipts && `${m.receipts} ${m.receipts === 1 ? "bon" : "bonnen"} bewaard`,
+    m.tech && `${m.tech} keer geholpen met techniek`,
     m.questions && `${m.questions} ${m.questions === 1 ? "vraag" : "vragen"} beantwoord`,
   ].filter(Boolean) as string[];
   if (!parts.length) return "";
