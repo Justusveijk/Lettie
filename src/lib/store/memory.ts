@@ -168,6 +168,19 @@ export class InMemoryStore implements Store {
   async deleteReminder(id: string) {
     this.reminders.delete(id);
   }
+  async forgetAnswers(before: Date, userId?: string) {
+    let n = 0;
+    for (const c of this.checks.values()) {
+      const u = this.users.get(c.userId);
+      const off = userId ? c.userId === userId : u?.keepAnswers === false;
+      if (off && c.channel === "web" && new Date(c.createdAt) < before && (c.reply || c.thread?.length)) {
+        c.reply = null;
+        c.thread = [];
+        n++;
+      }
+    }
+    return n;
+  }
   async dueWebReminders(now: Date, limit: number) {
     return [...this.reminders.values()]
       .filter((r) => r.channel === "web" && !r.sentAt && !r.doneAt && new Date(r.dueAt) <= now)

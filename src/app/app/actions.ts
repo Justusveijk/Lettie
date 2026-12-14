@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
-import { addOwnReminder, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
+import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
 import { config } from "@/lib/config";
 
@@ -64,6 +64,7 @@ export async function acceptInviteAction(form: FormData) {
   const res = await redeemInvite(deps, secret, {
     consent: !!form.get("agree"),
     shareWithFamily: !!form.get("share"),
+    allowFamilyLink: !!form.get("relink"),
     existing,
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
@@ -150,11 +151,19 @@ export async function leaveFamilyAction() {
 export async function settingsAction(form: FormData) {
   const user = await requireUser();
   const name = str(form, "name").trim().slice(0, 40);
-  await getWebDeps().store.updateUser(user.id, {
+  const deps = getWebDeps();
+  const keepAnswers = form.get("welkom") ? (user.keepAnswers ?? true) : !!form.get("keep");
+  await deps.store.updateUser(user.id, {
     name: name || null,
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
+    keepAnswers,
+    ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
+  // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
+  if (!keepAnswers && user.keepAnswers !== false) {
+    await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
+  }
   redirect(form.get("welkom") ? "/app" : "/app/instellingen?opgeslagen=1");
 }
 

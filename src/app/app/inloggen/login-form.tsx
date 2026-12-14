@@ -23,8 +23,8 @@ export function LoginForm() {
         <label className="toggle">
           <input type="checkbox" name="agree" value="1" required />
           <span>
-            Ik ga akkoord met de <Link href="/voorwaarden">voorwaarden</Link> en heb de <Link href="/privacy">privacyverklaring</Link>{" "}
-            gelezen.
+            Ik ben 18 jaar of ouder, ga akkoord met de <Link href="/voorwaarden">voorwaarden</Link> en heb de{" "}
+            <Link href="/privacy">privacyverklaring</Link> gelezen.
           </span>
         </label>
         <button className="lbtn wide" type="submit" disabled={pending}>

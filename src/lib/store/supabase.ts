@@ -21,6 +21,8 @@ const userFromRow = (r: Row): User => ({
   name: (r.name as string) ?? null,
   shareWithFamily: (r.share_with_family as boolean) ?? false,
   managedByFamily: (r.managed_by_family as boolean) ?? false,
+  keepAnswers: (r.keep_answers as boolean) ?? true,
+  allowFamilyLink: (r.allow_family_link as boolean) ?? true,
 });
 
 const userToRow = (u: Partial<User>): Row => {
@@ -39,6 +41,8 @@ const userToRow = (u: Partial<User>): Row => {
     name: "name",
     shareWithFamily: "share_with_family",
     managedByFamily: "managed_by_family",
+    keepAnswers: "keep_answers",
+    allowFamilyLink: "allow_family_link",
   };
   const row = remap(u, map);
   if (row.phone === "") row.phone = null;
@@ -349,6 +353,26 @@ export class SupabaseStore implements Store {
   }
   async deleteReminder(id: string) {
     must(await this.db.from("reminders").delete().eq("id", id));
+  }
+  async forgetAnswers(before: Date, userId?: string) {
+    let ids: string[];
+    if (userId) ids = [userId];
+    else {
+      const rows = must(await this.db.from("users").select("id").eq("keep_answers", false)) as Row[];
+      ids = rows.map((r) => r.id as string);
+    }
+    if (ids.length === 0) return 0;
+    const rows = must(
+      await this.db
+        .from("checks")
+        .update({ reply: null, thread: [] })
+        .in("user_id", ids)
+        .eq("channel", "web")
+        .not("reply", "is", null)
+        .lt("created_at", before.toISOString())
+        .select("id"),
+    ) as Row[];
+    return rows.length;
   }
   async dueWebReminders(now: Date, limit: number) {
     const rows = must(

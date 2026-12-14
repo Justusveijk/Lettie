@@ -29,6 +29,25 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             antwoorden ziet niemand.
           </span>
         </label>
+        {!welkom && (
+          <label className="toggle">
+            <input type="checkbox" name="keep" value="1" defaultChecked={user.keepAnswers !== false} />
+            <span>
+              <strong>Antwoorden bewaren</strong>
+              Dan kunt u een antwoord later teruglezen en er meer over vragen. Staat dit uit, dan wissen we het antwoord na een
+              dag en houden we alleen een korte samenvatting. Uw foto&apos;s bewaren we nooit.
+            </span>
+          </label>
+        )}
+        {!welkom && user.managedByFamily && (
+          <label className="toggle">
+            <input type="checkbox" name="relink" value="1" defaultChecked={user.allowFamilyLink !== false} />
+            <span>
+              <strong>Familie mag een nieuwe inloglink voor mij maken</strong>
+              Handig als u een nieuwe telefoon heeft. Wie zo&apos;n link gebruikt, komt in uw account.
+            </span>
+          </label>
+        )}
         <label className="toggle">
           <input type="checkbox" name="reminders" value="1" defaultChecked={!user.remindersOff} />
           <span>

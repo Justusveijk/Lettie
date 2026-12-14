@@ -50,13 +50,17 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           <label className="toggle">
             <input type="checkbox" name="agree" value="1" required />
             <span>
-              Ik ga akkoord met de <Link href="/voorwaarden">voorwaarden</Link> en heb de <Link href="/privacy">privacyverklaring</Link>{" "}
-              gelezen.
+              Ik ben 18 jaar of ouder, ga akkoord met de <Link href="/voorwaarden">voorwaarden</Link> en heb de{" "}
+              <Link href="/privacy">privacyverklaring</Link> gelezen.
             </span>
           </label>
-          <p className="hint">
-            Raakt u later uw telefoon kwijt? Dan kan {from === "Uw familie" ? "uw familie" : from} een nieuwe inloglink voor u maken.
-          </p>
+          <label className="toggle">
+            <input type="checkbox" name="relink" value="1" defaultChecked />
+            <span>
+              <strong>{from} mag een nieuwe inloglink voor mij maken</strong>
+              Handig als u een nieuwe telefoon krijgt. Wie zo&apos;n link gebruikt, komt in uw account. U kunt dit later uitzetten.
+            </span>
+          </label>
           {me ? (
             <>
               <button className="lbtn wide" type="submit" name="join" value="me">

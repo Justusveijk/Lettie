@@ -120,3 +120,11 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
   }
   return sent;
 }
+
+/** People who turned "keep answers" off: answers stay readable for a day, then only the summary remains. */
+export const ANSWER_GRACE_HOURS = 24;
+
+export async function forgetOldAnswers(deps: WebDeps): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  return deps.store.forgetAnswers(new Date(now.getTime() - ANSWER_GRACE_HOURS * 3600 * 1000));
+}

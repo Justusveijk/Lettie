@@ -26,7 +26,8 @@ export default function Privacy() {
             <li>Wij bewaren een korte samenvatting per vraag (zonder BSN), eventuele herinneringen en uw telefoonnummer.</li>
             <li>
               In de Lettie-app bewaren wij ook het antwoord van Lettie en uw vervolgvragen (zonder BSN), zodat u ze kunt
-              teruglezen. Uw foto bewaren wij ook daar niet.
+              teruglezen. Uw foto bewaren wij ook daar niet. Wilt u dat niet, zet dan ‘Antwoorden bewaren’ uit: dan wissen wij
+              het antwoord na een dag.
             </li>
             <li>Uw gegevens worden niet gebruikt om AI te trainen.</li>
             <li>Stuur WIS ALLES in WhatsApp, of kies ‘Alles wissen’ in de app, en wij wissen alles direct.</li>
@@ -50,6 +51,12 @@ export default function Privacy() {
               <strong>In de Lettie-app: het antwoord en uw vervolgvragen</strong> (BSN en rekeningnummer afgeschermd): zodat u
               ze later kunt teruglezen en er meer over kunt vragen. Ook uw e-mailadres (om in te loggen en voor herinneringen) en
               uw voornaam. Grondslag: uitvoering van de overeenkomst en uw toestemming.
+            </li>
+            <li>
+              <strong>Tellingen om Lettie te verbeteren</strong>: wij tellen hoe vaak welk soort vraag wordt gesteld (brief,
+              oplichting, webwinkel, gewone vraag) en welke onderdelen van de app worden gebruikt. Dat zijn alleen aantallen,
+              zonder namen, nummers of inhoud. Uw berichten lezen wij daarvoor niet en wij gebruiken ze niet om AI te trainen.
+              Grondslag: gerechtvaardigd belang.
             </li>
             <li>
               <strong>Teller van gratis vragen en abonnement</strong>: om de dienst te kunnen leveren en te laten betalen.
@@ -98,7 +105,8 @@ export default function Privacy() {
           </p>
           <p>
             Heeft een familielid u uitgenodigd zonder e-mailadres, dan kan dat familielid een nieuwe inloglink voor u maken
-            (bijvoorbeeld als u een nieuwe telefoon heeft). Met die link komt men in uw account. Wilt u dat niet, mail ons dan.
+            (bijvoorbeeld als u een nieuwe telefoon heeft). Met die link komt men in uw account. Wilt u dat niet, zet het dan
+            uit bij Instellingen in de app.
           </p>
 
           <h2>Uw rechten</h2>

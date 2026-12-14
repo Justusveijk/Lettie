@@ -46,7 +46,9 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
         </div>
       ) : (
         <p className="empty">
-          Dit antwoord kreeg u via WhatsApp. Daar staat het nog in het gesprek met Lettie; hier bewaren we alleen de korte samenvatting.
+          {check.channel === "web"
+            ? "Dit antwoord is gewist, omdat ‘Antwoorden bewaren’ uit staat. Alleen de korte samenvatting is er nog."
+            : "Dit antwoord kreeg u via WhatsApp. Daar staat het nog in het gesprek met Lettie; hier bewaren we alleen de korte samenvatting."}
         </p>
       )}
 

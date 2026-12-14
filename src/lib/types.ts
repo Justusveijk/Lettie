@@ -39,6 +39,10 @@ export interface User {
   shareWithFamily?: boolean;
   /** Set when a family member created this account with an invite link; they can send a new sign-in link. */
   managedByFamily?: boolean;
+  /** Keep Lettie's answers so they can be re-read (default on). Off: answers are wiped after a day. */
+  keepAnswers?: boolean;
+  /** For managedByFamily accounts: family may make a new sign-in link (default on). */
+  allowFamilyLink?: boolean;
 }
 
 export type FamilyStatus = "pending" | "active" | "past_due" | "cancelled";

@@ -110,6 +110,8 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
     createdAt: t.toISOString(),
     shareWithFamily: false,
     managedByFamily: false,
+    keepAnswers: true,
+    allowFamilyLink: true,
   });
   deps.log?.("web_user_created");
   return { ok: true, user, isNew: true };
@@ -206,7 +208,7 @@ export type RedeemInviteResult = { ok: true; user: User } | { ok: false; reason:
 export async function redeemInvite(
   deps: WebDeps,
   secret: string,
-  opts: { consent: boolean; shareWithFamily: boolean; existing?: User | null },
+  opts: { consent: boolean; shareWithFamily: boolean; allowFamilyLink?: boolean; existing?: User | null },
 ): Promise<RedeemInviteResult> {
   if (!opts.consent) return { ok: false, reason: "consent" };
   const token = await usableToken(deps, secret, "invite");
@@ -237,6 +239,8 @@ export async function redeemInvite(
       createdAt: t,
       shareWithFamily: opts.shareWithFamily,
       managedByFamily: true,
+      keepAnswers: true,
+      allowFamilyLink: opts.allowFamilyLink ?? true,
     });
   }
   deps.log?.("web_invite_accepted");
@@ -246,7 +250,7 @@ export async function redeemInvite(
 /** A family member makes a fresh sign-in link for a parent who joined by invite (new phone, lost session). */
 export async function createMemberLink(deps: WebDeps, helper: User, memberId: string): Promise<string | null> {
   const member = await deps.store.getUser(memberId);
-  if (!member || !helper.familyId || member.familyId !== helper.familyId || !member.managedByFamily || member.id === helper.id) {
+  if (!member || !helper.familyId || member.familyId !== helper.familyId || !member.managedByFamily || member.allowFamilyLink === false || member.id === helper.id) {
     return null;
   }
   deps.log?.("web_member_link_created");

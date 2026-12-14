@@ -12,6 +12,8 @@ export interface MemberView {
   isMe: boolean;
   viaWhatsApp: boolean;
   managedByFamily: boolean;
+  /** Family may make a new sign-in link for this member. */
+  canRelink: boolean;
   sharing: boolean;
   reminders: Reminder[];
   warnings: Check[];
@@ -49,6 +51,7 @@ export async function familyOverview(deps: WebDeps, me: User): Promise<{ family:
       isMe,
       viaWhatsApp: !!u.phone,
       managedByFamily: !!u.managedByFamily,
+      canRelink: !!u.managedByFamily && u.allowFamilyLink !== false,
       sharing: !!u.shareWithFamily,
       reminders,
       warnings: warnings.slice(0, 5),

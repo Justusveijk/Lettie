@@ -74,6 +74,8 @@ export interface Store {
   updateReminder(id: string, patch: Partial<Reminder>): Promise<Reminder>;
   deleteReminder(id: string): Promise<void>;
   dueWebReminders(now: Date, limit: number): Promise<Reminder[]>;
+  /** Wipes kept web answers and follow-ups created before `before`, for people who turned saving off (or one person). */
+  forgetAnswers(before: Date, userId?: string): Promise<number>;
 
   createSession(session: WebSession): Promise<void>;
   getSession(id: string): Promise<WebSession | null>;

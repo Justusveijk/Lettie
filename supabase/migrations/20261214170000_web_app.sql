@@ -7,6 +7,10 @@ alter table users add column email text unique;
 alter table users add column name text;
 alter table users add column share_with_family boolean not null default false;
 alter table users add column managed_by_family boolean not null default false;
+-- "Antwoorden bewaren" setting: off = web answers are wiped after a day (maintenance job).
+alter table users add column keep_answers boolean not null default true;
+-- Family may make a new sign-in link for a member they invited (that member can turn it off).
+alter table users add column allow_family_link boolean not null default true;
 alter table users add constraint users_phone_or_email check (phone is not null or email is not null or managed_by_family);
 
 -- Web checks keep Lettie's answer (BSN/IBAN masked) so it can be re-read and asked about.
@@ -50,3 +54,16 @@ create index login_tokens_email_idx on login_tokens (email, created_at desc) whe
 
 alter table web_sessions enable row level security;
 alter table login_tokens enable row level security;
+
+-- Counts only, to see what Lettie is used for most (no names, numbers or content). Read from the SQL editor.
+create view usage_weekly with (security_invoker = true) as
+select
+  date_trunc('week', created_at)::date as week,
+  channel,
+  kind,
+  count(*) as checks,
+  count(*) filter (where jsonb_array_length(thread) > 0) as with_follow_ups,
+  count(*) filter (where deadline is not null) as with_deadline
+from checks
+group by 1, 2, 3;
+revoke all on usage_weekly from anon, authenticated;

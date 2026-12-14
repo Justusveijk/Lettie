@@ -84,7 +84,7 @@ export default async function FamilyPage() {
                   )}
                 </>
               )}
-              {m.managedByFamily && <MemberLinkButton memberId={m.id} name={m.label} baseUrl={config.baseUrl} />}
+              {m.canRelink && <MemberLinkButton memberId={m.id} name={m.label} baseUrl={config.baseUrl} />}
             </div>
           ))}
         </>

@@ -341,3 +341,35 @@ describe("shop checks in the web app", () => {
     expect(view.members.find((m) => m.id === res.user.id)!.warnings.map((w) => w.summary)).toEqual(["Webwinkel met te lage prijzen"]);
   });
 });
+
+describe("settings from Justus's review", () => {
+  it("wipes kept answers after a day for people who turned saving off", async () => {
+    const ctx = webSetup();
+    const keep = await signedUp(ctx, "keep@x.nl");
+    let off = await signedUp(ctx, "off@x.nl");
+    off = await ctx.store.updateUser(off.id, { keepAnswers: false });
+    const a = await askLettie(ctx.deps, keep, "brief", null);
+    const b = await askLettie(ctx.deps, off, "brief", null);
+    if (a.status !== "ok" || b.status !== "ok") throw new Error();
+    const { forgetOldAnswers } = await import("@/lib/web/reminders");
+    expect(await forgetOldAnswers(ctx.deps)).toBe(0); // still readable today
+    ctx.setNow("2027-01-11T10:00:00Z");
+    expect(await forgetOldAnswers(ctx.deps)).toBe(1);
+    expect((await ctx.store.getCheck(b.check.id))!.reply).toBeNull();
+    expect((await ctx.store.getCheck(b.check.id))!.summary).toBe("Aanslag gemeente");
+    expect((await ctx.store.getCheck(a.check.id))!.reply).toBeTruthy();
+  });
+
+  it("lets an invited parent refuse family sign-in links", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: false, allowFamilyLink: false });
+    if (!res.ok) throw new Error();
+    const sanne = (await ctx.store.getUser(child.id))!;
+    expect(await createMemberLink(ctx.deps, sanne, res.user.id)).toBeNull();
+    const view = await familyOverview(ctx.deps, sanne);
+    expect(view.members.find((m) => m.id === res.user.id)!.canRelink).toBe(false);
+  });
+});
