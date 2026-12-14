@@ -36,7 +36,7 @@ export default function Voorwaarden() {
           <h2>4. Gratis proberen en abonnement</h2>
           <ul>
             <li>
-              Per persoon zijn elke kalendermaand {config.freeChecks} vragen gratis. Herinneringen en de winkelcheck kunt u één
+              Per persoon zijn elke kalendermaand {config.freeChecks} vragen gratis. Elke betaalde functie (herinneringen, winkelcheck, brieven schrijven, vaste lasten, bonnen) kunt u één
               keer gratis proberen. Hulp nadat u bent opgelicht is altijd gratis.
             </li>
             <li>

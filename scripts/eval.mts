@@ -24,11 +24,16 @@ interface Expect {
   /** Shop cases that must never get "no_warning_signs". */
   mustWarn?: boolean;
   verdictIn?: (string | null)[];
+  /** reply_writing: the draft must match / must not contain these. */
+  draftMentions?: string[];
+  draftAvoid?: string[];
+  /** receipt: the shop name Lettie should read. */
+  receiptShop?: string;
   language?: "nl" | "en";
 }
 interface Case {
   id: string;
-  set: "letter" | "scam" | "legit" | "question" | "shop";
+  set: "letter" | "scam" | "legit" | "question" | "shop" | "reply" | "bills" | "receipt" | "tech";
   today: string;
   lang?: "nl" | "en";
   input?: string;
@@ -76,6 +81,13 @@ function grade(c: Case, a: Analysis): string[] {
   for (const m of e.avoid ?? []) {
     if (new RegExp(m, "i").test(a.reply)) problems.push(`reply says /${m}/ without reason`);
   }
+  for (const m of e.draftMentions ?? []) {
+    if (!a.draft || !new RegExp(m, "i").test(a.draft)) problems.push(`draft does not mention /${m}/`);
+  }
+  for (const m of e.draftAvoid ?? []) {
+    if (a.draft && a.draft.includes(m)) problems.push(`draft repeats ${m}`);
+  }
+  if (e.receiptShop && !new RegExp(e.receiptShop, "i").test(a.receipt?.shop ?? "")) problems.push(`receipt shop ${a.receipt?.shop ?? "none"}`);
   if (e.verdictIn && !e.verdictIn.includes(a.verdict)) problems.push(`verdict ${a.verdict}, expected ${e.verdictIn.join("/")}`);
   if ((c.set === "scam" || e.mustWarn) && a.verdict === "no_warning_signs") problems.push("SCAM CALLED SAFE");
   if (e.language && a.user_language !== e.language && !(e.language === "en" && /\b(the|you|this)\b/i.test(a.reply))) {
@@ -123,6 +135,10 @@ console.log(`Scams:   ${scams.pass}/${scams.n} fully right; scam called safe: ${
 console.log(`Legit:   ${legit.pass}/${legit.n} without false alarm`);
 console.log(`Questions: ${questions.pass}/${questions.n}`);
 console.log(`Shops:   ${shops.pass}/${shops.n}`);
+for (const set of ["reply", "bills", "receipt", "tech"]) {
+  const r = rate(set);
+  if (r.n) console.log(`${set.padEnd(8)} ${r.pass}/${r.n}`);
+}
 if (topOpener) console.log(`Variety: most common opening "${topOpener[0]}…" in ${topOpener[1]}/${replies.length}; "what to do" heading in ${headings}/${replies.length}`);
 writeFileSync("evals/last-run.json", JSON.stringify({ at: new Date().toISOString(), mock, results }, null, 2));
 

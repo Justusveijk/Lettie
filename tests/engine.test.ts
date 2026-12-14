@@ -123,8 +123,8 @@ describe("free checks and paywall", () => {
 describe("scam checks", () => {
   it("never sends emoji in Lettie's own texts", async () => {
     const { t } = await import("../src/lib/i18n");
-    const done = { letters: 2, scams: 1, shops: 1, questions: 1, deadlines: 1 };
-    const args: Record<string, unknown[]> = { paywall: ["https://x", 3, done, "1 januari"] };
+    const done = { letters: 2, scams: 1, shops: 1, questions: 1, replies: 1, bills: 1, receipts: 1, tech: 1, deadlines: 1 };
+    const args: Record<string, unknown[]> = { paywall: ["https://x", 3, done, "1 januari"], warrantyWhat: ["wasmachine", "Coolblue"] };
     const all = JSON.stringify([t("nl"), t("en")], (k, v) => (typeof v === "function" ? v(...(args[k] ?? [3, "x"])) : v));
     expect(all).not.toMatch(/\p{Extended_Pictographic}/u);
   });

@@ -13,10 +13,11 @@ Built and tested locally, no accounts used:
 - Claude letter explainer and three-answer scam check, BSN masking
 - Voice notes (needs a speech-to-text provider), photos, PDFs, text
 - Deadline reminders with one tap, sent by schedule as approved templates
+- Reply writing, bills check, receipts and warranty list (BONNETJES), tech help, Belgian letters, monthly overview, family alerts (FAMILIE AAN)
 - Pay-for-a-parent: web checkout, START link and printable QR card
 - Online cancellation (OPZEGGEN), WIS ALLES, STOP, language switch, kill switch
 - Dutch landing page, English page for the US, privacy and terms drafts
-- 4 WhatsApp templates ready to submit, Supabase schema, CI, eval set of 22 cases, simulator
+- 8 WhatsApp templates ready to submit (reminder, payment done, monthly overview, family alert; NL and EN), Supabase schema, CI, eval set of 39 cases, simulator
 
 ## Accounts to environment variables
 
@@ -46,7 +47,7 @@ Most of the "Claude builds" column in the plan doc is already done (reminders, p
 | Sat 19 Dec | Business SIM. Newsletter account. Ask dad for 10 beta testers. | Newsletter sign-up page (separate thread). |
 | Mon 21 Dec | Link bank to Mollie. Book the lawyer. Hand over 20 real letters, names blacked out. | Letters into `evals/photos/` with expected answers; eval run; prompt fixes. Mollie **test key**: full test payment with the iDEAL test bank. Voice notes on once an STT provider is picked. |
 | Tue 22 Dec | Add the real number in WhatsApp Manager, request display name "Lettie". Read the legal drafts. | Apply your edits to `/privacy` and `/voorwaarden`. |
-| Wed 23 Dec | **Submit the 4 templates** (or say OK and Claude runs `npm run whatsapp:setup -- templates`). Accept the processor agreements. | Letter set at 50; eval at 90%+. `npm run whatsapp:setup -- status` until approved. |
+| Wed 23 Dec | **Submit the 8 templates** (or say OK and Claude runs `npm run whatsapp:setup -- templates`). Accept the processor agreements. | Letter set at 50; eval at 90%+. `npm run whatsapp:setup -- status` until approved. |
 | 24–27 Dec | Christmas. Optional: try Lettie on the test number. | Prompt fixes; CI reruns the eval on every prompt change. |
 | Mon 28 Dec | Payment method in Meta. Open Stripe. | Stripe test checkout on `/en`. |
 | Tue 29 Dec | **Decide 3 or 5 free checks.** Approve the chat texts in `src/lib/i18n.ts`. | Set `LETTIE_FREE_CHECKS` and redeploy; landing page and chat wording follow. |

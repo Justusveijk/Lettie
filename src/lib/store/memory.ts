@@ -1,5 +1,5 @@
 import { stripContent } from "../privacy";
-import type { Check, Family, InboundMessage, Reminder, User } from "../types";
+import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 interface InboundRow {
@@ -15,6 +15,7 @@ export class InMemoryStore implements Store {
   families = new Map<string, Family>();
   checks = new Map<string, Check>();
   reminders = new Map<string, Reminder>();
+  vault = new Map<string, VaultItem>();
   sessions = new Map<string, WebSession>();
   loginTokens = new Map<string, LoginToken>();
   limits = new Map<string, { count: number; start: number; windowMs: number }>();
@@ -75,6 +76,7 @@ export class InMemoryStore implements Store {
     this.users.delete(userId);
     for (const [id, c] of this.checks) if (c.userId === userId) this.checks.delete(id);
     for (const [id, r] of this.reminders) if (r.userId === userId) this.reminders.delete(id);
+    for (const [id, v] of this.vault) if (v.userId === userId) this.vault.delete(id);
     for (const [id, s] of this.sessions) if (s.userId === userId) this.sessions.delete(id);
     for (const [id, t] of this.loginTokens) if (t.userId === userId || t.createdBy === userId) this.loginTokens.delete(id);
     if (user?.email) for (const [id, t] of this.loginTokens) if (t.email === user.email) this.loginTokens.delete(id);
@@ -115,6 +117,16 @@ export class InMemoryStore implements Store {
     return this.checks.get(id) ?? null;
   }
 
+  async createVaultItem(item: VaultItem) {
+    this.vault.set(item.id, { ...item });
+    return { ...item };
+  }
+  async listVaultItems(userId: string) {
+    return [...this.vault.values()].filter((v) => v.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((v) => ({ ...v }));
+  }
+  async activeFamilyIds() {
+    return [...this.families.values()].filter((f) => f.status === "active" || f.status === "past_due").map((f) => f.id);
+  }
   async createReminder(reminder: Reminder) {
     this.reminders.set(reminder.id, { ...reminder });
     return { ...reminder };

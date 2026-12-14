@@ -7,7 +7,14 @@
       {
         "type": "BODY",
         "text": "Hallo, dit is Lettie met de herinnering die u vroeg: {{1}}. Dat moet uiterlijk {{2}} geregeld zijn.\n\nVragen over de brief? Stuur mij gerust een bericht. Geen herinneringen meer? Stuur STOP.",
-        "example": { "body_text": [["aanslag gemeentebelasting betalen", "maandag 1 februari"]] }
+        "example": {
+          "body_text": [
+            [
+              "aanslag gemeentebelasting betalen",
+              "maandag 1 februari"
+            ]
+          ]
+        }
       }
     ]
   },
@@ -19,7 +26,14 @@
       {
         "type": "BODY",
         "text": "Hi, it's Lettie with the reminder you asked for: {{1}}. This needs to be done by {{2}}.\n\nQuestions about the letter? Just send me a message. No more reminders? Send STOP.",
-        "example": { "body_text": [["pay the council tax bill", "Monday 1 February"]] }
+        "example": {
+          "body_text": [
+            [
+              "pay the council tax bill",
+              "Monday 1 February"
+            ]
+          ]
+        }
       }
     ]
   },
@@ -42,6 +56,80 @@
       {
         "type": "BODY",
         "text": "Your payment for Lettie went through. Your family plan is active: you can now send as many letters and messages as you like. To cancel at any time, send CANCEL."
+      }
+    ]
+  },
+  {
+    "name": "lettie_maandoverzicht_nl",
+    "language": "nl",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hallo, dit is uw maandoverzicht van Lettie. Vorige maand: {{1}}. Nog te doen: {{2}}.\n\nStuur gerust een foto als u weer iets krijgt. Geen overzicht meer? Stuur STOP.",
+        "example": {
+          "body_text": [
+            [
+              "2 brieven uitgelegd en 1 verdacht bericht gecheckt",
+              "aanslag gemeentebelasting betalen vóór 28 februari"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "lettie_monthly_overview_en",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hello, this is your monthly overview from Lettie. Last month: {{1}}. Still to do: {{2}}.\n\nSend a photo any time something new arrives. No more overviews? Send STOP.",
+        "example": {
+          "body_text": [
+            [
+              "explained 2 letters and checked 1 suspicious message",
+              "pay the council tax bill by 28 February"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "lettie_familie_alarm_nl",
+    "language": "nl",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hallo, dit is Lettie. {{1}} kreeg een bericht met tekenen van oplichting en vroeg mij mee te kijken. Ik heb uitgelegd wat te doen. Misschien fijn om even te bellen.\n\n{{1}} heeft zelf gekozen om dit met de familie te delen. Wat er in het bericht stond, deel ik niet.",
+        "example": {
+          "body_text": [
+            [
+              "Mam"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "lettie_family_alert_en",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hello, this is Lettie. {{1}} received a message with scam signs and asked me to take a look. I explained what to do. It might be nice to give them a call.\n\n{{1}} chose to share this with family. I don't share what the message said.",
+        "example": {
+          "body_text": [
+            [
+              "Mum"
+            ]
+          ]
+        }
       }
     ]
   }

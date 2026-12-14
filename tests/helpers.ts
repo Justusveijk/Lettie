@@ -20,6 +20,8 @@ export class ScriptedAnalyzer implements Analyzer {
       summary: "Aanslag gemeente",
       deadline: null,
       shop: null,
+      draft: null,
+      receipt: null,
       ...this.next,
     };
   }

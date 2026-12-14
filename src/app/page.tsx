@@ -61,8 +61,8 @@ export default function Home() {
               <div>
                 <h3>Brieven uitleggen</h3>
                 <p>
-                  Van de Belastingdienst, de gemeente, het CJIB, uw zorgverzekeraar of de energiemaatschappij. Wat staat er,
-                  wat moet u doen, en vóór wanneer.
+                  Van de Belastingdienst, de gemeente, het CJIB, uw zorgverzekeraar of de energiemaatschappij, en in
+                  Vlaanderen van de FOD Financiën of uw ziekenfonds. Wat staat er, wat moet u doen, en vóór wanneer.
                 </p>
               </div>
               <div>
@@ -76,7 +76,36 @@ export default function Home() {
                 <h3>Op tijd herinnerd worden</h3>
                 <p>
                   Staat er een datum in de brief? Met één tik krijgt u een paar dagen van tevoren een herinnering via
-                  WhatsApp.
+                  WhatsApp. Elke maand krijgt u een kort overzicht.
+                </p>
+              </div>
+              <div>
+                <h3>Brieven laten schrijven</h3>
+                <p>Een antwoord, een bezwaar of een opzegbrief: Lettie schrijft het, u vult uw naam in en verstuurt het.</p>
+              </div>
+              <div>
+                <h3>Vaste lasten nakijken</h3>
+                <p>
+                  Stuur een bankafschrift of rekening. Lettie zet op een rij wat u elke maand betaalt en wat u kunt opzeggen.
+                </p>
+              </div>
+              <div>
+                <h3>Webwinkels checken</h3>
+                <p>Een aanbieding op Instagram of Facebook? Lettie zoekt uit wat andere kopers zeggen en hoe oud de winkel is.</p>
+              </div>
+              <div>
+                <h3>Bonnen en garanties</h3>
+                <p>Stuur een kassabon: Lettie bewaart de gegevens en waarschuwt u voordat de garantie afloopt.</p>
+              </div>
+              <div>
+                <h3>Hulp met uw telefoon</h3>
+                <p>Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm en krijg het stap voor stap uitgelegd.</p>
+              </div>
+              <div>
+                <h3>Familie op de hoogte</h3>
+                <p>
+                  Als u dat wilt, krijgt uw familie een seintje als u een oplichtingsbericht kreeg. Wat erin stond, blijft van
+                  u.
                 </p>
               </div>
             </div>
@@ -120,8 +149,8 @@ export default function Home() {
             <div>
               <h2>Eén prijs voor het hele gezin</h2>
               <p>
-                Gratis krijgt u elke maand {free} vragen, en hulp als u al bent opgelicht is altijd gratis. Herinneringen en de
-                winkelcheck mag u één keer gratis proberen. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
+                Gratis krijgt u elke maand {free} vragen, en hulp als u al bent opgelicht is altijd gratis. Elke betaalde functie (herinneringen,
+                winkelcheck, brieven schrijven, vaste lasten, bonnen) mag u één keer gratis proberen. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
                 het ook voor u regelen: zij betalen, u krijgt een linkje of een kaartje met een QR-code, en u stuurt één
                 berichtje om te beginnen.
               </p>
@@ -136,6 +165,9 @@ export default function Home() {
                 <li>Onbeperkt brieven, berichten en vragen</li>
                 <li>Herinneringen voor betaaldata</li>
                 <li>Webwinkels en aanbiedingen laten checken</li>
+                <li>Antwoorden, bezwaren en opzegbrieven schrijven</li>
+                <li>Vaste lasten, bonnen en garanties</li>
+                <li>Maandoverzicht en seintje aan de familie</li>
                 <li>Tot 6 telefoonnummers in één gezin</li>
                 <li>Betalen met iDEAL, daarna automatische incasso</li>
               </ul>

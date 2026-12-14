@@ -25,6 +25,14 @@ export default function Privacy() {
             <li>Foto’s, PDF’s en spraakberichten bewaren wij niet. Wij halen ze op bij WhatsApp, lezen ze en gooien ze weg.</li>
             <li>Wij bewaren een korte samenvatting per vraag (zonder BSN), eventuele herinneringen en uw telefoonnummer.</li>
             <li>
+              Stuurt u een kassabon of garantiebewijs om te bewaren, dan bewaren wij alleen de winkel, het product, de datum, het
+              bedrag en de garantiedatum, niet de foto. Met WIS ALLES is dit ook weg.
+            </li>
+            <li>
+              Zet u FAMILIE AAN, dan krijgen de anderen in uw gezinsabonnement een kort seintje als u een bericht met tekenen
+              van oplichting stuurde. Wat erin stond, delen wij niet. Met FAMILIE UIT stopt dit.
+            </li>
+            <li>
               In de Lettie-app bewaren wij ook het antwoord van Lettie en uw vervolgvragen (zonder BSN), zodat u ze kunt
               teruglezen. Uw foto bewaren wij ook daar niet. Wilt u dat niet, zet dan ‘Antwoorden bewaren’ uit: dan wissen wij
               het antwoord na een dag.
