@@ -161,9 +161,13 @@ export async function askLettie(
   const upgradeLink = `${config.baseUrl}/app/abonnement`;
   const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
   const feature = paidKind[analysis.kind as keyof typeof paidKind];
-  const featureUse = feature ? await claimFeature(deps.store, user, feature, paying) : "paid";
+  // Only claim the try when there is a result: a reply without a draft (Lettie asks for details first)
+  // or a receipt she couldn't read doesn't use it up, and doesn't cost a free question either.
+  const hasResult =
+    analysis.kind === "reply_writing" ? !!analysis.draft?.trim() : analysis.kind === "receipt" ? !!analysis.receipt : true;
+  const featureUse = feature && hasResult ? await claimFeature(deps.store, user, feature, paying) : "paid";
   let draft: string | null = null;
-  let counts = analysis.kind !== "other";
+  let counts = analysis.kind !== "other" && (!feature || hasResult);
   if (featureUse === "no") {
     counts = false;
     reply =
@@ -186,7 +190,8 @@ export async function askLettie(
   const check = await deps.store.createCheck({
     id: checkId,
     userId: user.id,
-    kind: analysis.kind,
+    // A teaser is not work done: saved as "other", so "what Lettie did this month" doesn't count it.
+    kind: featureUse === "no" ? "other" : analysis.kind,
     verdict,
     summary: redact(analysis.summary).slice(0, 200),
     deadline: deadline?.date ?? null,

@@ -474,6 +474,18 @@ describe("launch features in the app", () => {
     expect(second.check.thread ?? []).toHaveLength(0);
     expect(second.check.reply).toContain("/app/abonnement");
     expect((await ctx.store.getUser(user.id))!.freeUsed).toBe(before.freeUsed);
+    expect(second.check.kind).toBe("other");
+  });
+
+  it("doesn't use the free try when Lettie first asks for details", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Aan wie wilt u schrijven?", draft: null };
+    await askLettie(ctx.deps, user, "schrijf een brief", null);
+    expect((await ctx.store.getUser(user.id))!.freeUsed).toBe(0);
+    ctx.analyzer.next = { kind: "reply_writing", reply: "Hier is uw brief.", draft: "Beste gemeente," };
+    const res = await askLettie(ctx.deps, (await ctx.store.getUser(user.id))!, "aan de gemeente, over de parkeerboete", null);
+    expect(res.status === "ok" && res.check.thread?.[0]?.text).toBe("Beste gemeente,");
   });
 
   it("keeps a receipt (not the photo) with a web warranty reminder", async () => {
