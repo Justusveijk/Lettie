@@ -49,6 +49,8 @@ describe("reply writing", () => {
     const second = bodies(ctx.wa.drain());
     expect(second).toHaveLength(1);
     expect(second[0]).toContain("Deze vraag telt niet mee");
+    const kinds = [...ctx.store.checks.values()].map((c) => c.kind);
+    expect(kinds).toEqual(["reply_writing", "other"]);
     // the teaser gave the free question back: one used so far
     expect((await ctx.store.getUserByPhone(NL))!.freeUsed).toBe(1);
   });

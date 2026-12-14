@@ -365,6 +365,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const featureUse = feature ? await claimFeature(store, user, feature, paying) : "paid";
   let draft: string | null = null;
   if (featureUse === "no") {
+    // Only the teaser went out, so the monthly summary shouldn't count this as work done.
+    await store.updateCheck(check.id, { kind: "other" });
     await refundFree();
     if (counts) user = await store.updateUser(user.id, { freeUsed: Math.max(0, freeCount - 1) });
     const link = paymentLink(user, now);
