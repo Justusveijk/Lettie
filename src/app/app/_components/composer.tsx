@@ -280,7 +280,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       {sending && (
         <div className="thinking" role="status" aria-live="polite">
           <span className="spinner" />
-          <span>Lettie leest mee. Dit duurt meestal 10 tot 30 seconden.</span>
+          <span>Lettie leest mee. Dit duurt meestal 10 tot 30 seconden, bij een webwinkel soms wat langer.</span>
         </div>
       )}
     </div>

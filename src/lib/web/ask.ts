@@ -90,7 +90,7 @@ export async function askLettie(deps: WebDeps, user: User, rawText: string, uplo
     id: newId(),
     userId: user.id,
     kind: analysis.kind,
-    verdict: analysis.kind === "scam_check" ? (analysis.verdict ?? "be_careful") : null,
+    verdict: analysis.kind === "scam_check" || analysis.kind === "shop_check" ? (analysis.verdict ?? "be_careful") : null,
     summary: redact(analysis.summary).slice(0, 200),
     deadline: deadline?.date ?? null,
     deadlineWhat: deadline ? redact(deadline.what).slice(0, 120) : null,

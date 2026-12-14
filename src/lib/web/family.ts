@@ -40,7 +40,7 @@ export async function familyOverview(deps: WebDeps, me: User): Promise<{ family:
     const reminders = visible ? (await deps.store.listReminders(u.id)).slice(0, 5) : [];
     const warnings = visible
       ? (await deps.store.listChecks(u.id, 30)).filter(
-          (c) => c.kind === "scam_check" && c.verdict !== "no_warning_signs" && c.createdAt >= since,
+          (c) => (c.kind === "scam_check" || c.kind === "shop_check") && c.verdict !== "no_warning_signs" && c.createdAt >= since,
         )
       : [];
     members.push({

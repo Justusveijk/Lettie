@@ -5,7 +5,7 @@ import { getWebDeps } from "@/lib/web/deps";
 import { familyOverview } from "@/lib/web/family";
 import { requireUser } from "@/lib/web/session";
 import { leaveFamilyAction } from "../actions";
-import { shortDate, verdictText, whenText } from "../_components/format";
+import { shortDate, verdictFor, whenText } from "../_components/format";
 import { KindBadge } from "../_components/kind-badge";
 import { InviteForm, MemberLinkButton } from "./forms";
 
@@ -72,7 +72,7 @@ export default async function FamilyPage() {
                           <div className="row">
                             <KindBadge check={c} />
                             <span className="main">
-                              <span className="title">{c.verdict ? verdictText[c.verdict] : "Waarschuwing"}</span>
+                              <span className="title">{verdictFor(c) ?? "Waarschuwing"}</span>
                               <span className="meta">
                                 {c.summary} · {shortDate(c.createdAt)}
                               </span>

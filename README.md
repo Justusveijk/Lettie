@@ -17,10 +17,23 @@ npm run dev
 
 Without keys, every outside service has a stand-in: in-memory database, fake WhatsApp, rough keyword "AI", fake checkout. Add `ANTHROPIC_API_KEY` to `.env.local` and the simulator uses the real Claude. See `.env.example` for every setting.
 
+## The web app (/app)
+
+An installable app (PWA) for the parent and the family member who pays, with more room than a chat:
+
+- **Ask**: a photo, up to 5 pages of one letter, or a PDF, together with your own words; or speak the question (it becomes text you can check before sending). Same AI, free-check counter and paywall as WhatsApp.
+- **Answers** are kept (BSN/IBAN masked, never the photo) so they can be re-read, read aloud, and asked about ("What if I can't pay on time?").
+- **Reminders** from a letter's deadline or typed in, mailed when due; tick off when done.
+- **Family**: invite a parent by link (no email needed for them), make a new sign-in link if they change phones, and see a member's reminders and scam/shop warnings only if that member allows it. Letters and answers are never shown to family.
+- **Subscription** through the same Mollie flow; cancel through the existing /opzeggen page.
+- Sign-in is a 6-digit code by email (Resend). In local test mode the code is shown on screen.
+
+Code: `src/app/app/**` (screens), `src/app/api/app/**` (ask, follow-up, voice, checkout), `src/lib/web/**` (sign-in, asking, reminders, family, email). Schema: `supabase/migrations/20261214170000_web_app.sql`. Locally: http://localhost:3000/app.
+
 ## Checks
 
 ```bash
-npm test               # 36 tests: consent, paywall, reminders, START links, payments, deletion, webhooks
+npm test               # consent, paywall, reminders, START links, payments, deletion, webhooks, web app
 npm run typecheck
 npm run lint
 npm run eval           # launch gate on real Claude: >= 95% letters right, no scam called safe

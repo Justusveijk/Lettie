@@ -325,3 +325,19 @@ describe("store", () => {
     expect(store.users.size).toBe(0);
   });
 });
+
+describe("shop checks in the web app", () => {
+  it("keeps the verdict and shows risky shops to sharing family", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const inv = await createInvite(ctx.deps, child, "Pap");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true });
+    if (!res.ok) throw new Error();
+    ctx.analyzer.next = { kind: "shop_check", verdict: "scam_signs", summary: "Webwinkel met te lage prijzen" };
+    const ask = await askLettie(ctx.deps, res.user, "is deze winkel te vertrouwen?", null);
+    expect(ask.status === "ok" && ask.check.verdict).toBe("scam_signs");
+    const view = await familyOverview(ctx.deps, (await ctx.store.getUser(child.id))!);
+    expect(view.members.find((m) => m.id === res.user.id)!.warnings.map((w) => w.summary)).toEqual(["Webwinkel met te lage prijzen"]);
+  });
+});

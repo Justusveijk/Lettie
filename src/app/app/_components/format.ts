@@ -19,10 +19,22 @@ export function shortDate(iso: string): string {
 }
 
 export function kindLabel(c: Pick<Check, "kind" | "verdict">): string {
+  if (c.kind === "shop_check") return "Winkel of aanbieding";
   if (c.kind === "scam_check") {
     return c.verdict === "scam_signs" ? "Oplichting" : c.verdict === "no_warning_signs" ? "Geen waarschuwingstekens" : "Voorzichtig";
   }
   return c.kind === "letter" ? "Brief" : c.kind === "question" ? "Vraag" : "Overig";
+}
+
+export const shopVerdictText = {
+  scam_signs: "Niet bestellen: tekenen van een nepwinkel",
+  be_careful: "Wees voorzichtig met deze winkel",
+  no_warning_signs: "Geen waarschuwingstekens gevonden",
+} as const;
+
+export function verdictFor(c: Pick<Check, "kind" | "verdict">): string | null {
+  if (!c.verdict) return null;
+  return c.kind === "shop_check" ? shopVerdictText[c.verdict] : verdictText[c.verdict];
 }
 
 export const verdictText = {

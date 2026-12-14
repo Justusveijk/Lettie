@@ -4,7 +4,7 @@ import { MAX_FOLLOW_UPS } from "@/lib/web/ask";
 import { getWebDeps } from "@/lib/web/deps";
 import { requireUser } from "@/lib/web/session";
 import { remindFromCheckAction } from "../../actions";
-import { kindLabel, shortDate, verdictText, whenText } from "../../_components/format";
+import { kindLabel, shortDate, verdictFor, whenText } from "../../_components/format";
 import { IconBell, IconCheck, IconShield, IconWarn } from "../../_components/icons";
 import { FollowUp } from "./follow-up";
 import { ReadAloud } from "./read-aloud";
@@ -22,7 +22,8 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   const thread = check.thread ?? [];
   const asked = thread.filter((t) => t.role === "user").length;
   const deadline = check.deadline ? whenText(check.deadline) : null;
-  const readText = [check.verdict ? verdictText[check.verdict] : "", check.reply ?? "", ...thread.map((t) => t.text)].join("\n\n");
+  const verdict = verdictFor(check);
+  const readText = [verdict ?? "", check.reply ?? "", ...thread.map((t) => t.text)].join("\n\n");
 
   return (
     <>
@@ -34,7 +35,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
       {check.verdict && (
         <div className={`verdict ${check.verdict}`} role="status">
           {check.verdict === "no_warning_signs" ? <IconShield /> : <IconWarn />}
-          {verdictText[check.verdict]}
+          {verdict}
         </div>
       )}
 
@@ -49,7 +50,10 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
         </p>
       )}
 
-      {check.verdict && check.verdict !== "no_warning_signs" && (
+      {check.kind === "shop_check" && check.verdict && check.verdict !== "no_warning_signs" && (
+        <p className="notice">Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.</p>
+      )}
+      {check.kind === "scam_check" && check.verdict && check.verdict !== "no_warning_signs" && (
         <p className="notice">
           Twijfelt u? Bel het bedrijf zelf, op het nummer van uw pas of afschrift. Nooit het nummer uit het bericht. Al betaald of
           gegevens gegeven? Bel meteen uw bank.
