@@ -227,7 +227,7 @@ async function keepReceipt(
     shop: redact(r.shop).slice(0, 80),
     item: redact(r.item).slice(0, 120),
     purchaseDate,
-    amount: r.amount ? r.amount.slice(0, 30) : null,
+    amount: r.amount ? redact(r.amount).slice(0, 30) : null,
     warrantyUntil,
     createdAt: now.toISOString(),
   });
