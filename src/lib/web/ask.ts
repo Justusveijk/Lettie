@@ -177,6 +177,11 @@ export async function askLettie(
   return { status: "ok", check };
 }
 
+function strictest(a: Check["verdict"], b: Check["verdict"]): Check["verdict"] {
+  const rank = { scam_signs: 3, be_careful: 2, no_warning_signs: 1 } as const;
+  return (a ? rank[a] : 0) >= (b ? rank[b] : 0) ? a : b;
+}
+
 export type FollowUpResult =
   | { status: "ok"; check: Check }
   | { status: "not_found" }
@@ -224,7 +229,8 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
   const turns: ThreadTurn[] = [
     ...thread,
     { role: "user", text: redact(question), at: now.toISOString() },
-    { role: "lettie", text: safeReply(analysis.reply, check.verdict), at: now.toISOString() },
+    // Defang if either the original answer or this follow-up is a warning.
+    { role: "lettie", text: safeReply(analysis.reply, strictest(check.verdict, analysis.kind === "scam_check" || analysis.kind === "shop_check" ? (analysis.verdict ?? "be_careful") : null)), at: now.toISOString() },
   ];
   const updated = await deps.store.updateCheck(check.id, { thread: turns });
   deps.log?.("web_followup_answered");

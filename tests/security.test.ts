@@ -6,7 +6,7 @@ import { createPendingFamily } from "@/lib/families";
 import { MollieProvider } from "@/lib/payments";
 import { signToken, verifyToken } from "@/lib/privacy";
 import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
-import { askLettie } from "@/lib/web/ask";
+import { askLettie, followUp } from "@/lib/web/ask";
 import type { WebDeps } from "@/lib/web/deps";
 import { MockEmailSender } from "@/lib/web/email";
 import { verifySignature } from "@/lib/whatsapp/client";
@@ -93,6 +93,18 @@ describe("prompt-injection guard rails", () => {
     ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Klik niet op ing-veilig.com/login." };
     await handleInbound(ctx.deps, text(NL, "Uw pas wordt geblokkeerd, klik op ing-veilig.com/login"));
     expect(bodies(ctx.wa.drain())[0]).toContain("ing-veilig[.]com");
+  });
+});
+
+describe("follow-ups", () => {
+  it("defang links when the follow-up itself is a warning", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const asked = await askLettie(ctx.deps, user, "brief", null);
+    if (asked.status !== "ok") throw new Error();
+    ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Niet klikken op nep-belasting.top." };
+    const res = await followUp(ctx.deps, user, asked.check.id, "En dit sms'je?");
+    expect(res.status === "ok" && res.check.thread?.at(-1)?.text).toContain("nep-belasting[.]top");
   });
 });
 
