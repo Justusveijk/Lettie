@@ -69,8 +69,11 @@ export type FreeGate =
   | { allowed: true; keys: string[]; count: number; source: "free" | "credit"; creditsLeft?: number }
   | { allowed: false };
 
-/** Bought questions are kept for ten years; they don't run out by time. */
-const CREDIT_LEDGER_SECONDS = 3650 * DAY;
+/**
+ * How many bought questions were used. Bought questions never expire, so this counter must never
+ * reset either: 60 years (the window is a Postgres int of seconds, which tops out at about 68).
+ */
+const CREDIT_LEDGER_SECONDS = 60 * 365 * DAY;
 const creditKey = (familyId: string) => `credits:used:${familyId}`;
 
 /** Questions from packs the family bought that are still unused. */
