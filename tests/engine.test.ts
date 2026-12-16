@@ -251,8 +251,43 @@ describe("pay for a parent", () => {
   it("caps a family at six numbers", async () => {
     const ctx = setup();
     const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
+    await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
     for (let i = 0; i < 7; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
     expect(await ctx.store.countFamilyMembers(fam.id)).toBe(6);
+  });
+
+  it("caps a family without the plan at two numbers", async () => {
+    const ctx = setup();
+    const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
+    for (let i = 0; i < 3; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
+    expect(await ctx.store.countFamilyMembers(fam.id)).toBe(2);
+    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gezinsabonnement passen er 6");
+  });
+
+  it("mails the payer the parent's link on activation, and again when the parent joins", async () => {
+    const ctx = setup();
+    const fam = await createPendingFamily(ctx.store, { email: "kind@example.com", currency: "EUR" });
+    await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
+    expect(ctx.email.outbox).toHaveLength(1);
+    expect(ctx.email.outbox[0].to).toBe("kind@example.com");
+    expect(ctx.email.outbox[0].text).toContain(`START-${fam.startCode}`);
+    expect(ctx.email.outbox[0].text).toContain("/bedankt?f=");
+    await handleInbound(ctx.deps, text(NL, `START-${fam.startCode}`));
+    expect(ctx.email.outbox).toHaveLength(2);
+    expect(ctx.email.outbox[1].text).toContain(`eindigt op ${NL.slice(-2)}`);
+    expect(ctx.email.outbox[1].text).not.toContain(NL);
+    // Sending the code again joins nobody new, so no second "joined" mail.
+    await handleInbound(ctx.deps, text(NL, `START-${fam.startCode}`));
+    expect(ctx.email.outbox).toHaveLength(2);
+  });
+
+  it("does not mail the parent link when someone already joined before paying", async () => {
+    const ctx = setup();
+    const fam = await createPendingFamily(ctx.store, { email: "kind@example.com", currency: "EUR" });
+    await handleInbound(ctx.deps, text(NL, `START-${fam.startCode}`));
+    ctx.email.outbox.length = 0;
+    await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
+    expect(ctx.email.outbox).toHaveLength(0);
   });
 
   it("rejects unknown codes", async () => {
@@ -451,5 +486,55 @@ describe("separate questions on WhatsApp", () => {
     expect(thanks[0]).toContain("3 losse vragen erbij");
     await handleInbound(ctx.deps, text(NL, "brief 2"));
     expect(bodies(ctx.wa.drain()).at(-1)).toContain("U heeft nog 2 losse vragen.");
+  });
+});
+
+describe("FAMILIE TOEVOEGEN (a parent invites a son or daughter)", () => {
+  it("makes a family and gives a forwardable message with a link that joins it", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    const KID = "31611112222";
+    await handleInbound(ctx.deps, text(NL, "Familie toevoegen"));
+    const out = bodies(ctx.wa.drain());
+    expect(out).toHaveLength(2);
+    expect(out[0]).toContain("Doorsturen");
+    const parent = await ctx.store.getUserByPhone(NL);
+    const fam = await ctx.store.getFamily(parent!.familyId!);
+    expect(fam).not.toBeNull();
+    expect(out[1]).toContain(`START-${fam!.startCode}`);
+    // The child taps the link and sends: same family, sharing the free questions.
+    await handleInbound(ctx.deps, text(KID, `START-${fam!.startCode}`));
+    expect((await ctx.store.getUserByPhone(KID))?.familyId).toBe(fam!.id);
+    expect(bodies(ctx.wa.drain()).join(" ")).toContain("hetzelfde gezin");
+  });
+
+  it("reuses the existing family and its code", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "FAMILIE TOEVOEGEN"));
+    const first = bodies(ctx.wa.drain())[1];
+    await handleInbound(ctx.deps, text(NL, "/familie uitnodigen"));
+    expect(bodies(ctx.wa.drain())[1]).toBe(first);
+  });
+
+  it("asks for the plan once an unpaid family has two people", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "FAMILIE TOEVOEGEN"));
+    const fam = (await ctx.store.getUserByPhone(NL))!.familyId!;
+    const code = (await ctx.store.getFamily(fam))!.startCode;
+    await handleInbound(ctx.deps, text("31611112222", `START-${code}`));
+    ctx.wa.drain();
+    await handleInbound(ctx.deps, text(NL, "FAMILIE TOEVOEGEN"));
+    const out = bodies(ctx.wa.drain());
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("/betalen?t=");
+  });
+
+  it("is listed in the help", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "HELP"));
+    expect(bodies(ctx.wa.drain()).join(" ")).toContain("FAMILIE TOEVOEGEN");
   });
 });

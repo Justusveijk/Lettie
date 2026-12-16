@@ -5,6 +5,7 @@ import { InMemoryStore } from "./store/memory";
 import { SupabaseStore } from "./store/supabase";
 import type { Store } from "./store/types";
 import { HttpTranscriber, MockTranscriber, type Transcriber } from "./stt";
+import { getEmailSender } from "./web/email";
 import { MetaWhatsAppClient, MockWhatsAppClient, type WhatsAppClient } from "./whatsapp/client";
 
 /**
@@ -46,7 +47,7 @@ function whatsapp(): WhatsAppClient {
 
 /** Production wiring (webhooks, cron). */
 export function getDeps(): Deps {
-  return { store: store(), wa: whatsapp(), analyzer: analyzer(), transcriber: transcriber(), log };
+  return { store: store(), wa: whatsapp(), analyzer: analyzer(), transcriber: transcriber(), log, email: getEmailSender() };
 }
 
 export function getPaymentProvider(currency: "EUR" | "USD"): PaymentProvider {

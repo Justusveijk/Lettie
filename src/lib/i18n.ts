@@ -25,7 +25,7 @@ const nl = {
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
   needConsent: "Ik lees uw bericht pas als u akkoord gaat. Tik op ‘Ja, graag’ hierboven, of stuur JA.",
   help: (free: number) =>
-    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
+    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE TOEVOEGEN – uw zoon, dochter of kleinkind erbij halen\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
   deleted:
     "Klaar. Al uw gegevens bij Lettie zijn gewist: berichten, samenvattingen en herinneringen. Stuurt u weer een bericht, dan begint u opnieuw.",
   remindersOff: "Goed, u krijgt geen herinneringen meer. Stuur HERINNERINGEN AAN om ze weer aan te zetten.",
@@ -84,6 +84,16 @@ const nl = {
   linked: "Welkom! Iemand uit uw familie heeft Lettie voor u geregeld. U kunt onbeperkt vragen stellen.",
   linkFull: "Dit gezinsabonnement is al vol (6 nummers). Vraag degene die betaalde om hulp.",
   linkUnknown: "Die code ken ik niet. Controleer de code, of stuur gewoon uw vraag.",
+  linkNeedsPlan:
+    "In dit gezin zitten al twee mensen. Met het gezinsabonnement passen er 6 in. Vraag degene die u de link stuurde om het te regelen, of stuur gewoon uw vraag.",
+  linkedFree: (free: number) =>
+    `Welkom! U zit nu in hetzelfde gezin als degene die u de link stuurde. Samen kunt u ${free} vragen gratis stellen.`,
+  familyInviteHow:
+    "Fijn dat u uw familie erbij haalt. Hieronder staat een berichtje. Houd het ingedrukt, kies Doorsturen en stuur het naar uw zoon, dochter of kleinkind. Tikken zij op de link en drukken ze op verzenden, dan zitten ze in uw gezin. De link verloopt niet.",
+  familyInviteForward: (link: string) =>
+    `Ik gebruik Lettie om brieven en vreemde berichten te laten nakijken. Wil jij er ook bij, zodat we samen kunnen kijken? Tik op deze link en druk op verzenden:\n${link}`,
+  familyInviteNeedsPlan: (link: string) =>
+    `In uw gezin zitten al twee mensen. Met het gezinsabonnement passen er 6 in. Regelen kan hier:\n${link}`,
   paymentDone: "Gelukt! Uw abonnement is actief. U kunt nu onbeperkt vragen stellen.",
   notAllowedCountry: "",
   scamLabel: {
@@ -125,7 +135,7 @@ const en: Messages = {
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
   needConsent: "I only read your message once you agree. Tap 'Yes, please' above, or send YES.",
   help: (free) =>
-    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Unsure about a web shop or an offer on Instagram or Facebook? Send a screenshot or the link: I check whether it's safe to buy there.\n• Ask me to write a reply, objection or cancellation letter.\n• Send a bank statement or bill: I list your regular payments and say what you could cancel.\n• Send a receipt or warranty card: I keep the details and warn you before the warranty ends.\n• Stuck on your phone or computer? Send a photo of the screen.\n• Ask by voice note.\n\nUseful words:\nRECEIPTS – your receipts and warranties\nFAMILY ON – let your family know about scams\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\nYour first ${free} questions are free. Need help because you've already been scammed? That's always free. Questions? Email ${config.supportEmail}.`,
+    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Unsure about a web shop or an offer on Instagram or Facebook? Send a screenshot or the link: I check whether it's safe to buy there.\n• Ask me to write a reply, objection or cancellation letter.\n• Send a bank statement or bill: I list your regular payments and say what you could cancel.\n• Send a receipt or warranty card: I keep the details and warn you before the warranty ends.\n• Stuck on your phone or computer? Send a photo of the screen.\n• Ask by voice note.\n\nUseful words:\nRECEIPTS – your receipts and warranties\nFAMILY ADD – bring your son, daughter or grandchild in\nFAMILY ON – let your family know about scams\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\nYour first ${free} questions are free. Need help because you've already been scammed? That's always free. Questions? Email ${config.supportEmail}.`,
   deleted:
     "Done. Everything Lettie had about you is erased: messages, summaries and reminders. If you write again, you start fresh.",
   remindersOff: "OK, no more reminders. Send REMINDERS ON to turn them back on.",
@@ -176,6 +186,16 @@ const en: Messages = {
   linked: "Welcome! Someone in your family set up Lettie for you. You can ask as much as you like.",
   linkFull: "This family plan is already full (6 numbers). Please ask the person who paid.",
   linkUnknown: "I don't recognise that code. Please check it, or just send your question.",
+  linkNeedsPlan:
+    "This family already has two people. The family plan fits 6. Ask the person who sent you the link to set it up, or just send your question.",
+  linkedFree: (free) =>
+    `Welcome! You're now in the same family as the person who sent you the link. Together you can ask ${free} questions for free.`,
+  familyInviteHow:
+    "Lovely that you're bringing your family in. Below is a message. Press and hold it, choose Forward and send it to your son, daughter or grandchild. When they tap the link and press send, they're in your family. The link doesn't expire.",
+  familyInviteForward: (link) =>
+    `I use Lettie to check letters and strange messages. Would you like to join, so we can look at things together? Tap this link and press send:\n${link}`,
+  familyInviteNeedsPlan: (link) =>
+    `Your family already has two people. The family plan fits 6. You can set it up here:\n${link}`,
   paymentDone: "Done! Your subscription is active. You can now ask as much as you like.",
   notAllowedCountry:
     "Hi, I'm Lettie. On WhatsApp I can only help people with a Dutch or Belgian number for now. In the US, please use the Lettie website instead.",

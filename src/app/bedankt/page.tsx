@@ -13,7 +13,9 @@ export default async function Bedankt({
 }) {
   const { f, self, pakket } = await searchParams;
   const token = verifyToken<{ f: string }>(f, "thanks");
-  const family = token ? await getDeps().store.getFamily(token.f) : null;
+  const store = getDeps().store;
+  const family = token ? await store.getFamily(token.f) : null;
+  const members = family ? await store.countFamilyMembers(family.id) : 0;
 
   return (
     <>
@@ -51,11 +53,21 @@ export default async function Bedankt({
                       bevestiging, en vanaf nu kunt u onbeperkt vragen stellen.
                     </p>
                   ) : (
-                    <StartCard family={family} lang="nl" />
+                    <>
+                      <p className={members > 0 ? "notice" : undefined}>
+                        {members === 0
+                          ? "Er is nog niemand begonnen. Zodra uw ouder de link gebruikt, ziet u dat hier en krijgt u een mail."
+                          : members === 1
+                            ? "Er is 1 persoon in uw gezin begonnen met Lettie."
+                            : `Er zijn ${members} mensen in uw gezin begonnen met Lettie.`}
+                      </p>
+                      <StartCard family={family} lang="nl" />
+                    </>
                   )}
                   <p>
                     Wilt u later meer familieleden toevoegen? Stuur hen dezelfde
-                    link. Er passen 6 nummers in één gezin.
+                    link. Er passen 6 nummers in één gezin. De link verloopt niet,
+                    en deze pagina staat ook in uw mail.
                   </p>
                 </>
               )}
