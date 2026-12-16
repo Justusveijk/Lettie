@@ -6,8 +6,12 @@ import { site } from "@/lib/site";
 
 export const metadata = { title: "Bedankt – Vraag Lettie" };
 
-export default async function Bedankt({ searchParams }: { searchParams: Promise<{ f?: string; self?: string }> }) {
-  const { f, self } = await searchParams;
+export default async function Bedankt({
+  searchParams,
+}: {
+  searchParams: Promise<{ f?: string; self?: string; pakket?: string }>;
+}) {
+  const { f, self, pakket } = await searchParams;
   const token = verifyToken<{ f: string }>(f, "thanks");
   const family = token ? await getDeps().store.getFamily(token.f) : null;
 
@@ -20,25 +24,41 @@ export default async function Bedankt({ searchParams }: { searchParams: Promise<
             <>
               <h1>Deze link werkt niet</h1>
               <p>
-                Mail ons op <a href={`mailto:${site.email}`}>{site.email}</a>, dan helpen we u verder.
+                Mail ons op <a href={`mailto:${site.email}`}>{site.email}</a>,
+                dan helpen we u verder.
               </p>
             </>
           ) : (
             <>
               <h1>Bedankt, het is geregeld</h1>
-              {family.status === "pending" && (
-                <p className="notice">We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden.</p>
-              )}
-              {self ? (
+              {pakket ? (
                 <p>
-                  U kunt terug naar WhatsApp. Lettie stuurt u een bevestiging, en vanaf nu kunt u onbeperkt vragen stellen.
+                  U kunt terug naar WhatsApp. Zodra uw bank de betaling
+                  bevestigt (meestal binnen een paar seconden), stuurt Lettie u
+                  een bericht en kunt u uw losse vragen stellen.
                 </p>
               ) : (
-                <StartCard family={family} lang="nl" />
+                <>
+                  {family.status === "pending" && (
+                    <p className="notice">
+                      We wachten nog op de bevestiging van uw bank. Dat duurt
+                      meestal een paar seconden.
+                    </p>
+                  )}
+                  {self ? (
+                    <p>
+                      U kunt terug naar WhatsApp. Lettie stuurt u een
+                      bevestiging, en vanaf nu kunt u onbeperkt vragen stellen.
+                    </p>
+                  ) : (
+                    <StartCard family={family} lang="nl" />
+                  )}
+                  <p>
+                    Wilt u later meer familieleden toevoegen? Stuur hen dezelfde
+                    link. Er passen 6 nummers in één gezin.
+                  </p>
+                </>
               )}
-              <p>
-                Wilt u later meer familieleden toevoegen? Stuur hen dezelfde link. Er passen 6 nummers in één gezin.
-              </p>
             </>
           )}
         </div>

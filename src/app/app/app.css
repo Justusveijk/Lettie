@@ -727,3 +727,31 @@
   color: var(--ink);
   resize: vertical;
 }
+
+/* pay screen: the family plan stands out, a pack of separate questions is the quiet second choice */
+.lcard.best {
+  border: 3px solid var(--ink);
+  position: relative;
+}
+.best-tag {
+  display: inline-block;
+  margin: 0 0 0.6rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--marker);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1rem;
+}
+.lcard.best .plan-price {
+  font-size: 1.3rem;
+  margin: 0 0 0.4rem;
+}
+.lcard.best .plan-price strong {
+  font-size: 2.2rem;
+}
+.lcard.pack {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--rule);
+}

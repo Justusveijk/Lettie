@@ -1,4 +1,4 @@
-import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
+import type { Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 
 /** A signed-in browser. The cookie holds a random token; only its SHA-256 hash is stored. */
 export interface WebSession {
@@ -54,6 +54,10 @@ export interface Store {
   getFamilyByProviderRef(ref: { customerId?: string; subscriptionId?: string }): Promise<Family | null>;
   createFamily(family: Family): Promise<Family>;
   updateFamily(id: string, patch: Partial<Family>): Promise<Family>;
+  /** Records a paid pack of questions once per payment id. False when this payment was already recorded. */
+  addCreditPurchase(purchase: CreditPurchase): Promise<boolean>;
+  /** All questions this family ever bought in packs. */
+  creditsBought(familyId: string): Promise<number>;
 
   createCheck(check: Check): Promise<Check>;
   getCheck(id: string): Promise<Check | null>;

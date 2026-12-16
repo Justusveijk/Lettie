@@ -24,16 +24,22 @@ export async function POST(request: Request) {
     log?.("security_rate_limited", { gate: "checkout" });
     return new Response("Too many attempts. Please try again later.", { status: 429 });
   }
-  const family = await createPendingFamily(store, { email, currency });
-  if (userToken?.u) {
-    const user = await store.getUser(userToken.u);
-    if (user) await store.updateUser(user.id, { familyId: family.id });
-  }
+  // A pack of separate questions is only for the person asking (from the chat link), and goes to
+  // their own family, so the whole family can use the questions.
+  const pack = form.get("kind") === "pack";
+  const user = userToken?.u ? await store.getUser(userToken.u) : null;
+  if (pack && !user) return new Response("Losse vragen koopt u vanuit WhatsApp of de app.", { status: 400 });
+  // Someone already in a family (invited, or with bought questions) pays for that family, so nobody
+  // is moved out of it and bought questions aren't left behind.
+  const current = user?.familyId ? await store.getFamily(user.familyId) : null;
+  const existing = current && (pack || current.status !== "active") ? current : null;
+  const family = existing ?? (await createPendingFamily(store, { email, currency }));
+  if (user && user.familyId !== family.id) await store.updateUser(user.id, { familyId: family.id });
 
   const provider = getPaymentProvider(currency);
-  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 90 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}`;
-  const back = `${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}`;
-  const { url, customerId } = await provider.createCheckout({ family, email, redirectUrl: thanks, cancelUrl: back });
+  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 90 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}${pack ? "&pakket=1" : ""}`;
+  const back = `${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}${userToken ? `?t=${encodeURIComponent(String(form.get("t")))}` : ""}`;
+  const { url, customerId } = await provider.createCheckout({ family, email, redirectUrl: thanks, cancelUrl: back, kind: pack ? "pack" : "plan" });
   if (customerId) await store.updateFamily(family.id, { providerCustomerId: customerId, provider: provider.name });
   return Response.redirect(url, 303);
 }

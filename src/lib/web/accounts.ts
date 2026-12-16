@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { config } from "../config";
 import { createPendingFamily } from "../families";
-import { freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
+import { creditsLeft, freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
 import { claimFeature, isPaying } from "../plan";
 import { newId } from "../privacy";
 import type { LoginToken } from "../store/types";
@@ -190,7 +190,8 @@ async function usableToken(deps: WebDeps, secret: string, kind: LoginToken["kind
 export async function ensureFamily(deps: WebDeps, user: User) {
   if (user.familyId) {
     const family = await deps.store.getFamily(user.familyId);
-    if (family && family.status !== "cancelled") return { user, family };
+    // A cancelled family is kept while it still has bought questions, so they aren't lost.
+    if (family && (family.status !== "cancelled" || (await creditsLeft(deps.store, family.id)) > 0)) return { user, family };
   }
   const family = await createPendingFamily(deps.store, { email: user.email ?? null, currency: "EUR" });
   const updated = await deps.store.updateUser(user.id, { familyId: family.id });

@@ -430,3 +430,26 @@ describe("long waits on WhatsApp", () => {
     expect(bodies(ctx.wa.drain())).toHaveLength(1);
   });
 });
+
+describe("separate questions on WhatsApp", () => {
+  it("says how many bought questions are left, and thanks once for the payment", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "brief 1"));
+    ctx.wa.drain();
+    await handleInbound(ctx.deps, text(NL, "brief 2"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("losse vragen");
+    const family = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
+    const user = (await ctx.store.getUserByPhone(NL))!;
+    await ctx.store.updateUser(user.id, { familyId: family.id });
+    const paid = { type: "credits" as const, familyId: family.id, paymentId: "tr_x", questions: 3, amountCents: 499 };
+    await applyPaymentEvent(ctx.deps, paid, "mollie");
+    await applyPaymentEvent(ctx.deps, paid, "mollie");
+    const thanks = bodies(ctx.wa.drain());
+    expect(thanks).toHaveLength(1);
+    expect(thanks[0]).toContain("3 losse vragen erbij");
+    await handleInbound(ctx.deps, text(NL, "brief 2"));
+    expect(bodies(ctx.wa.drain()).at(-1)).toContain("U heeft nog 2 losse vragen.");
+  });
+});

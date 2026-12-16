@@ -14,7 +14,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const familyId = url.searchParams.get("family") ?? "";
   const next = url.searchParams.get("next") ?? "/";
-  const event = { type: "activated" as const, familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}` };
+  const event =
+    url.searchParams.get("kind") === "pack"
+      ? { type: "credits" as const, familyId, paymentId: `mock_pay_${crypto.randomUUID()}`, questions: config.packQuestions, amountCents: config.packEurCents }
+      : { type: "activated" as const, familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}` };
   // Use the simulator's WhatsApp so the "payment done" message shows up in the simulator chat.
   const sim = getSimulator();
   await applyPaymentEvent({ ...getDeps(), wa: sim.wa }, event, "mock");

@@ -65,12 +65,40 @@ export async function freeUsedBefore(store: Store, who: { phone?: string; email?
   return Math.min(await store.peekLimit(key), config.freeChecks);
 }
 
-export type FreeGate = { allowed: true; keys: string[]; count: number } | { allowed: false };
+export type FreeGate =
+  | { allowed: true; keys: string[]; count: number; source: "free" | "credit"; creditsLeft?: number }
+  | { allowed: false };
+
+/**
+ * How many bought questions were used. Bought questions never expire, so this counter must never
+ * reset either: 60 years (the window is a Postgres int of seconds, which tops out at about 68).
+ */
+const CREDIT_LEDGER_SECONDS = 60 * 365 * DAY;
+const creditKey = (familyId: string) => `credits:used:${familyId}`;
+
+/** Questions from packs the family bought that are still unused. */
+export async function creditsLeft(store: Store, familyId: string | null | undefined): Promise<number> {
+  if (!familyId) return 0;
+  const bought = await store.creditsBought(familyId);
+  if (bought === 0) return 0;
+  return Math.max(0, bought - (await store.peekLimit(creditKey(familyId))));
+}
+
+/** Uses one bought question (atomic). Refund it with refundFreeCheck like a free one. */
+async function claimCredit(store: Store, familyId: string | null): Promise<FreeGate> {
+  if (!familyId) return { allowed: false };
+  const bought = await store.creditsBought(familyId);
+  if (bought === 0) return { allowed: false };
+  const key = creditKey(familyId);
+  const r = await store.hitLimit(key, CREDIT_LEDGER_SECONDS, bought);
+  return r.allowed ? { allowed: true, keys: [key], count: config.freeChecks, source: "credit", creditsLeft: bought - r.count } : { allowed: false };
+}
 
 /**
  * Claims one free check before the AI runs (atomic per ledger, so ten photos at once
  * can't all slip through). Counted on the person's ledger and, in a family, on the family's shared
- * ledger; if either is full, whatever was claimed is handed back. The monthly ledgers are the
+ * ledger; if either is full, whatever was claimed is handed back, and a bought question (pack) is
+ * used instead when the family has one. The monthly ledgers are the
  * source of truth; `user.freeUsed` only mirrors them. Refund with `refundFreeCheck(store, keys)`.
  */
 export async function claimFreeCheck(store: Store, user: User): Promise<FreeGate> {
@@ -80,12 +108,13 @@ export async function claimFreeCheck(store: Store, user: User): Promise<FreeGate
     const r = await store.hitLimit(key, FREE_LEDGER_SECONDS, config.freeChecks);
     if (!r.allowed) {
       await refundFreeCheck(store, claimed);
-      return { allowed: false };
+      // Free questions used up: a question from a pack the family bought, if there is one left.
+      return claimCredit(store, user.familyId);
     }
     claimed.push(key);
     count = Math.max(count, r.count);
   }
-  return { allowed: true, keys: claimed, count };
+  return { allowed: true, keys: claimed, count, source: "free" };
 }
 
 export async function refundFreeCheck(store: Store, keys: string[] | null | undefined): Promise<void> {

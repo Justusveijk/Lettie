@@ -50,6 +50,16 @@ export const config = {
   get priceUsdCents() {
     return num("LETTIE_PRICE_USD_CENTS", 1299);
   },
+  /** A pack of separate questions instead of the family plan (16 Dec): how many, and the price. */
+  get packQuestions() {
+    return Math.min(100, Math.max(1, num("LETTIE_PACK_QUESTIONS", 3)));
+  },
+  get packEurCents() {
+    return num("LETTIE_PACK_EUR_CENTS", 499);
+  },
+  get packUsdCents() {
+    return num("LETTIE_PACK_USD_CENTS", 599);
+  },
   get familySeats() {
     return num("LETTIE_FAMILY_SEATS", 6);
   },

@@ -1,5 +1,5 @@
 import { stripContent } from "../privacy";
-import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
+import type { Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 interface InboundRow {
@@ -13,6 +13,7 @@ export class InMemoryStore implements Store {
   inbound = new Map<string, InboundRow>();
   users = new Map<string, User>();
   families = new Map<string, Family>();
+  creditPurchases = new Map<string, CreditPurchase>();
   checks = new Map<string, Check>();
   reminders = new Map<string, Reminder>();
   vault = new Map<string, VaultItem>();
@@ -101,6 +102,14 @@ export class InMemoryStore implements Store {
   async createFamily(family: Family) {
     this.families.set(family.id, { ...family });
     return { ...family };
+  }
+  async addCreditPurchase(p: CreditPurchase) {
+    if (this.creditPurchases.has(p.paymentId)) return false;
+    this.creditPurchases.set(p.paymentId, { ...p });
+    return true;
+  }
+  async creditsBought(familyId: string) {
+    return [...this.creditPurchases.values()].filter((p) => p.familyId === familyId).reduce((n, p) => n + p.questions, 0);
   }
   async updateFamily(id: string, patch: Partial<Family>) {
     const f = this.families.get(id);

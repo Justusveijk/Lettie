@@ -606,3 +606,49 @@ describe("answers survive a dropped connection", () => {
     expect(await answerFor(ctx.deps, a, "not-a-uuid")).toBeNull();
   });
 });
+
+describe("separate questions (packs), 16 Dec", () => {
+  it("uses bought questions after the free ones, shared by the family, and adds a payment only once", async () => {
+    process.env.LETTIE_FREE_CHECKS = "1";
+    process.env.LETTIE_PACK_QUESTIONS = "2";
+    const ctx = webSetup();
+    let user = await signedUp(ctx);
+    expect((await askLettie(ctx.deps, user, "a", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, user, "b", null)).status).toBe("paywall");
+
+    const { ensureFamily } = await import("@/lib/web/accounts");
+    const { family } = await ensureFamily(ctx.deps, user);
+    const { applyPaymentEvent } = await import("@/lib/engine");
+    const paid = { type: "credits" as const, familyId: family.id, paymentId: "tr_pack1", questions: 2, amountCents: 499 };
+    await applyPaymentEvent({ ...ctx.deps, wa: ctx.wa }, paid, "mock");
+    await applyPaymentEvent({ ...ctx.deps, wa: ctx.wa }, paid, "mock"); // a retried webhook adds nothing
+    user = (await ctx.store.getUser(user.id))!;
+    expect((await entitlement(ctx.store, user)).creditsLeft).toBe(2);
+
+    expect((await askLettie(ctx.deps, user, "b", null)).status).toBe("ok");
+    expect((await entitlement(ctx.store, user)).creditsLeft).toBe(1);
+    // A failed answer gives the bought question back.
+    ctx.analyzer.fail = true;
+    expect((await askLettie(ctx.deps, user, "c", null)).status).toBe("error");
+    ctx.analyzer.fail = false;
+    expect((await entitlement(ctx.store, user)).creditsLeft).toBe(1);
+    expect((await askLettie(ctx.deps, user, "c", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, user, "d", null)).status).toBe("paywall");
+    delete process.env.LETTIE_PACK_QUESTIONS;
+  });
+});
+
+describe("bought questions don't come back by time", () => {
+  it("keeps counting used questions after ten years", async () => {
+    process.env.LETTIE_FREE_CHECKS = "0";
+    const ctx = webSetup("2027-01-10T09:00:00Z");
+    const user = await signedUp(ctx);
+    const { ensureFamily } = await import("@/lib/web/accounts");
+    const { family, user: me } = await ensureFamily(ctx.deps, user);
+    const { applyPaymentEvent } = await import("@/lib/engine");
+    await applyPaymentEvent({ ...ctx.deps, wa: ctx.wa }, { type: "credits", familyId: family.id, paymentId: "tr_1", questions: 1, amountCents: 499 }, "mock");
+    expect((await askLettie(ctx.deps, me, "a", null)).status).toBe("ok");
+    ctx.setNow("2038-01-10T09:00:00Z");
+    expect((await entitlement(ctx.store, me)).creditsLeft).toBe(0);
+  });
+});
