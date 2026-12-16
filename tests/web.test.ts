@@ -585,6 +585,17 @@ describe("answers survive a dropped connection", () => {
     expect((await entitlement(ctx.store, user)).freeUsed).toBe(1);
   });
 
+  it("finds help after a scam by request id, also when the same help was given earlier today", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    const said = "Ik heb net betaald en nu is mijn geld kwijt";
+    await askLettie(ctx.deps, user, said, null);
+    const res = await askLettie(ctx.deps, user, said, null, { requestId: rid });
+    expect(res.status === "ok" && res.check.id).toBe(answerIdFor(user.id, rid));
+    expect((await answerFor(ctx.deps, user, rid))?.id).toBe(answerIdFor(user.id, rid));
+    expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
   it("only gives the answer to the person who asked", async () => {
     const ctx = webSetup();
     const a = await signedUp(ctx, "a@example.nl");

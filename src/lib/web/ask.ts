@@ -111,7 +111,9 @@ export async function askLettie(
     const recent = (await deps.store.listChecks(user.id, 20)).find(
       (c) => c.summary === summary && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
     );
-    if (recent) return { status: "ok", check: recent };
+    // Reuse it only without a request id: with one, the browser may need to find this answer by
+    // that id after a dropped connection, so it gets its own copy (no AI, no cost).
+    if (recent && !requestId) return { status: "ok", check: recent };
     const check = await deps.store.createCheck({
       id: requestId ? answerIdFor(user.id, requestId) : newId(),
       userId: user.id,
