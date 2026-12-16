@@ -59,6 +59,15 @@ export interface Family {
   createdAt: string;
 }
 
+/** A paid pack of separate questions, shared by the family. One row per payment, so a replayed webhook adds nothing. */
+export interface CreditPurchase {
+  paymentId: string;
+  familyId: string;
+  questions: number;
+  amountCents: number;
+  createdAt: string;
+}
+
 export type ScamVerdict = "scam_signs" | "be_careful" | "no_warning_signs";
 export type CheckKind = "letter" | "scam_check" | "shop_check" | "reply_writing" | "bill_check" | "receipt" | "tech_help" | "question" | "other";
 

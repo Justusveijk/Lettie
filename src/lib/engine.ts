@@ -261,6 +261,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Claim the free check up front (atomic), so a burst of photos can't all get through.
   let freeKeys: string[] | null = null;
   let freeCount = 0;
+  /** Bought questions left after this one, when it came from a pack (null: a free question or the plan). */
+  let creditsAfter: number | null = null;
   if (!paying) {
     const gate = await claimFreeCheck(store, user);
     if (!gate.allowed) {
@@ -272,6 +274,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     }
     freeKeys = gate.keys;
     freeCount = gate.count;
+    if (gate.source === "credit") creditsAfter = gate.creditsLeft ?? 0;
   }
   const refundFree = async () => {
     await refundFreeCheck(store, freeKeys);
@@ -401,7 +404,8 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Reminders: paid, with one free try. Without it, Lettie says what the plan would do.
   const offerReminder = !!deadline && !user.remindersOff && (await canUseFeature(store, user, "reminder", paying));
   if (deadline && !user.remindersOff && !offerReminder) body += `\n\n${ml.reminderUpsell(formatDate(deadline.date, lang))}`;
-  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree}`;
+  if (counts && creditsAfter !== null && featureUse !== "no") body += `\n\n${ml.creditsLeft(creditsAfter)}`;
+  else if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
   // With a verdict, Lettie's card goes on top as a picture (caption = the answer when it fits).
   const card = check.verdict ? cardUrl(lang, verdictCard(check.kind, check.verdict)) : null;
@@ -702,6 +706,26 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
 export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provider: Family["provider"]): Promise<void> {
   if (event.type === "ignored") return;
   const { store } = deps;
+  if (event.type === "credits") {
+    const family = await store.getFamily(event.familyId);
+    if (!family) {
+      deps.log?.("payment_family_not_found", { type: event.type });
+      return;
+    }
+    const added = await store.addCreditPurchase({
+      paymentId: event.paymentId,
+      familyId: family.id,
+      questions: event.questions,
+      amountCents: event.amountCents,
+      createdAt: (deps.now?.() ?? new Date()).toISOString(),
+    });
+    // Mollie and Stripe retry webhooks: only the first one adds questions and says thank you.
+    if (added) {
+      await notifyPack(deps, family.id, event.questions);
+      deps.log?.("pack_bought", { questions: event.questions });
+    }
+    return;
+  }
   const family =
     (event.familyId ? await store.getFamily(event.familyId) : null) ??
     (await store.getFamilyByProviderRef({ customerId: event.customerId, subscriptionId: event.subscriptionId }));
@@ -723,6 +747,15 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     await store.updateFamily(family.id, { status: "past_due" });
   } else if (event.type === "cancelled") {
     await store.updateFamily(family.id, { status: "cancelled" });
+  }
+}
+
+/** "Your questions are ready", to WhatsApp members who wrote in the last 24 hours (no template needed). */
+async function notifyPack(deps: Deps, familyId: string, questions: number) {
+  const now = deps.now?.() ?? new Date();
+  for (const u of await deps.store.usersInFamily(familyId)) {
+    if (!u.phone || !u.lastInboundAt || now.getTime() - new Date(u.lastInboundAt).getTime() >= WINDOW_MS) continue;
+    await deps.wa.send({ type: "text", to: u.phone, body: t(u.lang).packDone(questions) });
   }
 }
 

@@ -16,7 +16,41 @@ export function PaidList() {
   );
 }
 
-/** The card when this month's free questions are used up. */
+/**
+ * A pack of separate questions: a quiet second choice under the family plan. It says plainly what
+ * it doesn't include, and what one question costs next to the plan, so the plan is the clear deal.
+ */
+export function PackForm({ action, token }: { action: string; token?: string }) {
+  return (
+    <form className="lcard pack" method="post" action={action}>
+      <input type="hidden" name="kind" value="pack" />
+      {token && <input type="hidden" name="t" value={token} />}
+      <h2 style={{ marginTop: 0 }}>Liever los?</h2>
+      <p>
+        <strong>
+          {config.packQuestions} losse vragen voor {site.packNl}
+        </strong>{" "}
+        ({site.packPerQuestionNl} per vraag). Eén keer betalen, geen abonnement. Ze blijven staan tot u ze gebruikt, en uw gezin
+        kan ze ook gebruiken.
+      </p>
+      <p className="hint">
+        Alleen vragen: geen herinneringen, winkelcheck, brieven schrijven of bonnetjes. Vraagt u vaker dan {Math.floor(config.priceEurCents / (config.packEurCents / config.packQuestions))} keer per maand,
+        dan is het abonnement goedkoper.
+      </p>
+      <label className="toggle">
+        <input type="checkbox" name="agree" value="1" required />
+        <span>
+          Ik ga akkoord met de <Link href="/voorwaarden">voorwaarden</Link>.
+        </span>
+      </label>
+      <button className="lbtn quiet wide" type="submit">
+        {config.packQuestions} losse vragen kopen
+      </button>
+    </form>
+  );
+}
+
+/** The card when the free questions are used up. */
 export function OutOfFreeCard({ plan }: { plan: PlanView }) {
   const helped = helpedText(plan.month);
   return (
@@ -33,7 +67,10 @@ export function OutOfFreeCard({ plan }: { plan: PlanView }) {
       <Link className="lbtn wide" href="/app/abonnement">
         Bekijk het abonnement
       </Link>
-      <p className="hint">Of vraag uw zoon, dochter of kleinkind om het voor u te regelen.</p>
+      <p className="hint">
+        Liever los? {config.packQuestions} losse vragen kosten {site.packNl}, onder <Link href="/app/abonnement">Abonnement</Link>. Of vraag uw
+        zoon, dochter of kleinkind om het voor u te regelen.
+      </p>
     </div>
   );
 }

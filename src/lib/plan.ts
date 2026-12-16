@@ -1,5 +1,5 @@
 import { config } from "./config";
-import { freeUsedSoFar, personKey } from "./limits";
+import { creditsLeft, freeUsedSoFar, personKey } from "./limits";
 import type { Store } from "./store/types";
 import { todayIn } from "./time";
 import type { Check, Family, ScamVerdict, User } from "./types";
@@ -11,6 +11,8 @@ import type { Check, Family, ScamVerdict, User } from "./types";
  *                      shared by the whole family (16 Dec): a family of 6 gets N together, not N each,
  *                      and they don't come back next month.
  *  Always free:        help after being scammed, greetings, HULP, WIS ALLES, unreadable photos.
+ *  Paid, separately:   a pack of questions (LETTIE_PACK_QUESTIONS for LETTIE_PACK_EUR_CENTS, default 3
+ *                      for €4,99), shared by the family, used once the free ones are gone. Only questions.
  *  Paid (family plan): unlimited questions, reminders, shop checks, reply writing, the bills and
  *                      subscriptions check, the receipts and warranty list, the monthly overview,
  *                      family (up to 6 people) and family alerts.
@@ -34,6 +36,8 @@ export interface Entitlement {
   freeLimit: number;
   freeUsed: number;
   freeLeft: number;
+  /** Separate questions the family bought in packs and hasn't used yet. */
+  creditsLeft: number;
   /** Paid features this person may still try once for free. Always true when paying. */
   tasteLeft: Record<PaidFeature, boolean>;
 }
@@ -61,6 +65,7 @@ export async function entitlement(store: Store, user: Who): Promise<Entitlement>
     freeLimit,
     freeUsed,
     freeLeft: paying ? freeLimit : Math.max(0, freeLimit - freeUsed),
+    creditsLeft: await creditsLeft(store, user.familyId),
     tasteLeft,
   };
 }

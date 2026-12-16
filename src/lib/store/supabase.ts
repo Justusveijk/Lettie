@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Check, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
+import type { Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
 import { stripContent } from "../privacy";
 import { UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
@@ -292,6 +292,22 @@ export class SupabaseStore implements Store {
   }
   async createFamily(family: Family) {
     return familyFromRow(must(await this.db.from("families").insert(familyToRow(family)).select().single()) as Row);
+  }
+  async addCreditPurchase(p: CreditPurchase) {
+    const rows = must(
+      await this.db
+        .from("credit_purchases")
+        .upsert(
+          { payment_id: p.paymentId, family_id: p.familyId, questions: p.questions, amount_cents: p.amountCents, created_at: p.createdAt },
+          { onConflict: "payment_id", ignoreDuplicates: true },
+        )
+        .select("payment_id"),
+    ) as Row[] | null;
+    return (rows?.length ?? 0) > 0;
+  }
+  async creditsBought(familyId: string) {
+    const rows = must(await this.db.from("credit_purchases").select("questions").eq("family_id", familyId)) as Row[] | null;
+    return (rows ?? []).reduce((n, r) => n + Number(r.questions), 0);
   }
   async updateFamily(id: string, patch: Partial<Family>) {
     return familyFromRow(

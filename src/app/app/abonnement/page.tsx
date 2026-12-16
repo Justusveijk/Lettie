@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 import { getWebDeps } from "@/lib/web/deps";
 import { helpedText, planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
-import { PaidList } from "../_components/upgrade";
+import { PackForm, PaidList } from "../_components/upgrade";
 
 export const metadata = { title: "Abonnement" };
 
@@ -14,9 +14,9 @@ function cancelTokenFor(userId: string) {
   return signToken({ u: userId, exp: Math.floor(Date.now() / 1000) + 3600 }, "cancel");
 }
 
-export default async function Subscription({ searchParams }: { searchParams: Promise<{ betaald?: string; fout?: string }> }) {
+export default async function Subscription({ searchParams }: { searchParams: Promise<{ betaald?: string; fout?: string; pakket?: string }> }) {
   const user = await requireUser();
-  const { betaald, fout } = await searchParams;
+  const { betaald, fout, pakket } = await searchParams;
   const deps = getWebDeps();
   const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
   const status = family?.status ?? null;
@@ -32,6 +32,13 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
       <h1>Abonnement</h1>
       {betaald && !active && <p className="notice">Bedankt! We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden.</p>}
       {betaald && active && <p className="ok">Bedankt, het is geregeld. Iedereen in uw gezin kan nu onbeperkt vragen stellen.</p>}
+      {pakket && (
+        <p className={plan.creditsLeft > 0 ? "ok" : "notice"}>
+          {plan.creditsLeft > 0
+            ? `Bedankt! U heeft nu ${plan.creditsLeft} losse ${plan.creditsLeft === 1 ? "vraag" : "vragen"}.`
+            : "Bedankt! We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden; ververs dan deze pagina."}
+        </p>
+      )}
 
       {active ? (
         <div className="lcard">
@@ -56,16 +63,28 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             <p>
               gratis {left === 1 ? "vraag" : "vragen"} over (van de {plan.freeLimit}{user.familyId ? ", samen met uw gezin" : ""}).
             </p>
+            {plan.creditsLeft > 0 && (
+              <p>
+                <strong>
+                  En nog {plan.creditsLeft} losse {plan.creditsLeft === 1 ? "vraag" : "vragen"}
+                </strong>{" "}
+                die u heeft gekocht.
+              </p>
+            )}
             {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
             <p className="hint">
               Gratis: de eerste {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"}, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
               hulp als u bent opgelicht.
             </p>
           </div>
-          <form className="lcard" method="post" action="/api/app/checkout">
+          <form className="lcard best" method="post" action="/api/app/checkout">
+            <p className="best-tag">Beste keuze</p>
             <h2 style={{ marginTop: 0 }}>Gezinsabonnement</h2>
+            <p className="plan-price">
+              <strong>{site.priceNl}</strong> per maand
+            </p>
             <p>
-              <strong>{site.priceNl} per maand</strong> voor uw hele gezin, tot {config.familySeats} mensen. Maandelijks opzegbaar.
+              Voor uw hele gezin, tot {config.familySeats} mensen, zo vaak als u wilt. Maandelijks opzegbaar.
             </p>
             <PaidList />
             <p className="hint">Werkt in de app én via WhatsApp.</p>
@@ -84,6 +103,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               bankgegevens niet.
             </p>
           </form>
+          <PackForm action="/api/app/checkout" />
         </>
       )}
     </>

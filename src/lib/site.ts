@@ -25,6 +25,13 @@ export const site = {
   get priceNl() {
     return eur(config.priceEurCents);
   },
+  get packNl() {
+    return eur(config.packEurCents);
+  },
+  /** "€1,66": what one question from a pack costs, to show next to the plan. */
+  get packPerQuestionNl() {
+    return eur(Math.round(config.packEurCents / config.packQuestions));
+  },
   get priceUs() {
     return `$${(config.priceUsdCents / 100).toFixed(2)}`;
   },

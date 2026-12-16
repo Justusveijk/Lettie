@@ -5,6 +5,8 @@ import type { Family } from "./types";
 
 export interface CheckoutRequest {
   family: Family;
+  /** The family plan (default), or a one-off pack of separate questions. */
+  kind?: "plan" | "pack";
   email: string | null;
   /** Where the payer lands after paying. */
   redirectUrl: string;
@@ -21,6 +23,8 @@ export type PaymentEvent =
   | { type: "activated"; familyId: string; customerId?: string; subscriptionId?: string }
   | { type: "past_due"; familyId?: string; customerId?: string; subscriptionId?: string }
   | { type: "cancelled"; familyId?: string; customerId?: string; subscriptionId?: string }
+  /** A pack of separate questions was paid. paymentId makes it count once. */
+  | { type: "credits"; familyId: string; paymentId: string; questions: number; amountCents: number }
   | { type: "ignored" };
 
 export interface PaymentProvider {
@@ -48,6 +52,20 @@ export class MollieProvider implements PaymentProvider {
   }
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
+    if (req.kind === "pack") {
+      // A one-off iDEAL payment: no customer, no mandate, nothing that charges again later.
+      const payment = await this.mollie.payments.create({
+        amount: { currency: "EUR", value: amount(config.packEurCents) },
+        description: `Lettie, ${config.packQuestions} losse vragen`,
+        redirectUrl: req.redirectUrl,
+        cancelUrl: req.cancelUrl,
+        webhookUrl: this.webhookUrl(),
+        metadata: { familyId: req.family.id, kind: "pack", questions: config.packQuestions },
+      });
+      const url = payment.getCheckoutUrl();
+      if (!url) throw new Error("Mollie gave no checkout URL");
+      return { url };
+    }
     const customerId =
       req.family.providerCustomerId ??
       (
@@ -77,7 +95,15 @@ export class MollieProvider implements PaymentProvider {
     const id = new URLSearchParams(rawBody).get("id");
     if (!id?.startsWith("tr_")) return { type: "ignored" };
     const payment = await this.mollie.payments.get(id);
-    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string };
+    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string; questions?: number };
+
+    // A pack of separate questions (one-off). Checked first: it is not part of any subscription.
+    if (meta.kind === "pack") {
+      if (payment.status !== PaymentStatus.paid || !meta.familyId) return { type: "ignored" };
+      const questions = Math.min(100, Math.max(1, Math.floor(Number(meta.questions) || config.packQuestions)));
+      const amountCents = Math.round(Number(payment.amount.value) * 100);
+      return { type: "credits", familyId: meta.familyId, paymentId: payment.id, questions, amountCents };
+    }
 
     if (payment.sequenceType === SequenceType.first) {
       if (payment.status !== PaymentStatus.paid || !meta.familyId || !payment.customerId) return { type: "ignored" };
@@ -137,6 +163,28 @@ export class StripeProvider implements PaymentProvider {
   }
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
+    if (req.kind === "pack") {
+      const session = await this.stripe.checkout.sessions.create({
+        mode: "payment",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: req.family.currency === "USD" ? "usd" : "eur",
+              unit_amount: req.family.currency === "USD" ? config.packUsdCents : config.packEurCents,
+              product_data: { name: `Lettie: ${config.packQuestions} single questions` },
+            },
+          },
+        ],
+        customer_email: req.email ?? undefined,
+        client_reference_id: req.family.id,
+        metadata: { familyId: req.family.id, kind: "pack", questions: String(config.packQuestions) },
+        success_url: req.redirectUrl,
+        cancel_url: req.cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe gave no checkout URL");
+      return { url: session.url };
+    }
     const session = await this.stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [{ price: this.priceId, quantity: 1 }],
@@ -158,6 +206,10 @@ export class StripeProvider implements PaymentProvider {
         const s = event.data.object;
         const familyId = s.metadata?.familyId ?? s.client_reference_id;
         if (!familyId || s.payment_status === "unpaid") return { type: "ignored" };
+        if (s.metadata?.kind === "pack") {
+          const questions = Math.min(100, Math.max(1, Math.floor(Number(s.metadata.questions) || config.packQuestions)));
+          return { type: "credits", familyId, paymentId: s.id, questions, amountCents: s.amount_total ?? 0 };
+        }
         return {
           type: "activated",
           familyId,
@@ -188,11 +240,14 @@ export class StripeProvider implements PaymentProvider {
 export class MockPaymentProvider implements PaymentProvider {
   name = "mock" as const;
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
-    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl });
+    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl, ...(req.kind === "pack" ? { kind: "pack" } : {}) });
     return { url: `${config.baseUrl}/api/payments/mock/complete?${params}` };
   }
   async handleWebhook(rawBody: string): Promise<PaymentEvent> {
-    const { familyId } = JSON.parse(rawBody) as { familyId: string };
+    const { familyId, kind, paymentId } = JSON.parse(rawBody) as { familyId: string; kind?: string; paymentId?: string };
+    if (kind === "pack") {
+      return { type: "credits", familyId, paymentId: paymentId ?? `mock_pay_${familyId}`, questions: config.packQuestions, amountCents: config.packEurCents };
+    }
     return { type: "activated", familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}` };
   }
   async cancel() {}

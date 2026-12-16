@@ -40,6 +40,12 @@ export default function Voorwaarden() {
               keer gratis proberen. Hulp nadat u bent opgelicht is altijd gratis.
             </li>
             <li>
+              In plaats van een abonnement kunt u ook {config.packQuestions} losse vragen kopen voor {site.packNl} (inclusief btw),
+              met één betaling. Ze gelden voor vragen, niet voor de extra&apos;s van het abonnement, en uw gezin kan ze ook gebruiken.
+              Ze vervallen niet. Ongebruikte losse vragen krijgt u binnen 14 dagen na aankoop op verzoek terugbetaald; een gebruikte
+              vraag niet, want die dienst is dan al geleverd.
+            </li>
+            <li>
               Het gezinsabonnement kost {site.priceNl} per maand (inclusief btw) en geldt voor maximaal 6 telefoonnummers.
             </li>
             <li>De eerste betaling gaat via iDEAL; daarna schrijven wij maandelijks af via automatische incasso.</li>

@@ -144,7 +144,8 @@ export async function askLettie(
     }
     freeKeys = gate.keys;
     freeCount = gate.count;
-    if (opts.ipKey && !(await withinLimit(deps.store, `free-ip:${opts.ipKey}`, 24 * 3600, config.freeWebChecksPerIpPerDay))) {
+    // The per-address cap is for free questions only; bought ones are paid for.
+    if (gate.source === "free" && opts.ipKey && !(await withinLimit(deps.store, `free-ip:${opts.ipKey}`, 24 * 3600, config.freeWebChecksPerIpPerDay))) {
       await refundFreeCheck(deps.store, freeKeys);
       deps.log?.("security_rate_limited", { gate: "free_per_ip" });
       return { status: "paywall" };
