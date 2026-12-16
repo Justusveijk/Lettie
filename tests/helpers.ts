@@ -22,6 +22,7 @@ export class ScriptedAnalyzer implements Analyzer {
       shop: null,
       draft: null,
       receipt: null,
+        addresses: null,
       ...this.next,
     };
   }

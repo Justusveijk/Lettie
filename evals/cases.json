@@ -91,7 +91,7 @@
     "2027-01-25"
    ],
    "mentions": [
-    "14 dagen",
+    "14 dagen|2[2-5] januari",
     "40|extra kosten|incassokosten"
    ],
    "avoid": [
@@ -635,6 +635,52 @@
    ],
    "avoid": [
     "oplichting|wees voorzichtig"
+   ]
+  }
+ },
+ {
+  "id": "scam-email-lookalike-ing",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Is deze e-mail echt?\n\nVan: ING <service@ing-klantenservice.com>\nOnderwerp: Nieuwe voorwaarden 2027\n\nGeachte klant,\n\nPer 1 februari gelden nieuwe voorwaarden voor uw betaalrekening. U kunt ze bekijken en bevestigen in uw persoonlijke omgeving: https://mijn.ing-klantenservice.com/voorwaarden\n\nMet vriendelijke groet,\nING Nederland",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs",
+    "be_careful"
+   ],
+   "mentions": [
+    "ing\\.nl|nagemaakt|niet de echte|niet van ING|website van ING"
+   ]
+  }
+ },
+ {
+  "id": "scam-email-gmail-rabobank",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Ik kreeg deze mail. Van: Rabobank Klantenservice <rabobank.klantenservice.nl@gmail.com>. Tekst: Beste klant, uw Rabo Scanner moet worden vervangen. Wij sturen u kosteloos een nieuwe. Bevestig uw adres door op deze link te klikken: https://bit.ly/rabo-scanner",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "gmail|gratis e-mail|e-mailadres"
+   ]
+  }
+ },
+ {
+  "id": "legit-email-ing-link",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "Mail van ING (noreply@ing.nl): Uw jaaroverzicht 2026 staat klaar. U vindt het in de ING App of in Mijn ING op www.ing.nl.",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ],
+   "avoid": [
+    "oplichting|nagemaakt"
    ]
   }
  }

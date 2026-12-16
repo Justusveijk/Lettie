@@ -55,9 +55,16 @@ switch on himself, and what is left on purpose.
     a short list of trusted help sites (Fraudehelpdesk, politie.nl, Juridisch Loket, …).
   - A shop whose website is less than 6 months old is never "no warning signs", however
     convincing its reviews or its own pages are.
-- No URL from a user is ever fetched by our server (no SSRF). The shop check only calls
-  rdap.org with a domain name that passed a strict `[a-z0-9.-]` check; the web search runs
-  on Anthropic's side.
+  - The web address check (scam checks and letters): a link on Quad9's threat list is always
+    "scam signs"; a lookalike of a bank, government or parcel site, a "bank" writing from a
+    Gmail address, a raw IP address, letters from another alphabet, or a site under 6 months
+    old is at least "be careful". A letter with such a link becomes a scam check.
+- No URL from a user is ever fetched or opened by our server (no SSRF, and no "this victim
+  clicked" signal to the scammer). Shortened links are reported as hiding their destination.
+  The shop and address checks only send a bare domain name that passed a strict
+  `[a-z0-9.-]` check, never a path or query, to rdap.org (registration date) and to Quad9's
+  DNS-over-HTTPS (dns9 filtered vs dns10 unfiltered; Swiss non-profit, free, no account).
+  Official domains of known brands are not looked up. The web search runs on Anthropic's side.
 
 **Data minimisation and retention**
 - Photos, PDFs and voice are never stored. BSN and IBAN are masked in everything kept.
