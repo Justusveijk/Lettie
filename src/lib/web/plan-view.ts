@@ -1,12 +1,9 @@
 import { cache } from "react";
-import { formatDate } from "../i18n";
 import { entitlement, monthSummary, type Entitlement, type MonthSummary } from "../plan";
 import type { User } from "../types";
 import { getWebDeps } from "./deps";
 
 export interface PlanView extends Entitlement {
-  /** "vrijdag 1 januari": when the free questions come back. */
-  resetsOnText: string;
   month: MonthSummary;
 }
 
@@ -14,8 +11,8 @@ export interface PlanView extends Entitlement {
 export const planView = cache(async (user: User): Promise<PlanView> => {
   const deps = getWebDeps();
   const now = deps.now?.() ?? new Date();
-  const [ent, month] = await Promise.all([entitlement(deps.store, user, now), monthSummary(deps.store, user.id, now)]);
-  return { ...ent, month, resetsOnText: formatDate(ent.resetsOn, "nl") };
+  const [ent, month] = await Promise.all([entitlement(deps.store, user), monthSummary(deps.store, user.id, now)]);
+  return { ...ent, month };
 });
 
 /** "3 brieven uitgelegd, 1 verdacht bericht gecheckt en 2 winkels gecheckt", or "" when nothing yet. */

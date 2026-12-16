@@ -3,12 +3,54 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconCamera, IconFile, IconMic, IconSend, IconStop } from "./icons";
+import { Waiting } from "./waiting";
 
 const MAX_BYTES = 4 * 1024 * 1024; // all pages together
 const MAX_PAGES = 5;
 const MAX_RECORD_SECONDS = 120;
 
 type Picked = { file: File; preview: string | null };
+
+/**
+ * A question that is on its way. Kept in the browser, so that when the phone drops the connection
+ * (screen locked, app in the background, bad signal) the answer still shows up when they return.
+ */
+const PENDING_KEY = "lettie-pending-ask";
+/** The server gives up after 2 minutes; a little longer here before saying it didn't work. */
+const GIVE_UP_MS = 150_000;
+type Pending = { rid: string; at: number };
+
+function readPending(): Pending | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
+    if (!p?.rid || typeof p.at !== "number") return null;
+    if (Date.now() - p.at > GIVE_UP_MS + 60_000) {
+      localStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return p;
+  } catch {
+    return null;
+  }
+}
+function savePending(p: Pending | null) {
+  try {
+    if (p) localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* private mode: no resume, the normal path still works */
+  }
+}
+function newRequestId(): string {
+  // randomUUID needs a secure context and a recent browser; older iPads only have getRandomValues.
+  const c = globalThis.crypto as Crypto & { randomUUID?: () => string };
+  if (typeof c.randomUUID === "function") return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 
 const isPdf = (f: File) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
@@ -42,6 +84,8 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<null | "sending" | "listening">(null);
+  /** Set while Lettie works on a question: when it started, and whether the upload is still going. */
+  const [waiting, setWaiting] = useState<null | { rid: string; at: number; uploading: boolean }>(null);
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -66,6 +110,55 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   useEffect(() => {
     if (recording && seconds >= MAX_RECORD_SECONDS) recorder.current?.stop();
   }, [recording, seconds]);
+
+  // Came back to the app while a question was on its way (or the page was reloaded): pick it up.
+  useEffect(() => {
+    const p = readPending();
+    // Reading localStorage has to happen in the browser, after the first render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (p) setWaiting({ rid: p.rid, at: p.at, uploading: false });
+  }, []);
+
+  // While waiting, ask now and then whether the answer is ready. That covers a dropped connection:
+  // the server keeps working and saves the answer under this request's id.
+  useEffect(() => {
+    if (!waiting || waiting.uploading) return;
+    let stopped = false;
+    async function check() {
+      if (stopped || !waiting) return;
+      if (Date.now() - waiting.at > GIVE_UP_MS) {
+        savePending(null);
+        setWaiting(null);
+        setBusy(null);
+        setError("Het antwoord kwam niet door. Kijk even onder Geschiedenis, of probeer het nog eens. Er is geen gratis vraag voor gebruikt als het niet lukte.");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/app/ask?rid=${waiting.rid}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => ({}))) as { status?: string; checkId?: string };
+        if (stopped) return;
+        if (json.status === "ok" && json.checkId) {
+          savePending(null);
+          router.push(`/app/vraag/${json.checkId}`);
+        } else if (json.status === "signed_out") {
+          savePending(null);
+          router.push("/app/inloggen");
+        }
+      } catch {
+        /* no internet for a moment: try again on the next tick */
+      }
+    }
+    const id = setInterval(check, 4000);
+    const onVisible = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", check);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", check);
+    };
+  }, [waiting, router]);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
@@ -148,9 +241,18 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     }
     setError(null);
     setBusy("sending");
+    const rid = newRequestId();
+    const startedAt = Date.now();
+    setWaiting({ rid, at: startedAt, uploading: true });
+    const stopWaiting = () => {
+      savePending(null);
+      setWaiting(null);
+    };
+    let sent = false;
     try {
       const form = new FormData();
       form.append("text", text);
+      form.append("rid", rid);
       let total = 0;
       for (const [i, p] of picked.entries()) {
         const file = isPdf(p.file) ? p.file : await shrinkImage(p.file, picked.length);
@@ -159,15 +261,23 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       }
       if (total > MAX_BYTES) {
         setError("Samen zijn deze pagina's te groot. Probeer minder pagina's tegelijk.");
+        stopWaiting();
         setBusy(null);
         return;
       }
-      const res = await fetch("/api/app/ask", { method: "POST", body: form });
+      // From here on the question is on its way: remember it, so it can be picked up after a dropped connection.
+      savePending({ rid, at: startedAt });
+      sent = true;
+      const upload = fetch("/api/app/ask", { method: "POST", body: form });
+      setWaiting({ rid, at: startedAt, uploading: false });
+      const res = await upload;
       const json = (await res.json().catch(() => ({}))) as { status?: string; checkId?: string; reason?: string };
       if (json.status === "ok" && json.checkId) {
+        savePending(null);
         router.push(`/app/vraag/${json.checkId}`);
         return;
       }
+      stopWaiting();
       if (json.status === "paywall") {
         setError("Uw gratis vragen van deze maand zijn op. Kijk hierboven wat u kunt doen.");
         router.refresh();
@@ -191,6 +301,12 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       );
       setBusy(null);
     } catch {
+      if (sent) {
+        // The connection dropped (phone locked, app in the background, bad signal). Lettie keeps
+        // working on the server; the waiting screen keeps asking until the answer is there.
+        return;
+      }
+      stopWaiting();
       setError("Dat lukte niet. Is er internet? Probeert u het nog eens.");
       setBusy(null);
     }
@@ -282,12 +398,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         Vraag het Lettie
       </button>
 
-      {sending && (
-        <div className="thinking" role="status" aria-live="polite">
-          <span className="spinner" />
-          <span>Lettie leest mee. Dit duurt meestal 10 tot 30 seconden, bij een webwinkel soms wat langer.</span>
-        </div>
-      )}
+      {waiting && <Waiting startedAt={waiting.at} sending={waiting.uploading} />}
     </div>
   );
 }

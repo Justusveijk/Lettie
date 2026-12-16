@@ -195,22 +195,34 @@ export class ClaudeAnalyzer implements Analyzer {
     const name = first.shop?.name ?? null;
     if (!domain && !name) return null;
 
+    // The domain lookups and the web search run at the same time (saves a few seconds of waiting).
+    const domainLookup = domain
+      ? Promise.all([lookupDomain(domain, new Date(`${today}T12:00:00Z`), this.fetchImpl), quad9Blocks(domain, this.fetchImpl)])
+      : Promise.resolve(null);
+    const search = this.searchShop(name, domain, today);
+    const [looked, found] = await Promise.all([domainLookup, search]);
+
     const facts: string[] = [];
     let ageDays: number | null = null;
     let blocklisted = false;
-    if (domain) {
-      const [domainFacts, blocked] = await Promise.all([lookupDomain(domain, new Date(`${today}T12:00:00Z`), this.fetchImpl), quad9Blocks(domain, this.fetchImpl)]);
+    if (domain && looked) {
+      const [domainFacts, blocked] = looked;
       ageDays = domainFacts.ageDays;
       blocklisted = blocked === true;
       facts.push(describeDomain(domainFacts));
       if (blocklisted) facts.push(`${domain} staat op een lijst van gevaarlijke websites (Quad9 blokkeert dit domein).`);
     }
+    facts.push(found);
+    return facts.length ? { text: facts.join("\n\n"), ageDays, blocklisted } : null;
+  }
 
+  /** What others report about a shop: a short web search (Trustpilot first). Never throws. */
+  private async searchShop(name: string | null, domain: string | null, today: string): Promise<string> {
     try {
       const messages: Anthropic.Beta.BetaMessageParam[] = [
         {
           role: "user",
-          content: `Vandaag is het ${today}. Zoek uit wat er bekend is over deze webwinkel of aanbieding.\nNaam: ${fence(name ?? "onbekend").slice(0, 100)}\nDomein: ${domain ?? "onbekend"}\n${facts.join("\n")}`,
+          content: `Vandaag is het ${today}. Zoek uit wat er bekend is over deze webwinkel of aanbieding.\nNaam: ${fence(name ?? "onbekend").slice(0, 100)}\nDomein: ${domain ?? "onbekend"}`,
         },
       ];
       let text = "";
@@ -229,11 +241,11 @@ export class ClaudeAnalyzer implements Analyzer {
         if (res.stop_reason !== "pause_turn") break;
         messages.push({ role: "assistant", content: res.content });
       }
-      if (text.trim()) facts.push(text.trim().slice(0, 3000));
+      if (text.trim()) return text.trim().slice(0, 3000);
+      return "Online zoeken gaf geen resultaten; er zijn geen reviews of meldingen gevonden.";
     } catch {
-      facts.push("Online zoeken lukte niet; er zijn geen reviews of meldingen gecontroleerd.");
+      return "Online zoeken lukte niet; er zijn geen reviews of meldingen gecontroleerd.";
     }
-    return facts.length ? { text: facts.join("\n\n"), ageDays, blocklisted } : null;
   }
 }
 

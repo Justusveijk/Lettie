@@ -3,8 +3,8 @@ import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
-import { claimAiBudget, claimFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
-import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer } from "./plan";
+import { claimAiBudget, claimFreeCheck, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
+import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
@@ -45,7 +45,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       lang: defaultLangForPhone(msg.from),
       consentAt: null,
       // Free checks used before a WIS ALLES still count (hashed ledger, see limits.ts).
-      freeUsed: await freeUsedBefore(store, { phone: msg.from }, now),
+      freeUsed: await freeUsedBefore(store, { phone: msg.from }),
       familyId: null,
       remindersOff: false,
       lastInboundAt: now.toISOString(),
@@ -259,22 +259,22 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
   const paying = isPaying(family);
   // Claim the free check up front (atomic), so a burst of photos can't all get through.
-  let freeKey: string | null = null;
+  let freeKeys: string[] | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(store, user, now);
+    const gate = await claimFreeCheck(store, user);
     if (!gate.allowed) {
       if (user.freeUsed !== config.freeChecks) user = await store.updateUser(user.id, { freeUsed: config.freeChecks });
       const done = await monthSummary(store, user.id, now);
-      await say(m.paywall(paymentLink(user, now), config.freeChecks, done, formatDate(nextMonthStart(now), user.lang)));
+      await say(m.paywall(paymentLink(user, now), config.freeChecks, done));
       deps.log?.("paywall_shown");
       return;
     }
-    freeKey = gate.key;
+    freeKeys = gate.keys;
     freeCount = gate.count;
   }
   const refundFree = async () => {
-    if (freeKey) await store.refundLimit(freeKey);
+    await refundFreeCheck(store, freeKeys);
   };
 
   const budget = await claimAiBudget(store, user.id, deps.log);
@@ -304,10 +304,27 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   }
 
   const today = todayIn(now);
+  // WhatsApp shows "typing…" for at most 25 seconds. A shop check or a long letter can take longer,
+  // so after a short while Lettie says she's still on it (once), and that nothing needs resending.
+  let holding: Promise<unknown> | null = null;
+  const holdTimer =
+    config.holdMessageMs > 0
+      ? setTimeout(() => {
+          holding = say(m.working).catch(() => undefined);
+        }, config.holdMessageMs)
+      : null;
+  const stopHolding = async () => {
+    if (holdTimer) clearTimeout(holdTimer);
+    if (holding) await holding; // the "still on it" message must arrive before the answer
+  };
   let analysis: Analysis;
+  const started = Date.now();
   try {
     analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
+    deps.log?.("analyze_done", { kind: analysis.kind, ms: Date.now() - started, held: !!holding });
+    await stopHolding();
   } catch (err) {
+    await stopHolding();
     deps.log?.("analyze_failed", { error: String(err).slice(0, 200) });
     await refundFree();
     await say(m.readError);
@@ -384,7 +401,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Reminders: paid, with one free try. Without it, Lettie says what the plan would do.
   const offerReminder = !!deadline && !user.remindersOff && (await canUseFeature(store, user, "reminder", paying));
   if (deadline && !user.remindersOff && !offerReminder) body += `\n\n${ml.reminderUpsell(formatDate(deadline.date, lang))}`;
-  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree(formatDate(nextMonthStart(now), lang))}`;
+  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
   // With a verdict, Lettie's card goes on top as a picture (caption = the answer when it fits).
   const card = check.verdict ? cardUrl(lang, verdictCard(check.kind, check.verdict)) : null;

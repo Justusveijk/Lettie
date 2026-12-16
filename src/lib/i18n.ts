@@ -9,7 +9,7 @@ import type { ScamVerdict } from "./types";
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie!\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nElke maand zijn ${free} vragen gratis. Zullen we beginnen?`,
+    `Hallo, ik ben Lettie!\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
   consentYes: "Ja, graag",
   consentNo: "Nee, dank u",
   consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
@@ -19,13 +19,13 @@ const nl = {
   intentLetter: "Stuur maar een foto van de brief. Zorg dat de hele pagina in beeld is en dat er genoeg licht is. Zijn het meer pagina's? Stuur ze dan na elkaar.",
   intentScam: "Stuur mij het bericht maar door, of maak een screenshot. Dan kijk ik met u mee. Klik intussen nergens op en betaal niets.",
   price: (free: number) =>
-    `Elke maand zijn ${free} vragen gratis. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en tot 6 telefoonnummers in uw gezin. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
+    `De eerste ${free} vragen zijn gratis, voor uw hele gezin samen. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en tot 6 telefoonnummers in uw gezin. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
   consentThanksPending: "Dank u. Ik kijk nu naar wat u stuurde…",
   consentDeclined:
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
   needConsent: "Ik lees uw bericht pas als u akkoord gaat. Tik op ‘Ja, graag’ hierboven, of stuur JA.",
   help: (free: number) =>
-    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nElke maand zijn ${free} vragen gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
+    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
   deleted:
     "Klaar. Al uw gegevens bij Lettie zijn gewist: berichten, samenvattingen en herinneringen. Stuurt u weer een bericht, dan begint u opnieuw.",
   remindersOff: "Goed, u krijgt geen herinneringen meer. Stuur HERINNERINGEN AAN om ze weer aan te zetten.",
@@ -37,9 +37,9 @@ const nl = {
     "Spraakberichten kan ik op dit moment niet beluisteren. Wilt u uw vraag typen, of een foto sturen?",
   readError:
     "Sorry, dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
-  paywall: (link: string, free: number, done: MonthSummary, resetsOn: string) =>
-    `${helpedNl(done)}U heeft uw ${free} gratis vragen van deze maand gebruikt. Op ${resetsOn} krijgt u er weer ${free}.\n\nWilt u niet wachten? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kan uw hele gezin meedoen, tot 6 nummers\n\nHet kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar. Betalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
-  lastFree: (resetsOn: string) => `Dit was uw laatste gratis vraag van deze maand. Op ${resetsOn} krijgt u er weer nieuwe.`,
+  paywall: (link: string, free: number, done: MonthSummary) =>
+    `${helpedNl(done)}De ${free} gratis vragen zijn gebruikt (in een gezin deelt u ze samen).\n\nWilt u verder? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kan uw hele gezin meedoen, tot 6 nummers\n\nHet kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar. Betalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
+  lastFree: "Dit was de laatste gratis vraag. Met het gezinsabonnement kunt u en uw gezin onbeperkt verder vragen.",
   aftermath:
     "Wat vervelend. Snel handelen helpt, dus doe dit nu:\n\n1. Bel direct uw bank, op het nummer op uw bankpas of de website van de bank. Zeg dat u bent opgelicht; de bank kan betalingen soms nog tegenhouden en uw pas blokkeren.\n2. Heeft u een code, wachtwoord of DigiD gegeven? Verander dat wachtwoord meteen, en meld misbruik van DigiD via digid.nl.\n3. Reageer niet meer op de oplichter en klik nergens meer op.\n4. Doe aangifte bij de politie, via politie.nl of 0900-8844. Bewaar screenshots van de berichten.\n5. Meld het bij de Fraudehelpdesk (fraudehelpdesk.nl). Die helpt ook verder.\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.",
   aftermathBe:
@@ -96,6 +96,7 @@ const nl = {
   shopFooter: "Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.",
   footer: "Lettie geeft uitleg, geen juridisch of financieel advies.",
   tooMany: "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
+  working: "Ik ben er nog mee bezig en zoek het goed voor u uit. Het antwoord komt zo, u hoeft niets opnieuw te sturen.",
   busy: "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
 };
 
@@ -103,7 +104,7 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie!\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYou get ${free} free questions every month. Shall we start?`,
+    `Hi, I'm Lettie!\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
   consentYes: "Yes, please",
   consentNo: "No, thanks",
   consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",
@@ -113,13 +114,13 @@ const en: Messages = {
   intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
   intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
   price: (free) =>
-    `You get ${free} free questions every month. Want more? The family plan is ${eur(config.priceEurCents)} a month: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and up to 6 phone numbers in your family. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
+    `Your first ${free} questions are free, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents)} a month: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and up to 6 phone numbers in your family. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
   needConsent: "I only read your message once you agree. Tap 'Yes, please' above, or send YES.",
   help: (free) =>
-    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Unsure about a web shop or an offer on Instagram or Facebook? Send a screenshot or the link: I check whether it's safe to buy there.\n• Ask me to write a reply, objection or cancellation letter.\n• Send a bank statement or bill: I list your regular payments and say what you could cancel.\n• Send a receipt or warranty card: I keep the details and warn you before the warranty ends.\n• Stuck on your phone or computer? Send a photo of the screen.\n• Ask by voice note.\n\nUseful words:\nRECEIPTS – your receipts and warranties\nFAMILY ON – let your family know about scams\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\nYou get ${free} free questions every month. Need help because you've already been scammed? That's always free. Questions? Email ${config.supportEmail}.`,
+    `How Lettie works:\n• Send a photo of a letter: I explain what it is, what to do and by when.\n• Send a strange message or screenshot: I tell you if I see scam signs.\n• Unsure about a web shop or an offer on Instagram or Facebook? Send a screenshot or the link: I check whether it's safe to buy there.\n• Ask me to write a reply, objection or cancellation letter.\n• Send a bank statement or bill: I list your regular payments and say what you could cancel.\n• Send a receipt or warranty card: I keep the details and warn you before the warranty ends.\n• Stuck on your phone or computer? Send a photo of the screen.\n• Ask by voice note.\n\nUseful words:\nRECEIPTS – your receipts and warranties\nFAMILY ON – let your family know about scams\nDELETE ALL – erase all your data\nSTOP – no more reminders\nNEDERLANDS – Nederlands praten\n\nYour first ${free} questions are free. Need help because you've already been scammed? That's always free. Questions? Email ${config.supportEmail}.`,
   deleted:
     "Done. Everything Lettie had about you is erased: messages, summaries and reminders. If you write again, you start fresh.",
   remindersOff: "OK, no more reminders. Send REMINDERS ON to turn them back on.",
@@ -128,9 +129,9 @@ const en: Messages = {
   unsupported: "I can't read this kind of message yet. Send a photo, screenshot, PDF, text or voice note.",
   voiceUnavailable: "I can't listen to voice notes right now. Could you type your question or send a photo?",
   readError: "Sorry, that didn't work. Could you try again? Take the photo in good light with the whole letter in view.",
-  paywall: (link, free, done, resetsOn) =>
-    `${helpedEn(done)}You've used your ${free} free questions for this month. On ${resetsOn} you get ${free} new ones.\n\nDon't want to wait? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• your whole family can join, up to 6 numbers\n\nIt's ${eur(config.priceEurCents)} a month, cancel any month. Pay here: ${link}\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
-  lastFree: (resetsOn) => `That was your last free question for this month. On ${resetsOn} you get new ones.`,
+  paywall: (link, free, done) =>
+    `${helpedEn(done)}The ${free} free questions have been used (a family shares them).\n\nWant to keep going? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• your whole family can join, up to 6 numbers\n\nIt's ${eur(config.priceEurCents)} a month, cancel any month. Pay here: ${link}\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
+  lastFree: "That was the last free question. With the family plan you and your family can keep asking as much as you like.",
   aftermath:
     "I'm sorry. Acting fast helps, so do this now:\n\n1. Call your bank straight away, on the number on your bank card or the bank's website. Say you've been scammed; the bank can sometimes still stop payments and block your card.\n2. Did you give a code, password or DigiD? Change that password now, and report DigiD misuse at digid.nl.\n3. Stop replying to the scammer and don't click anything else.\n4. Report it to the police, at politie.nl or 0900-8844. Keep screenshots of the messages.\n5. Report it to the Fraudehelpdesk (fraudehelpdesk.nl). They help further.\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.",
   aftermathBe:
@@ -185,6 +186,7 @@ const en: Messages = {
   shopFooter: "Not sure? Buy it from a shop you know, or pay afterwards or by credit card.",
   footer: "Lettie explains; it doesn't give legal or financial advice.",
   tooMany: "You've asked a lot today. Could you try again later? Unsure about a message right now: don't click anything and call the number on your bank card.",
+  working: "I'm still on it and checking it carefully for you. The answer is coming, there's no need to send it again.",
   busy: "Lettie is very busy right now. Could you try again in a few hours? Unsure about a message right now: don't click anything and call the number on your bank card.",
 };
 

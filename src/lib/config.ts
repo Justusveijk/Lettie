@@ -68,6 +68,10 @@ export const config = {
   get timezone() {
     return str("LETTIE_TIMEZONE", "Europe/Amsterdam");
   },
+  /** WhatsApp: after this many ms without an answer, send one "still working on it" message (0 = never). */
+  get holdMessageMs() {
+    return num("LETTIE_HOLD_MESSAGE_MS", 15000);
+  },
   get model() {
     return str("LETTIE_MODEL", "claude-opus-5-5");
   },

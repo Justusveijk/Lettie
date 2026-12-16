@@ -26,7 +26,7 @@ export default function Home() {
                 </Link>
               </div>
               <p className="small">
-                Elke maand {free} vragen gratis. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
+                De eerste {free} vragen gratis, per gezin. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
               </p>
             </div>
 
@@ -149,7 +149,7 @@ export default function Home() {
             <div>
               <h2>Eén prijs voor het hele gezin</h2>
               <p>
-                Gratis krijgt u elke maand {free} vragen, en hulp als u al bent opgelicht is altijd gratis. Elke betaalde functie (herinneringen,
+                Gratis zijn de eerste {free} vragen (samen met uw gezin), en hulp als u al bent opgelicht is altijd gratis. Elke betaalde functie (herinneringen,
                 winkelcheck, brieven schrijven, vaste lasten, bonnen) mag u één keer gratis proberen. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
                 het ook voor u regelen: zij betalen, u krijgt een linkje of een kaartje met een QR-code, en u stuurt één
                 berichtje om te beginnen.

@@ -100,9 +100,9 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
         </div>
       )}
 
-      {!plan.paying && plan.freeLeftThisMonth === 0 && (
+      {!plan.paying && plan.freeLeft === 0 && (
         <FeatureUpsell>
-          Dit was uw laatste gratis vraag van deze maand. Op {plan.resetsOnText} krijgt u er weer {plan.freeLimit}. Met het
+          Dit was de laatste gratis vraag. Met het
           gezinsabonnement vraagt u onbeperkt.
         </FeatureUpsell>
       )}

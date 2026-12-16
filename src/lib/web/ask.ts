@@ -1,7 +1,7 @@
 import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
-import { claimAiBudget, claimFreeCheck, withinLimit } from "../limits";
+import { claimAiBudget, claimFreeCheck, hashKey, refundFreeCheck, withinLimit } from "../limits";
 import { formatDate, t } from "../i18n";
 import { claimFeature, entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
 import { newId, redact } from "../privacy";
@@ -51,9 +51,32 @@ function toInput(text: string, files: Upload[]): AnalysisInput | { invalid: "fil
   return { type: "pages", pages: ok, caption };
 }
 
-/** Free questions left this month (from the monthly ledger, so it resets on the 1st). */
-export async function freeLeft(deps: WebDeps, user: User, now = deps.now?.() ?? new Date()): Promise<number> {
-  return (await entitlement(deps.store, user, now)).freeLeftThisMonth;
+/** Free questions left (shared by the family, they don't come back). */
+export async function freeLeft(deps: WebDeps, user: User): Promise<number> {
+  return (await entitlement(deps.store, user)).freeLeft;
+}
+
+/** A request id from the browser: a random UUID, nothing else. */
+export function isRequestId(rid: unknown): rid is string {
+  return typeof rid === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid);
+}
+
+/**
+ * The answer's id for one ask, derived from the person and the browser's request id. So when the
+ * phone drops the connection (screen off, app in the background, bad signal) while Lettie is still
+ * working, the browser can come back and pick up the answer by its request id. Only the same
+ * person gets the same id, so a request id is no use to anyone else.
+ */
+export function answerIdFor(userId: string, requestId: string): string {
+  const h = Buffer.from(hashKey(`answer:${userId}:${requestId.toLowerCase()}`), "base64url").toString("hex").padEnd(32, "0");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** The answer for this request id, once it is ready (null while Lettie is still working, or if it failed). */
+export async function answerFor(deps: WebDeps, user: User, requestId: string): Promise<Check | null> {
+  if (!isRequestId(requestId)) return null;
+  const check = await deps.store.getCheck(answerIdFor(user.id, requestId));
+  return check && check.userId === user.id ? check : null;
 }
 
 /** `files`: one photo or PDF, or up to MAX_PAGES pages of the same letter. */
@@ -62,8 +85,14 @@ export async function askLettie(
   user: User,
   rawText: string,
   upload: Upload | Upload[] | null,
-  opts: { ipKey?: string } = {},
+  opts: { ipKey?: string; requestId?: string } = {},
 ): Promise<AskResult> {
+  const requestId = isRequestId(opts.requestId) ? opts.requestId : null;
+  // The same request sent twice (a retry after the connection dropped): give the answer that's there.
+  if (requestId) {
+    const done = await answerFor(deps, user, requestId);
+    if (done) return { status: "ok", check: done };
+  }
   const files = upload ? (Array.isArray(upload) ? upload : [upload]) : [];
   const text = rawText.trim();
   if (!text && files.length === 0) return { status: "invalid", reason: "empty" };
@@ -82,9 +111,11 @@ export async function askLettie(
     const recent = (await deps.store.listChecks(user.id, 20)).find(
       (c) => c.summary === summary && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
     );
-    if (recent) return { status: "ok", check: recent };
+    // Reuse it only without a request id: with one, the browser may need to find this answer by
+    // that id after a dropped connection, so it gets its own copy (no AI, no cost).
+    if (recent && !requestId) return { status: "ok", check: recent };
     const check = await deps.store.createCheck({
-      id: newId(),
+      id: requestId ? answerIdFor(user.id, requestId) : newId(),
       userId: user.id,
       kind: "question",
       verdict: null,
@@ -103,24 +134,24 @@ export async function askLettie(
   const paying = await isPaying(deps, user);
   // Free checks: claimed up front (atomic), on a ledger that survives deleting the account,
   // and capped per network address so new email addresses don't mean endless free checks.
-  let freeKey: string | null = null;
+  let freeKeys: string[] | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(deps.store, user, now);
+    const gate = await claimFreeCheck(deps.store, user);
     if (!gate.allowed) {
       if (user.freeUsed < config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
       return { status: "paywall" };
     }
-    freeKey = gate.key;
+    freeKeys = gate.keys;
     freeCount = gate.count;
     if (opts.ipKey && !(await withinLimit(deps.store, `free-ip:${opts.ipKey}`, 24 * 3600, config.freeWebChecksPerIpPerDay))) {
-      await deps.store.refundLimit(freeKey);
+      await refundFreeCheck(deps.store, freeKeys);
       deps.log?.("security_rate_limited", { gate: "free_per_ip" });
       return { status: "paywall" };
     }
   }
   const refundFree = async () => {
-    if (freeKey) await deps.store.refundLimit(freeKey);
+    await refundFreeCheck(deps.store, freeKeys);
   };
   const budget = await claimAiBudget(deps.store, user.id, deps.log);
   if (budget !== "ok") {
@@ -130,6 +161,7 @@ export async function askLettie(
 
   const today = todayIn(now);
   let analysis: Analysis;
+  const started = Date.now();
   try {
     analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
   } catch (err) {
@@ -182,7 +214,7 @@ export async function askLettie(
   } else if (analysis.kind === "bill_check") {
     if (featureUse === "taste") reply += `\n\n${ml.billsTaste}`;
   }
-  const checkId = newId();
+  const checkId = requestId ? answerIdFor(user.id, requestId) : newId();
   if (featureUse !== "no" && analysis.kind === "receipt" && analysis.receipt) {
     reply += `\n\n${await keepReceipt(deps, user, analysis.receipt, checkId, now)}`;
     if (featureUse === "taste") reply += `\n\n${ml.receiptTaste}`;
@@ -206,7 +238,7 @@ export async function askLettie(
   // user.freeUsed only mirrors the monthly ledger.
   if (!paying && counts) await deps.store.updateUser(user.id, { freeUsed: freeCount });
   else await refundFree();
-  deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length });
+  deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length, ms: Date.now() - started });
   return { status: "ok", check };
 }
 
