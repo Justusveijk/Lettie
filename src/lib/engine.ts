@@ -4,7 +4,7 @@ import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
 import { claimAiBudget, claimFreeCheck, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
-import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer } from "./plan";
+import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
@@ -45,7 +45,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       lang: defaultLangForPhone(msg.from),
       consentAt: null,
       // Free checks used before a WIS ALLES still count (hashed ledger, see limits.ts).
-      freeUsed: await freeUsedBefore(store, { phone: msg.from }, now),
+      freeUsed: await freeUsedBefore(store, { phone: msg.from }),
       familyId: null,
       remindersOff: false,
       lastInboundAt: now.toISOString(),
@@ -262,11 +262,11 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   let freeKeys: string[] | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(store, user, now);
+    const gate = await claimFreeCheck(store, user);
     if (!gate.allowed) {
       if (user.freeUsed !== config.freeChecks) user = await store.updateUser(user.id, { freeUsed: config.freeChecks });
       const done = await monthSummary(store, user.id, now);
-      await say(m.paywall(paymentLink(user, now), config.freeChecks, done, formatDate(nextMonthStart(now), user.lang)));
+      await say(m.paywall(paymentLink(user, now), config.freeChecks, done));
       deps.log?.("paywall_shown");
       return;
     }
@@ -401,7 +401,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   // Reminders: paid, with one free try. Without it, Lettie says what the plan would do.
   const offerReminder = !!deadline && !user.remindersOff && (await canUseFeature(store, user, "reminder", paying));
   if (deadline && !user.remindersOff && !offerReminder) body += `\n\n${ml.reminderUpsell(formatDate(deadline.date, lang))}`;
-  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree(formatDate(nextMonthStart(now), lang))}`;
+  if (counts && freeCount === config.freeChecks) body += `\n\n${ml.lastFree}`;
 
   // With a verdict, Lettie's card goes on top as a picture (caption = the answer when it fits).
   const card = check.verdict ? cardUrl(lang, verdictCard(check.kind, check.verdict)) : null;

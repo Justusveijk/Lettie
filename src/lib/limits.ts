@@ -1,35 +1,38 @@
 import { createHmac } from "node:crypto";
 import { config } from "./config";
 import type { Store } from "./store/types";
-import { todayIn } from "./time";
 import type { User } from "./types";
 
 /**
  * Abuse limits. Every AI answer costs money, so each one passes three gates: a short burst
  * limit and a daily limit per person, and one daily ceiling for the whole service. Free checks
- * are counted on a hidden, hashed ledger per calendar month that survives WIS ALLES, so
- * deleting and starting again does not hand out new free checks that month. Keys hold HMAC hashes only, never a raw phone
+ * are counted on a hidden, hashed ledger (N in total, ever) that survives WIS ALLES, so
+ * deleting and starting again does not hand out new free checks. Keys hold HMAC hashes only, never a raw phone
  * number, email or IP address, and expire with their window.
  */
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** The free ledger counts per calendar month (free tier: N questions a month), kept a little past the month's end. */
-export const FREE_LEDGER_SECONDS = 32 * DAY;
+/**
+ * Free questions are N in total, not per month (decided 16 Dec). The hashed ledger is kept for two
+ * years (stated on the privacy page): long enough that WIS ALLES or a new account with the same
+ * phone or email gives no new free questions, short enough to stay proportionate under the GDPR.
+ */
+export const FREE_LEDGER_SECONDS = 730 * DAY;
 
 export function hashKey(value: string): string {
   return createHmac("sha256", config.linkSecret).update(`limit:${value}`).digest("base64url").slice(0, 32);
 }
 
 /** The free-check ledger key: by phone (WhatsApp), else email (web), else the account itself. */
-export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string | null }, now = new Date()): string {
-  return `free:${todayIn(now).slice(0, 7)}:${personKey(user)}`;
+export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string | null }): string {
+  return `free:ever:${personKey(user)}`;
 }
 
-/** The family's shared free-check ledger for this month (decided 16 Dec: N free questions per family, not per person). */
-export function familyFreeKey(familyId: string, now = new Date()): string {
-  return `free:${todayIn(now).slice(0, 7)}:f:${familyId}`;
+/** The family's shared free-check ledger (decided 16 Dec: N free questions per family in total, not per person). */
+export function familyFreeKey(familyId: string): string {
+  return `free:ever:f:${familyId}`;
 }
 
 /**
@@ -37,15 +40,15 @@ export function familyFreeKey(familyId: string, now = new Date()): string {
  * in one. Both must have room. The person's own ledger means leaving a family (or joining a new
  * one) doesn't hand out new free questions; the family ledger means 6 people share the same N.
  */
-export function freeKeysFor(user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }, now = new Date()): string[] {
-  const keys = [freeKeyFor(user, now)];
-  if (user.familyId) keys.push(familyFreeKey(user.familyId, now));
+export function freeKeysFor(user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }): string[] {
+  const keys = [freeKeyFor(user)];
+  if (user.familyId) keys.push(familyFreeKey(user.familyId));
   return keys;
 }
 
-/** Free questions used this month: the strictest of the person's and the family's ledger. */
-export async function freeUsedThisMonth(store: Store, user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }, now = new Date()): Promise<number> {
-  const used = await Promise.all(freeKeysFor(user, now).map((k) => store.peekLimit(k)));
+/** Free questions used so far: the strictest of the person's and the family's ledger. */
+export async function freeUsedSoFar(store: Store, user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }): Promise<number> {
+  const used = await Promise.all(freeKeysFor(user).map((k) => store.peekLimit(k)));
   return Math.min(Math.max(0, ...used), config.freeChecks);
 }
 
@@ -56,24 +59,24 @@ export function personKey(user: Pick<User, "id" | "phone"> & { email?: string | 
   return `u:${user.id}`;
 }
 
-/** Free checks already used this month by whoever has this phone or email, also after WIS ALLES. */
-export async function freeUsedBefore(store: Store, who: { phone?: string; email?: string | null }, now = new Date()): Promise<number> {
-  const key = freeKeyFor({ id: "", phone: who.phone ?? "", email: who.email ?? null }, now);
+/** Free checks already used by whoever has this phone or email, also after WIS ALLES. */
+export async function freeUsedBefore(store: Store, who: { phone?: string; email?: string | null }): Promise<number> {
+  const key = freeKeyFor({ id: "", phone: who.phone ?? "", email: who.email ?? null });
   return Math.min(await store.peekLimit(key), config.freeChecks);
 }
 
 export type FreeGate = { allowed: true; keys: string[]; count: number } | { allowed: false };
 
 /**
- * Claims one free check of this month before the AI runs (atomic per ledger, so ten photos at once
+ * Claims one free check before the AI runs (atomic per ledger, so ten photos at once
  * can't all slip through). Counted on the person's ledger and, in a family, on the family's shared
  * ledger; if either is full, whatever was claimed is handed back. The monthly ledgers are the
  * source of truth; `user.freeUsed` only mirrors them. Refund with `refundFreeCheck(store, keys)`.
  */
-export async function claimFreeCheck(store: Store, user: User, now = new Date()): Promise<FreeGate> {
+export async function claimFreeCheck(store: Store, user: User): Promise<FreeGate> {
   const claimed: string[] = [];
   let count = 0;
-  for (const key of freeKeysFor(user, now)) {
+  for (const key of freeKeysFor(user)) {
     const r = await store.hitLimit(key, FREE_LEDGER_SECONDS, config.freeChecks);
     if (!r.allowed) {
       await refundFreeCheck(store, claimed);

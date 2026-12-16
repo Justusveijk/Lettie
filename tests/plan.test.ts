@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { handleInbound } from "@/lib/engine";
-import { entitlement, isScamAftermath, nextMonthStart } from "@/lib/plan";
+import { entitlement, isScamAftermath } from "@/lib/plan";
 import { bodies, button, setup, text } from "./helpers";
 
 const NL = "31612345678";
@@ -16,8 +16,8 @@ afterEach(() => {
   delete process.env.LETTIE_FREE_CHECKS;
 });
 
-describe("free tier: N questions a month", () => {
-  it("gives new free questions next month, and the paywall says what Lettie did", async () => {
+describe("free tier: N questions in total", () => {
+  it("gives no new free questions next month, and the paywall says what Lettie did", async () => {
     process.env.LETTIE_FREE_CHECKS = "2";
     const ctx = setup("2027-01-10T09:00:00Z");
     await consented(ctx);
@@ -29,32 +29,23 @@ describe("free tier: N questions a month", () => {
     await handleInbound(ctx.deps, text(NL, "brief 3"));
     const [paywall] = bodies(ctx.wa.drain());
     expect(paywall).toContain("Deze maand heeft Lettie voor u 1 brief uitgelegd en 1 verdacht bericht gecheckt.");
-    expect(paywall).toContain("Op maandag 1 februari krijgt u er weer 2.");
+    expect(paywall).toContain("De 2 gratis vragen zijn gebruikt");
+    expect(paywall).not.toContain("februari");
     expect(ctx.analyzer.calls).toHaveLength(2);
-    expect(await entitlement(ctx.store, await userOf(ctx), new Date("2027-01-10T09:00:00Z"))).toMatchObject({
-      paying: false,
-      freeUsedThisMonth: 2,
-      freeLeftThisMonth: 0,
-      resetsOn: "2027-02-01",
-    });
+    expect(await entitlement(ctx.store, await userOf(ctx))).toMatchObject({ paying: false, freeUsed: 2, freeLeft: 0 });
 
     ctx.setNow("2027-02-01T08:00:00Z");
     await handleInbound(ctx.deps, text(NL, "brief 4"));
-    expect(ctx.analyzer.calls).toHaveLength(3);
-    expect((await entitlement(ctx.store, await userOf(ctx), new Date("2027-02-01T08:00:00Z"))).freeLeftThisMonth).toBe(1);
+    expect(ctx.analyzer.calls).toHaveLength(2);
+    expect((await entitlement(ctx.store, await userOf(ctx))).freeLeft).toBe(0);
   });
 
-  it("says when the last free question of the month was used", async () => {
+  it("says when the last free question was used", async () => {
     process.env.LETTIE_FREE_CHECKS = "1";
     const ctx = setup("2027-01-10T09:00:00Z");
     await consented(ctx);
     await handleInbound(ctx.deps, text(NL, "brief"));
-    expect(bodies(ctx.wa.drain())[0]).toContain("laatste gratis vraag van deze maand. Op maandag 1 februari");
-  });
-
-  it("months follow Amsterdam time", () => {
-    expect(nextMonthStart(new Date("2027-01-31T23:30:00Z"))).toBe("2027-03-01"); // already 1 Feb in Amsterdam
-    expect(nextMonthStart(new Date("2027-12-05T12:00:00Z"))).toBe("2028-01-01");
+    expect(bodies(ctx.wa.drain())[0]).toContain("Dit was de laatste gratis vraag.");
   });
 });
 
@@ -124,8 +115,8 @@ describe("a taste of the paid features", () => {
   });
 });
 
-describe("web app follows the monthly ledger", () => {
-  it("free questions come back next month on the web too", async () => {
+describe("web app follows the same ledger", () => {
+  it("free questions don't come back next month on the web either", async () => {
     process.env.LETTIE_FREE_CHECKS = "1";
     const { freeLeft } = await import("@/lib/web/ask");
     const ctx = setup("2027-01-10T09:00:00Z");
@@ -133,7 +124,8 @@ describe("web app follows the monthly ledger", () => {
     await handleInbound(ctx.deps, text(NL, "brief"));
     const user = await userOf(ctx);
     const deps = ctx.deps as unknown as Parameters<typeof freeLeft>[0];
-    expect(await freeLeft(deps, user, new Date("2027-01-20T09:00:00Z"))).toBe(0);
-    expect(await freeLeft(deps, user, new Date("2027-02-02T09:00:00Z"))).toBe(1);
+    expect(await freeLeft(deps, user)).toBe(0);
+    ctx.setNow("2027-02-02T09:00:00Z");
+    expect(await freeLeft(deps, user)).toBe(0);
   });
 });

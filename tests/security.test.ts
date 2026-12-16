@@ -119,7 +119,7 @@ describe("free checks can't be farmed", () => {
     await consented(ctx);
     await handleInbound(ctx.deps, text(NL, "brief 3"));
     expect(ctx.analyzer.calls).toHaveLength(2);
-    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gratis vragen van deze maand zijn gebruikt");
+    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gratis vragen zijn gebruikt");
   });
 
   it("ten photos sent at the same moment still get only the free ones", async () => {

@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
     deps.store.listChecks(user.id, 3),
     deps.store.listReminders(user.id),
   ]);
-  const { paying, freeLeftThisMonth: left } = plan;
+  const { paying, freeLeft: left } = plan;
   const blocked = !paying && left === 0;
   const upcoming = reminders.slice(0, 3);
 
@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         <p className="hint" style={{ marginTop: "-0.25rem" }}>
           {blocked
             ? "Bent u opgelicht? Vertel Lettie wat er gebeurde. Daar helpt ze altijd gratis mee."
-            : `Er ${left === 1 ? "is" : "zijn"} deze maand nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? " voor uw gezin samen" : ""}. Op ${plan.resetsOnText} krijgt u er weer ${plan.freeLimit}.`}
+            : `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`}
         </p>
       )}
 

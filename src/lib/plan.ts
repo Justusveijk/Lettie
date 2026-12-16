@@ -1,5 +1,5 @@
 import { config } from "./config";
-import { freeUsedThisMonth as freeUsedNow, personKey } from "./limits";
+import { freeUsedSoFar, personKey } from "./limits";
 import type { Store } from "./store/types";
 import { todayIn } from "./time";
 import type { Check, Family, ScamVerdict, User } from "./types";
@@ -7,8 +7,9 @@ import type { Check, Family, ScamVerdict, User } from "./types";
 /**
  * What is free and what is paid, in one place for WhatsApp and the web app (decided 14 Dec):
  *
- *  Free, every month:  N questions (letters, messages, questions; LETTIE_FREE_CHECKS, default 3),
- *                      shared by the whole family (16 Dec): a family of 6 gets N together, not N each.
+ *  Free, in total:     N questions, ever (letters, messages, questions; LETTIE_FREE_CHECKS, default 3),
+ *                      shared by the whole family (16 Dec): a family of 6 gets N together, not N each,
+ *                      and they don't come back next month.
  *  Always free:        help after being scammed, greetings, HULP, WIS ALLES, unreadable photos.
  *  Paid (family plan): unlimited questions, reminders, shop checks, reply writing, the bills and
  *                      subscriptions check, the receipts and warranty list, the monthly overview,
@@ -29,12 +30,10 @@ const TASTE_SECONDS = 366 * 24 * 60 * 60;
 export interface Entitlement {
   /** Family plan active (or a payment is being retried). */
   paying: boolean;
-  /** Free questions per month. */
+  /** Free questions in total (shared by the family; they don't come back). */
   freeLimit: number;
-  freeUsedThisMonth: number;
-  freeLeftThisMonth: number;
-  /** First day of next month (YYYY-MM-DD, local time): free questions are back then. */
-  resetsOn: string;
+  freeUsed: number;
+  freeLeft: number;
   /** Paid features this person may still try once for free. Always true when paying. */
   tasteLeft: Record<PaidFeature, boolean>;
 }
@@ -45,30 +44,23 @@ export function isPaying(family: Pick<Family, "status"> | null | undefined): boo
   return family?.status === "active" || family?.status === "past_due";
 }
 
-/** First day of the next month, in Lettie's time zone. */
-export function nextMonthStart(now: Date): string {
-  const [y, m] = todayIn(now).split("-").map(Number);
-  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
-}
-
 function tasteKey(user: Who, feature: PaidFeature): string {
   return `taste:${feature}:${personKey(user)}`;
 }
 
-export async function entitlement(store: Store, user: Who, now = new Date()): Promise<Entitlement> {
+export async function entitlement(store: Store, user: Who): Promise<Entitlement> {
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
   const paying = isPaying(family);
   const freeLimit = config.freeChecks;
-  const freeUsedThisMonth = Math.min(await freeUsedNow(store, user, now), freeLimit);
+  const freeUsed = Math.min(await freeUsedSoFar(store, user), freeLimit);
   const tasteLeft = Object.fromEntries(
     await Promise.all(FEATURES.map(async (f) => [f, paying || (await store.peekLimit(tasteKey(user, f))) === 0] as const)),
   ) as Record<PaidFeature, boolean>;
   return {
     paying,
     freeLimit,
-    freeUsedThisMonth,
-    freeLeftThisMonth: paying ? freeLimit : Math.max(0, freeLimit - freeUsedThisMonth),
-    resetsOn: nextMonthStart(now),
+    freeUsed,
+    freeLeft: paying ? freeLimit : Math.max(0, freeLimit - freeUsed),
     tasteLeft,
   };
 }

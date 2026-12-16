@@ -22,11 +22,11 @@ export function OutOfFreeCard({ plan }: { plan: PlanView }) {
   return (
     <div className="lcard">
       <h2 style={{ marginTop: 0 }}>
-        {plan.freeLimit === 1 ? "Uw gratis vraag van deze maand is gebruikt" : `De ${plan.freeLimit} gratis vragen van deze maand zijn op`}
+        {plan.freeLimit === 1 ? "De gratis vraag is gebruikt" : `De ${plan.freeLimit} gratis vragen zijn op`}
       </h2>
       {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
       <p>
-        Op {plan.resetsOnText} krijgt u er weer {plan.freeLimit}. Wilt u niet wachten? Met het gezinsabonnement ({site.priceNl} per
+        Wilt u verder vragen? Met het gezinsabonnement ({site.priceNl} per
         maand):
       </p>
       <PaidList />

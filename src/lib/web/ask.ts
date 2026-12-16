@@ -51,9 +51,9 @@ function toInput(text: string, files: Upload[]): AnalysisInput | { invalid: "fil
   return { type: "pages", pages: ok, caption };
 }
 
-/** Free questions left this month (from the monthly ledger, so it resets on the 1st). */
-export async function freeLeft(deps: WebDeps, user: User, now = deps.now?.() ?? new Date()): Promise<number> {
-  return (await entitlement(deps.store, user, now)).freeLeftThisMonth;
+/** Free questions left (shared by the family, they don't come back). */
+export async function freeLeft(deps: WebDeps, user: User): Promise<number> {
+  return (await entitlement(deps.store, user)).freeLeft;
 }
 
 /** A request id from the browser: a random UUID, nothing else. */
@@ -135,7 +135,7 @@ export async function askLettie(
   let freeKeys: string[] | null = null;
   let freeCount = 0;
   if (!paying) {
-    const gate = await claimFreeCheck(deps.store, user, now);
+    const gate = await claimFreeCheck(deps.store, user);
     if (!gate.allowed) {
       if (user.freeUsed < config.freeChecks) await deps.store.updateUser(user.id, { freeUsed: config.freeChecks });
       return { status: "paywall" };

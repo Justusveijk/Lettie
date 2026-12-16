@@ -398,14 +398,14 @@ describe("free and paid (same rules as WhatsApp)", () => {
     expect(again.status === "ok" && again.check.id).toBe(res.check.id);
   });
 
-  it("gives the free questions back next month", async () => {
+  it("does not give the free questions back next month (3 in total)", async () => {
     process.env.LETTIE_FREE_CHECKS = "1";
     const ctx = webSetup("2027-01-20T09:00:00Z");
     const user = await signedUp(ctx);
     expect((await askLettie(ctx.deps, user, "brief", null)).status).toBe("ok");
     expect((await askLettie(ctx.deps, user, "brief", null)).status).toBe("paywall");
     ctx.setNow("2027-02-02T09:00:00Z");
-    expect((await askLettie(ctx.deps, (await ctx.store.getUser(user.id))!, "brief", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, (await ctx.store.getUser(user.id))!, "brief", null)).status).toBe("paywall");
   });
 
   it("lets a free user try one shop check in full, then gives a teaser (a clear fake shop is always said)", async () => {
@@ -521,7 +521,7 @@ describe("launch features in the app", () => {
 });
 
 describe("free questions are shared by the family (16 Dec)", () => {
-  it("gives a family 3 free questions a month together, not 3 each", async () => {
+  it("gives a family 3 free questions together, not 3 each", async () => {
     const ctx = webSetup();
     const child = await signedUp(ctx, "sanne@example.nl");
     const inv = await createInvite(ctx.deps, child, "Mam");
@@ -532,7 +532,7 @@ describe("free questions are shared by the family (16 Dec)", () => {
     const me = (await ctx.store.getUser(child.id))!;
     expect((await askLettie(ctx.deps, me, "vraag 1", null)).status).toBe("ok");
     expect((await askLettie(ctx.deps, mum, "vraag 2", null)).status).toBe("ok");
-    expect((await entitlement(ctx.store, mum, ctx.deps.now!())).freeLeftThisMonth).toBe(1);
+    expect((await entitlement(ctx.store, mum)).freeLeft).toBe(1);
     expect((await askLettie(ctx.deps, mum, "vraag 3", null)).status).toBe("ok");
     expect((await askLettie(ctx.deps, me, "vraag 4", null)).status).toBe("paywall");
     expect((await askLettie(ctx.deps, mum, "vraag 4", null)).status).toBe("paywall");
@@ -582,7 +582,7 @@ describe("answers survive a dropped connection", () => {
     const again = await askLettie(ctx.deps, user, "vraag", null, { requestId: rid });
     expect(again.status === "ok" && again.check.id).toBe(first.check.id);
     expect(ctx.analyzer.calls).toHaveLength(1);
-    expect((await entitlement(ctx.store, user, ctx.deps.now!())).freeUsedThisMonth).toBe(1);
+    expect((await entitlement(ctx.store, user)).freeUsed).toBe(1);
   });
 
   it("only gives the answer to the person who asked", async () => {

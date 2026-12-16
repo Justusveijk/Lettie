@@ -25,7 +25,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const cancelToken = cancelTokenFor(user.id);
   const plan = await planView(user);
   const helped = helpedText(plan.month);
-  const left = plan.freeLeftThisMonth;
+  const left = plan.freeLeft;
 
   return (
     <>
@@ -54,12 +54,11 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           <div className="lcard">
             <p className="stat">{left}</p>
             <p>
-              gratis {left === 1 ? "vraag" : "vragen"} over deze maand (van de {plan.freeLimit}). Op {plan.resetsOnText} krijgt u er
-              weer {plan.freeLimit}.
+              gratis {left === 1 ? "vraag" : "vragen"} over (van de {plan.freeLimit}{user.familyId ? ", samen met uw gezin" : ""}).
             </p>
             {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
             <p className="hint">
-              Gratis blijft altijd: {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"} per maand, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
+              Gratis: de eerste {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"}, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
               hulp als u bent opgelicht.
             </p>
           </div>
