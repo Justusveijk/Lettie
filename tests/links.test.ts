@@ -56,6 +56,8 @@ describe("reading addresses", () => {
   it("finds links in typed text but not amounts or email addresses", () => {
     expect(urlsInText("Betaal € 12.50 via https://postnl-bezorging.top/betaal of mail info@bank.nl")).toEqual(["https://postnl-bezorging.top/betaal"]);
     expect(urlsInText("kijk op www.ing.nl en bit.ly/3xYz")).toEqual(["www.ing.nl", "bit.ly/3xYz"]);
+    expect(urlsInText("Log in op http://185.22.1.9/login vóór 1.2.3.4 uur")).toEqual(["http://185.22.1.9/login"]);
+    expect(urlsInText("eerst http://10.1.2.3/a dan a.nl")).toEqual(["http://10.1.2.3/a", "a.nl"]);
   });
 });
 
