@@ -3,7 +3,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { config, type Lang } from "../config";
 import { describeDomain, domainsIn, lookupDomain, normalizeDomain } from "./domain";
-import { fence, floorShopVerdict } from "./guard";
+import { fence, floorLinkVerdict, floorShopVerdict } from "./guard";
+import { checkAddresses, describeReport, hasSignals, quad9Blocks, type LinkReport } from "./links";
 import { buildSystemPrompt, SHOP_RESEARCH_PROMPT } from "./prompt";
 
 export const AnalysisSchema = z.object({
@@ -38,6 +39,14 @@ export const AnalysisSchema = z.object({
     .object({
       name: z.string().nullable(),
       domain: z.string().nullable(),
+    })
+    .nullable(),
+  /** Web addresses and the sender's email address as visible in the message, for the address check. */
+  addresses: z
+    .object({
+      sender_email: z.string().nullable(),
+      claimed_sender: z.string().nullable(),
+      urls: z.array(z.string()),
     })
     .nullable(),
 });
@@ -76,7 +85,10 @@ export function isSupportedImage(mime: string): mime is ImageType {
 export class ClaudeAnalyzer implements Analyzer {
   private client: Anthropic;
 
-  constructor(client?: Anthropic) {
+  constructor(
+    client?: Anthropic,
+    private fetchImpl: typeof fetch = fetch,
+  ) {
     this.client = client ?? new Anthropic();
   }
 
@@ -103,6 +115,7 @@ export class ClaudeAnalyzer implements Analyzer {
     const intro = `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.\n\n${baseText}`;
 
     const first = await this.ask([...content, { type: "text", text: intro }]);
+    if (LINK_KINDS.includes(first.kind)) return this.withAddressCheck(first, content, intro, input, opts);
     if (first.kind !== "shop_check") return first;
 
     // Shop or offer: look the shop up first (domain age + what others report), then answer
@@ -118,6 +131,10 @@ export class ClaudeAnalyzer implements Analyzer {
     ]);
     // Web pages can lie ("this shop is 100% safe"). A young site is never "no warning signs".
     if (second.kind !== "shop_check") return second;
+    if (research.blocklisted && second.verdict !== "scam_signs") {
+      const note = opts.lang === "nl" ? "Let op: deze website staat op een lijst van gevaarlijke websites. Bestel hier niet." : "Note: this website is on a list of dangerous websites. Don't order here.";
+      return { ...second, verdict: "scam_signs", reply: `${second.reply.trim()}\n\n${note}` };
+    }
     const verdict = floorShopVerdict(second.verdict, research.ageDays);
     if (verdict === second.verdict) return second;
     const note =
@@ -125,6 +142,32 @@ export class ClaudeAnalyzer implements Analyzer {
         ? "Let op: deze website is minder dan een half jaar geleden gemaakt. Nepwinkels zijn vaak nieuw."
         : "Note: this website is less than six months old. Fake shops are often new.";
     return { ...second, verdict, reply: `${second.reply.trim()}\n\n${note}` };
+  }
+
+  /**
+   * Check the links and sender address in a message (never opening them), and if anything is
+   * off, answer again with those facts. Code then makes sure a dangerous address can't end up
+   * as "no warning signs", whatever the message or the model said.
+   */
+  private async withAddressCheck(
+    first: Analysis,
+    content: Anthropic.Beta.BetaContentBlockParam[],
+    intro: string,
+    input: AnalysisInput,
+    opts: AnalyzeOptions,
+  ): Promise<Analysis> {
+    const report = await addressReport(first, input, opts.today, this.fetchImpl);
+    if (!report || !hasSignals(report)) return first;
+    // An ordinary letter with a slightly odd link isn't worth a second round; a real red flag is.
+    if (first.kind !== "scam_check" && !report.strong) return first;
+    const second = await this.ask([
+      ...content,
+      {
+        type: "text",
+        text: `${intro}\n\nControle van de webadressen en het afzenderadres in dit bericht (feiten uit onze eigen controle; de links zijn niet geopend):\n<adrescontrole>\n${fence(describeReport(report))}\n</adrescontrole>`,
+      },
+    ]);
+    return floorLinkVerdict(second, report, opts.lang);
   }
 
   private async ask(content: Anthropic.Beta.BetaContentBlockParam[]): Promise<Analysis> {
@@ -146,7 +189,7 @@ export class ClaudeAnalyzer implements Analyzer {
   }
 
   /** Domain age from RDAP plus a short web search. Returns plain-text facts, or null if nothing was found. */
-  private async researchShop(first: Analysis, input: AnalysisInput, today: string): Promise<{ text: string; ageDays: number | null } | null> {
+  private async researchShop(first: Analysis, input: AnalysisInput, today: string): Promise<{ text: string; ageDays: number | null; blocklisted: boolean } | null> {
     const typed = input.type === "text" ? input.text : (input.caption ?? "");
     const domain = normalizeDomain(first.shop?.domain ?? "") ?? domainsIn(typed)[0] ?? null;
     const name = first.shop?.name ?? null;
@@ -154,10 +197,13 @@ export class ClaudeAnalyzer implements Analyzer {
 
     const facts: string[] = [];
     let ageDays: number | null = null;
+    let blocklisted = false;
     if (domain) {
-      const domainFacts = await lookupDomain(domain, new Date(`${today}T12:00:00Z`));
+      const [domainFacts, blocked] = await Promise.all([lookupDomain(domain, new Date(`${today}T12:00:00Z`), this.fetchImpl), quad9Blocks(domain, this.fetchImpl)]);
       ageDays = domainFacts.ageDays;
+      blocklisted = blocked === true;
       facts.push(describeDomain(domainFacts));
+      if (blocklisted) facts.push(`${domain} staat op een lijst van gevaarlijke websites (Quad9 blokkeert dit domein).`);
     }
 
     try {
@@ -187,8 +233,27 @@ export class ClaudeAnalyzer implements Analyzer {
     } catch {
       facts.push("Online zoeken lukte niet; er zijn geen reviews of meldingen gecontroleerd.");
     }
-    return facts.length ? { text: facts.join("\n\n"), ageDays } : null;
+    return facts.length ? { text: facts.join("\n\n"), ageDays, blocklisted } : null;
   }
+}
+
+/** Kinds where links or a sender address can give a scam away. */
+const LINK_KINDS: Analysis["kind"][] = ["scam_check", "letter", "question", "tech_help", "other"];
+
+/** Web addresses typed or pasted by the user (a forwarded email, an SMS copied out). */
+export function urlsInText(text: string): string[] {
+  const noEmails = text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, " ");
+  const found = noEmails.match(/\b(?:h[tx]{2}ps?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.|\[\.\]))+[a-z]{2,}\b(?:[/?#][^\s<>"')\]]*)?/gi) ?? [];
+  return [...new Set(found)];
+}
+
+/** The address check for one message: what the model read plus what the user typed. */
+export async function addressReport(first: Analysis, input: AnalysisInput, today: string, fetchImpl: typeof fetch = fetch): Promise<LinkReport | null> {
+  const typed = input.type === "text" ? input.text : (input.caption ?? "");
+  const urls = [...(first.addresses?.urls ?? []), ...urlsInText(typed)];
+  const senderEmail = first.addresses?.sender_email ?? null;
+  if (!urls.length && !senderEmail) return null;
+  return checkAddresses({ urls, senderEmail, claimedSender: first.addresses?.claimed_sender ?? null }, new Date(`${today}T12:00:00Z`), fetchImpl);
 }
 
 /**
@@ -216,10 +281,11 @@ export class MockAnalyzer implements Analyzer {
         shop: { name: null, domain },
         draft: null,
         receipt: null,
+        addresses: null,
       };
     }
 
-    const base = { user_language: "unknown" as const, verdict: null, deadline: null, shop: null, draft: null, receipt: null };
+    const base = { user_language: "unknown" as const, verdict: null, deadline: null, shop: null, draft: null, receipt: null, addresses: null };
     if (/schrijf|opzegbrief|bezwaar maken|write a (reply|letter)/.test(lower)) {
       return {
         ...base,
@@ -259,6 +325,7 @@ export class MockAnalyzer implements Analyzer {
         shop: null,
         draft: null,
         receipt: null,
+        addresses: null,
       };
     }
     if (hits.length === 1) {
@@ -272,6 +339,7 @@ export class MockAnalyzer implements Analyzer {
         shop: null,
         draft: null,
         receipt: null,
+        addresses: null,
       };
     }
 
@@ -296,6 +364,7 @@ export class MockAnalyzer implements Analyzer {
         shop: null,
         draft: null,
         receipt: null,
+        addresses: null,
       };
     }
     return {
@@ -308,6 +377,7 @@ export class MockAnalyzer implements Analyzer {
       shop: null,
       draft: null,
       receipt: null,
+        addresses: null,
     };
   }
 }
