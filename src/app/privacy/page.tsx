@@ -100,7 +100,7 @@ export default function Privacy() {
             <li>Anthropic (Claude): het lezen en uitleggen van uw bericht. Anthropic traint niet op deze gegevens.</li>
             <li>Supabase (database, servers in Frankfurt) en Vercel (website en server, regio Frankfurt).</li>
             <li>Een spraak-naar-tekstdienst, als u spraakberichten stuurt of een vraag inspreekt.</li>
-            <li>Een e-maildienst, voor inlogcodes en herinneringen in de app.</li>
+            <li>Een e-maildienst, voor inlogcodes en herinneringen in de app, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>
           </ul>
           <p>
             Meta en Anthropic kunnen gegevens in de Verenigde Staten verwerken. Dat gebeurt onder het EU-VS Data Privacy

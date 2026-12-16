@@ -3,7 +3,7 @@ import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
-import { claimAiBudget, claimFreeCheck, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
+import { claimAiBudget, claimFreeCheck, creditsLeft, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
 import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
@@ -11,6 +11,8 @@ import type { Transcriber } from "./stt";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "./time";
 import type { Family, InboundMessage, Outbound, ScamVerdict, User } from "./types";
 import type { WhatsAppClient } from "./whatsapp/client";
+import type { EmailSender } from "./web/email";
+import { createPendingFamily, startLink } from "./families";
 
 export interface Deps {
   store: Store;
@@ -19,6 +21,8 @@ export interface Deps {
   transcriber: Transcriber | null;
   now?: () => Date;
   log?: (event: string, data?: Record<string, unknown>) => void;
+  /** Mail to the person who paid (their parent's link, "your parent has joined"). Optional. */
+  email?: EmailSender;
 }
 
 const BTN = {
@@ -159,6 +163,10 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
     if (on && !user.familyId) return void (await say(m.familyShareNoFamily));
     await store.updateUser(user.id, { shareWithFamily: on });
     await say(on ? m.familyShareOn : m.familyShareOff);
+    return;
+  }
+  if (FAMILY_INVITE.includes(cmd)) {
+    await inviteFamily(deps, user);
     return;
   }
   if (cmd === "OPZEGGEN" || cmd === "CANCEL") {
@@ -473,24 +481,111 @@ function cancelMessage(user: User): string {
     : `You can cancel your subscription here: ${link}\nNothing more will be charged after that.`;
 }
 
+/** Words for "invite my son or daughter" (16 Dec): a parent who found Lettie alone brings family in. */
+const FAMILY_INVITE = ["FAMILIE TOEVOEGEN", "FAMILIE UITNODIGEN", "FAMILIE", "UITNODIGEN", "FAMILY ADD", "ADD FAMILY", "INVITE FAMILY", "INVITE"];
+
+/** Without the family plan, a family can try it with two people (the same as one free web invite). */
+const UNPAID_FAMILY_SEATS = 2;
+
+/**
+ * FAMILIE TOEVOEGEN: gives the person a ready message to forward to a son, daughter or anyone
+ * else. Tapping its link opens WhatsApp with START-code typed; sending it joins this family.
+ * The family (and its code) is made here if there isn't one yet; the code never expires.
+ */
+async function inviteFamily(deps: Deps, user: User) {
+  const { store } = deps;
+  const m = t(user.lang);
+  let family = user.familyId ? await store.getFamily(user.familyId) : null;
+  // A cancelled family is kept while it still has bought questions (same rule as the web app).
+  if (!family || (family.status === "cancelled" && (await creditsLeft(store, family.id)) === 0)) {
+    family = await createPendingFamily(store, { email: null, currency: "EUR" });
+    user = await store.updateUser(user.id, { familyId: family.id });
+  }
+  const members = await store.countFamilyMembers(family.id);
+  const seats = isPaying(family) ? config.familySeats : UNPAID_FAMILY_SEATS;
+  if (members >= seats) {
+    await deps.wa.send({ type: "text", to: user.phone, body: isPaying(family) ? m.linkFull : m.familyInviteNeedsPlan(paymentLink(user, deps.now?.() ?? new Date())) });
+    return;
+  }
+  await deps.wa.send({ type: "text", to: user.phone, body: m.familyInviteHow });
+  // A separate message, so it can be forwarded as it is (long-press, Doorsturen).
+  await deps.wa.send({ type: "text", to: user.phone, body: m.familyInviteForward(startLink(config.whatsappNumber, family.startCode)) });
+  deps.log?.("family_invite_made");
+}
+
 async function linkFamily(deps: Deps, user: User, code: string) {
   const { store } = deps;
   const m = t(user.lang);
   const family = await store.getFamilyByStartCode(code);
-  if (!family || family.status === "cancelled") {
+  if (!family || (family.status === "cancelled" && (await creditsLeft(store, family.id)) === 0)) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.linkUnknown });
     return;
   }
+  const paying = isPaying(family);
+  let joined = false;
   if (user.familyId !== family.id) {
-    if ((await store.countFamilyMembers(family.id)) >= config.familySeats) {
-      await deps.wa.send({ type: "text", to: user.phone, body: m.linkFull });
+    const seats = paying ? config.familySeats : UNPAID_FAMILY_SEATS;
+    if ((await store.countFamilyMembers(family.id)) >= seats) {
+      await deps.wa.send({ type: "text", to: user.phone, body: paying ? m.linkFull : m.linkNeedsPlan });
       return;
     }
     user = await store.updateUser(user.id, { familyId: family.id });
+    joined = true;
   }
   deps.log?.("family_linked");
-  if (!user.consentAt) await sendWelcome(deps, user, m.linked);
-  else await deps.wa.send({ type: "text", to: user.phone, body: m.linked });
+  const hello = paying ? m.linked : m.linkedFree(config.freeChecks);
+  if (!user.consentAt) await sendWelcome(deps, user, hello);
+  else await deps.wa.send({ type: "text", to: user.phone, body: hello });
+  if (joined) await tellPayerJoined(deps, family, user);
+}
+
+/** "Someone in your family started with Lettie": mail to whoever paid, so they know it worked. */
+async function tellPayerJoined(deps: Deps, family: Family, joiner: User) {
+  if (!deps.email || !family.payerEmail) return;
+  const tail = joiner.phone.slice(-2);
+  try {
+    const link = startLink(config.whatsappNumber, family.startCode);
+    if (family.currency === "USD") {
+      await deps.email.send({
+        to: family.payerEmail,
+        subject: "Someone in your family started with Lettie",
+        text: `Good news: the WhatsApp number ending in ${tail} just started with Lettie in your family.\n\nWant to add someone else? Send the same link:\n${link}\n\nThe link doesn't expire. A family fits ${config.familySeats} numbers.\n\nLettie`,
+      });
+      return;
+    }
+    await deps.email.send({
+      to: family.payerEmail,
+      subject: "Er is iemand begonnen met Lettie",
+      text: `Goed nieuws: het WhatsApp-nummer dat eindigt op ${tail} is net begonnen met Lettie in uw gezin.\n\nNog iemand toevoegen? Stuur dezelfde link door:\n${startLink(config.whatsappNumber, family.startCode)}\n\nDe link verloopt niet. Er passen ${config.familySeats} nummers in één gezin.\n\nGroet,\nLettie`,
+    });
+  } catch (err) {
+    deps.log?.("email_failed", { what: "family_joined", error: String(err).slice(0, 120) });
+  }
+}
+
+/** After paying for a parent: the parent's link by mail too, so it isn't only on a page seen once. */
+async function mailParentLink(deps: Deps, family: Family) {
+  if (!deps.email || !family.payerEmail) return;
+  const usd = family.currency === "USD";
+  const page = `${config.baseUrl}/${usd ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }, "thanks")}`;
+  const link = startLink(config.whatsappNumber, family.startCode);
+  try {
+    if (usd) {
+      await deps.email.send({
+        to: family.payerEmail,
+        subject: "The Lettie link for your mom or dad",
+        text: `Thank you, the family plan is active.\n\nSend this link to your mom or dad:\n${link}\n\nWhen they tap it, a message is ready. Pressing send and saying "Yes, please" is all it takes. The link doesn't expire and works for the whole family (${config.familySeats} numbers).\n\nA printable card with a QR code is here:\n${page}\n\nWe'll email you as soon as someone has started.\n\nLettie`,
+      });
+      return;
+    }
+    await deps.email.send({
+      to: family.payerEmail,
+      subject: "De Lettie-link voor uw vader of moeder",
+      text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${config.familySeats} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\nGroet,\nLettie`,
+    });
+  } catch (err) {
+    deps.log?.("email_failed", { what: "parent_link", error: String(err).slice(0, 120) });
+  }
 }
 
 async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
@@ -741,7 +836,11 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
       providerCustomerId: event.customerId ?? family.providerCustomerId,
       providerSubscriptionId: event.subscriptionId ?? family.providerSubscriptionId,
     });
-    if (!wasActive) await notifyFamily(deps, family.id);
+    if (!wasActive) {
+      await notifyFamily(deps, family.id);
+      // Paid on the website for a parent who isn't on Lettie yet: mail the parent's link.
+      if ((await store.countFamilyMembers(family.id)) === 0) await mailParentLink(deps, family);
+    }
     deps.log?.("family_activated");
   } else if (event.type === "past_due") {
     await store.updateFamily(family.id, { status: "past_due" });

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   if (user && user.familyId !== family.id) await store.updateUser(user.id, { familyId: family.id });
 
   const provider = getPaymentProvider(currency);
-  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 90 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}${pack ? "&pakket=1" : ""}`;
+  const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}${pack ? "&pakket=1" : ""}`;
   const back = `${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}${userToken ? `?t=${encodeURIComponent(String(form.get("t")))}` : ""}`;
   const { url, customerId } = await provider.createCheckout({ family, email, redirectUrl: thanks, cancelUrl: back, kind: pack ? "pack" : "plan" });
   if (customerId) await store.updateFamily(family.id, { providerCustomerId: customerId, provider: provider.name });

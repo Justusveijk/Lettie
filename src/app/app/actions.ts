@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipKey } from "@/lib/limits";
-import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
@@ -156,6 +156,13 @@ export async function memberLinkAction(_prev: MemberLinkState, form: FormData): 
   const secret = await createMemberLink(getWebDeps(), user, memberId);
   if (!secret) return { error: "Dat lukte niet.", memberId };
   return { secret, memberId };
+}
+
+/** Makes the family (and with it the WhatsApp link for a parent) if there isn't one yet. */
+export async function familyLinkAction() {
+  const user = await requireUser();
+  await ensureFamily(getWebDeps(), user);
+  redirect("/app/familie#whatsapp");
 }
 
 export async function leaveFamilyAction() {

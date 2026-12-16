@@ -4,6 +4,7 @@ import { InMemoryStore } from "@/lib/store/memory";
 import { MockTranscriber } from "@/lib/stt";
 import type { InboundMessage, Outbound } from "@/lib/types";
 import { MockWhatsAppClient } from "@/lib/whatsapp/client";
+import { MockEmailSender } from "@/lib/web/email";
 
 export class ScriptedAnalyzer implements Analyzer {
   calls: AnalysisInput[] = [];
@@ -32,10 +33,12 @@ export function setup(nowIso = "2027-01-10T09:00:00Z") {
   const store = new InMemoryStore();
   const wa = new MockWhatsAppClient();
   const analyzer = new ScriptedAnalyzer();
+  const email = new MockEmailSender();
   let now = new Date(nowIso);
   store.now = () => now;
-  const deps: Deps = { store, wa, analyzer, transcriber: new MockTranscriber("Wat moet ik met deze brief?"), now: () => now };
+  const deps: Deps = { store, wa, analyzer, transcriber: new MockTranscriber("Wat moet ik met deze brief?"), now: () => now, email };
   return {
+    email,
     store,
     wa,
     analyzer,
