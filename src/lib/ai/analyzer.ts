@@ -244,7 +244,9 @@ const LINK_KINDS: Analysis["kind"][] = ["scam_check", "letter", "question", "tec
 export function urlsInText(text: string): string[] {
   const noEmails = text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, " ");
   const found = noEmails.match(/\b(?:h[tx]{2}ps?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.|\[\.\]))+[a-z]{2,}\b(?:[/?#][^\s<>"')\]]*)?/gi) ?? [];
-  return [...new Set(found)];
+  // Raw IP links ("http://185.22.1.9/login") only with a scheme, so amounts and versions don't match.
+  const ips = noEmails.match(/\bh[tx]{2}ps?:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:[/?#][^\s<>"')\]]*)?/gi) ?? [];
+  return [...new Set([...found, ...ips])];
 }
 
 /** The address check for one message: what the model read plus what the user typed. */
