@@ -1,5 +1,5 @@
 import { config } from "./config";
-import { freeKeyFor, personKey } from "./limits";
+import { freeUsedThisMonth as freeUsedNow, personKey } from "./limits";
 import type { Store } from "./store/types";
 import { todayIn } from "./time";
 import type { Check, Family, ScamVerdict, User } from "./types";
@@ -7,7 +7,8 @@ import type { Check, Family, ScamVerdict, User } from "./types";
 /**
  * What is free and what is paid, in one place for WhatsApp and the web app (decided 14 Dec):
  *
- *  Free, every month:  N questions (letters, messages, questions; LETTIE_FREE_CHECKS, default 3).
+ *  Free, every month:  N questions (letters, messages, questions; LETTIE_FREE_CHECKS, default 3),
+ *                      shared by the whole family (16 Dec): a family of 6 gets N together, not N each.
  *  Always free:        help after being scammed, greetings, HULP, WIS ALLES, unreadable photos.
  *  Paid (family plan): unlimited questions, reminders, shop checks, reply writing, the bills and
  *                      subscriptions check, the receipts and warranty list, the monthly overview,
@@ -58,7 +59,7 @@ export async function entitlement(store: Store, user: Who, now = new Date()): Pr
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
   const paying = isPaying(family);
   const freeLimit = config.freeChecks;
-  const freeUsedThisMonth = Math.min(await store.peekLimit(freeKeyFor(user, now)), freeLimit);
+  const freeUsedThisMonth = Math.min(await freeUsedNow(store, user, now), freeLimit);
   const tasteLeft = Object.fromEntries(
     await Promise.all(FEATURES.map(async (f) => [f, paying || (await store.peekLimit(tasteKey(user, f))) === 0] as const)),
   ) as Record<PaidFeature, boolean>;

@@ -26,7 +26,7 @@ export default function Home() {
                 </Link>
               </div>
               <p className="small">
-                Elke maand {free} vragen gratis. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
+                Elke maand {free} vragen gratis per gezin. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
               </p>
             </div>
 

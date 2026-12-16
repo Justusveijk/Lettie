@@ -400,3 +400,33 @@ describe("opening the chat and small talk", () => {
     expect(bodies(ctx.wa.drain())[0]).toContain("gewist");
   });
 });
+
+describe("long waits on WhatsApp", () => {
+  afterEach(() => {
+    delete process.env.LETTIE_HOLD_MESSAGE_MS;
+  });
+
+  it("says once that Lettie is still on it when the answer takes long, before the answer", async () => {
+    process.env.LETTIE_HOLD_MESSAGE_MS = "20";
+    const ctx = setup();
+    await consented(ctx);
+    const analyze = ctx.analyzer.analyze.bind(ctx.analyzer);
+    ctx.analyzer.analyze = async (input) => {
+      await new Promise((r) => setTimeout(r, 80));
+      return analyze(input);
+    };
+    await handleInbound(ctx.deps, text(NL, "Is deze winkel te vertrouwen?"));
+    const out = bodies(ctx.wa.drain());
+    expect(out).toHaveLength(2);
+    expect(out[0]).toContain("nog mee bezig");
+    expect(out[1]).toContain("aanslag");
+  });
+
+  it("sends nothing extra when the answer is quick", async () => {
+    process.env.LETTIE_HOLD_MESSAGE_MS = "1000";
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, text(NL, "Wat is dit?"));
+    expect(bodies(ctx.wa.drain())).toHaveLength(1);
+  });
+});

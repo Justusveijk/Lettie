@@ -350,6 +350,102 @@
   }
 }
 
+/* waiting screen while Lettie works (covers the whole screen, readable without animation) */
+.waiting {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--desk);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: max(2.5rem, env(safe-area-inset-top)) 1.1rem 2rem;
+}
+.waiting-in {
+  width: 100%;
+  max-width: 34rem;
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  padding: 1.6rem 1.4rem;
+  box-shadow: 0 1px 0 var(--rule);
+}
+.waiting h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.8rem;
+}
+.waiting-lede {
+  font-size: 1.2rem;
+  margin: 0 0 1.25rem;
+}
+.waiting-bar {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--rule);
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+.waiting-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-radius: 7px;
+  transition: width 0.9s linear;
+}
+.waiting-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  display: grid;
+  gap: 0.8rem;
+  font-size: 1.2rem;
+}
+.waiting-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.waiting-steps .mark {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 50%;
+  border: 3px solid var(--rule);
+  display: grid;
+  place-items: center;
+}
+.waiting-steps .mark svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.waiting-steps li.done .mark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.waiting-steps li.now {
+  font-weight: 700;
+}
+.waiting-steps li.now .mark {
+  border-color: var(--ink);
+  background: var(--marker);
+}
+.waiting-steps li.todo {
+  opacity: 0.55;
+}
+.waiting-note {
+  background: #fff7cc;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  margin: 0;
+  font-size: 1.1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting-bar span {
+    transition: none;
+  }
+}
+
 /* lists */
 .llist {
   list-style: none;

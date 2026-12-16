@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Waiting } from "../../_components/waiting";
 import { IconSend } from "../../_components/icons";
 
 const SUGGESTIONS: Record<string, string[]> = {
@@ -36,11 +37,17 @@ export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string;
         );
         return;
       }
-      if (json.status !== "ok") throw new Error();
+      if (json.status !== "ok") {
+        setError("Dat lukte niet. Probeert u het nog eens?");
+        return;
+      }
       setQ("");
       router.refresh();
     } catch {
-      setError("Dat lukte niet. Probeert u het nog eens?");
+      // The connection dropped (phone locked, bad signal). Lettie may have answered anyway:
+      // reload the conversation, and only ask to try again if it isn't there.
+      router.refresh();
+      setError("De verbinding viel even weg. Staat het antwoord hierboven er niet bij? Probeert u het dan nog eens.");
     } finally {
       setBusy(false);
     }
@@ -48,6 +55,7 @@ export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string;
 
   return (
     <div className="lcard" style={{ marginTop: "1rem" }}>
+      {busy && <Waiting sending={false} />}
       <label htmlFor="door">{first ? "Nog een vraag hierover?" : "Nog iets vragen?"}</label>
       {first && (
         <div className="row-actions" style={{ marginTop: 0 }}>

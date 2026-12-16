@@ -27,6 +27,28 @@ export function freeKeyFor(user: Pick<User, "id" | "phone"> & { email?: string |
   return `free:${todayIn(now).slice(0, 7)}:${personKey(user)}`;
 }
 
+/** The family's shared free-check ledger for this month (decided 16 Dec: N free questions per family, not per person). */
+export function familyFreeKey(familyId: string, now = new Date()): string {
+  return `free:${todayIn(now).slice(0, 7)}:f:${familyId}`;
+}
+
+/**
+ * The ledgers one free question is counted on: the person's own, and the family's when they are
+ * in one. Both must have room. The person's own ledger means leaving a family (or joining a new
+ * one) doesn't hand out new free questions; the family ledger means 6 people share the same N.
+ */
+export function freeKeysFor(user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }, now = new Date()): string[] {
+  const keys = [freeKeyFor(user, now)];
+  if (user.familyId) keys.push(familyFreeKey(user.familyId, now));
+  return keys;
+}
+
+/** Free questions used this month: the strictest of the person's and the family's ledger. */
+export async function freeUsedThisMonth(store: Store, user: Pick<User, "id" | "phone" | "familyId"> & { email?: string | null }, now = new Date()): Promise<number> {
+  const used = await Promise.all(freeKeysFor(user, now).map((k) => store.peekLimit(k)));
+  return Math.min(Math.max(0, ...used), config.freeChecks);
+}
+
 /** Who someone is for the hidden ledgers: hashed phone (WhatsApp), else hashed email (web), else the account. */
 export function personKey(user: Pick<User, "id" | "phone"> & { email?: string | null }): string {
   if (user.phone) return `p:${hashKey(user.phone)}`;
@@ -40,16 +62,31 @@ export async function freeUsedBefore(store: Store, who: { phone?: string; email?
   return Math.min(await store.peekLimit(key), config.freeChecks);
 }
 
-export type FreeGate = { allowed: true; key: string; count: number } | { allowed: false };
+export type FreeGate = { allowed: true; keys: string[]; count: number } | { allowed: false };
 
 /**
- * Claims one free check of this month before the AI runs (atomic, so ten photos at once can't all
- * slip through). The monthly ledger is the source of truth; `user.freeUsed` only mirrors it.
+ * Claims one free check of this month before the AI runs (atomic per ledger, so ten photos at once
+ * can't all slip through). Counted on the person's ledger and, in a family, on the family's shared
+ * ledger; if either is full, whatever was claimed is handed back. The monthly ledgers are the
+ * source of truth; `user.freeUsed` only mirrors them. Refund with `refundFreeCheck(store, keys)`.
  */
 export async function claimFreeCheck(store: Store, user: User, now = new Date()): Promise<FreeGate> {
-  const key = freeKeyFor(user, now);
-  const r = await store.hitLimit(key, FREE_LEDGER_SECONDS, config.freeChecks);
-  return r.allowed ? { allowed: true, key, count: r.count } : { allowed: false };
+  const claimed: string[] = [];
+  let count = 0;
+  for (const key of freeKeysFor(user, now)) {
+    const r = await store.hitLimit(key, FREE_LEDGER_SECONDS, config.freeChecks);
+    if (!r.allowed) {
+      await refundFreeCheck(store, claimed);
+      return { allowed: false };
+    }
+    claimed.push(key);
+    count = Math.max(count, r.count);
+  }
+  return { allowed: true, keys: claimed, count };
+}
+
+export async function refundFreeCheck(store: Store, keys: string[] | null | undefined): Promise<void> {
+  for (const key of keys ?? []) await store.refundLimit(key);
 }
 
 export type BudgetResult = "ok" | "user_burst" | "user_day" | "service_day";

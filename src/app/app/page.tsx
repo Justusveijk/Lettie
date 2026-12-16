@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         <p className="hint" style={{ marginTop: "-0.25rem" }}>
           {blocked
             ? "Bent u opgelicht? Vertel Lettie wat er gebeurde. Daar helpt ze altijd gratis mee."
-            : `U heeft deze maand nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}. Op ${plan.resetsOnText} krijgt u er weer ${plan.freeLimit}.`}
+            : `Er ${left === 1 ? "is" : "zijn"} deze maand nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? " voor uw gezin samen" : ""}. Op ${plan.resetsOnText} krijgt u er weer ${plan.freeLimit}.`}
         </p>
       )}
 

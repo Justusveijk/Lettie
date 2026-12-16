@@ -31,7 +31,7 @@ export default async function FamilyPage() {
 
       {family && !paid && (
         <p className="notice">
-          Het gezinsabonnement is nog niet betaald. Iedereen kan alvast de gratis vragen gebruiken.{" "}
+          Het gezinsabonnement is nog niet betaald. De {config.freeChecks} gratis vragen per maand deelt u samen.{" "}
           <Link href="/app/abonnement">Abonnement regelen</Link>
         </p>
       )}

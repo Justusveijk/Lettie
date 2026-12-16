@@ -19,7 +19,7 @@ const nl = {
   intentLetter: "Stuur maar een foto van de brief. Zorg dat de hele pagina in beeld is en dat er genoeg licht is. Zijn het meer pagina's? Stuur ze dan na elkaar.",
   intentScam: "Stuur mij het bericht maar door, of maak een screenshot. Dan kijk ik met u mee. Klik intussen nergens op en betaal niets.",
   price: (free: number) =>
-    `Elke maand zijn ${free} vragen gratis. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en tot 6 telefoonnummers in uw gezin. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
+    `Elke maand zijn ${free} vragen gratis, voor uw hele gezin samen. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en tot 6 telefoonnummers in uw gezin. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
   consentThanksPending: "Dank u. Ik kijk nu naar wat u stuurde…",
   consentDeclined:
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
@@ -38,7 +38,7 @@ const nl = {
   readError:
     "Sorry, dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
   paywall: (link: string, free: number, done: MonthSummary, resetsOn: string) =>
-    `${helpedNl(done)}U heeft uw ${free} gratis vragen van deze maand gebruikt. Op ${resetsOn} krijgt u er weer ${free}.\n\nWilt u niet wachten? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kan uw hele gezin meedoen, tot 6 nummers\n\nHet kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar. Betalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
+    `${helpedNl(done)}De ${free} gratis vragen van deze maand zijn gebruikt (in een gezin deelt u ze samen). Op ${resetsOn} krijgt u er weer ${free}.\n\nWilt u niet wachten? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kan uw hele gezin meedoen, tot 6 nummers\n\nHet kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar. Betalen kan hier, met iDEAL: ${link}\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
   lastFree: (resetsOn: string) => `Dit was uw laatste gratis vraag van deze maand. Op ${resetsOn} krijgt u er weer nieuwe.`,
   aftermath:
     "Wat vervelend. Snel handelen helpt, dus doe dit nu:\n\n1. Bel direct uw bank, op het nummer op uw bankpas of de website van de bank. Zeg dat u bent opgelicht; de bank kan betalingen soms nog tegenhouden en uw pas blokkeren.\n2. Heeft u een code, wachtwoord of DigiD gegeven? Verander dat wachtwoord meteen, en meld misbruik van DigiD via digid.nl.\n3. Reageer niet meer op de oplichter en klik nergens meer op.\n4. Doe aangifte bij de politie, via politie.nl of 0900-8844. Bewaar screenshots van de berichten.\n5. Meld het bij de Fraudehelpdesk (fraudehelpdesk.nl). Die helpt ook verder.\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.",
@@ -96,6 +96,7 @@ const nl = {
   shopFooter: "Twijfelt u? Koop het liever bij een winkel die u kent, of betaal achteraf of met creditcard.",
   footer: "Lettie geeft uitleg, geen juridisch of financieel advies.",
   tooMany: "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
+  working: "Ik ben er nog mee bezig en zoek het goed voor u uit. Het antwoord komt zo, u hoeft niets opnieuw te sturen.",
   busy: "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw? Twijfelt u nu over een bericht: klik nergens op en bel zelf het nummer van uw bankpas.",
 };
 
@@ -113,7 +114,7 @@ const en: Messages = {
   intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
   intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
   price: (free) =>
-    `You get ${free} free questions every month. Want more? The family plan is ${eur(config.priceEurCents)} a month: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and up to 6 phone numbers in your family. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
+    `You get ${free} free questions every month, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents)} a month: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and up to 6 phone numbers in your family. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
@@ -129,7 +130,7 @@ const en: Messages = {
   voiceUnavailable: "I can't listen to voice notes right now. Could you type your question or send a photo?",
   readError: "Sorry, that didn't work. Could you try again? Take the photo in good light with the whole letter in view.",
   paywall: (link, free, done, resetsOn) =>
-    `${helpedEn(done)}You've used your ${free} free questions for this month. On ${resetsOn} you get ${free} new ones.\n\nDon't want to wait? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• your whole family can join, up to 6 numbers\n\nIt's ${eur(config.priceEurCents)} a month, cancel any month. Pay here: ${link}\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
+    `${helpedEn(done)}The ${free} free questions for this month have been used (a family shares them). On ${resetsOn} you get ${free} new ones.\n\nDon't want to wait? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• your whole family can join, up to 6 numbers\n\nIt's ${eur(config.priceEurCents)} a month, cancel any month. Pay here: ${link}\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
   lastFree: (resetsOn) => `That was your last free question for this month. On ${resetsOn} you get new ones.`,
   aftermath:
     "I'm sorry. Acting fast helps, so do this now:\n\n1. Call your bank straight away, on the number on your bank card or the bank's website. Say you've been scammed; the bank can sometimes still stop payments and block your card.\n2. Did you give a code, password or DigiD? Change that password now, and report DigiD misuse at digid.nl.\n3. Stop replying to the scammer and don't click anything else.\n4. Report it to the police, at politie.nl or 0900-8844. Keep screenshots of the messages.\n5. Report it to the Fraudehelpdesk (fraudehelpdesk.nl). They help further.\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.",
@@ -185,6 +186,7 @@ const en: Messages = {
   shopFooter: "Not sure? Buy it from a shop you know, or pay afterwards or by credit card.",
   footer: "Lettie explains; it doesn't give legal or financial advice.",
   tooMany: "You've asked a lot today. Could you try again later? Unsure about a message right now: don't click anything and call the number on your bank card.",
+  working: "I'm still on it and checking it carefully for you. The answer is coming, there's no need to send it again.",
   busy: "Lettie is very busy right now. Could you try again in a few hours? Unsure about a message right now: don't click anything and call the number on your bank card.",
 };
 

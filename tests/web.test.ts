@@ -10,7 +10,8 @@ import {
   userForSession,
   verifyEmailCode,
 } from "@/lib/web/accounts";
-import { askLettie, followUp, MAX_FOLLOW_UPS } from "@/lib/web/ask";
+import { answerFor, answerIdFor, askLettie, followUp, MAX_FOLLOW_UPS } from "@/lib/web/ask";
+import { entitlement } from "@/lib/plan";
 import type { WebDeps } from "@/lib/web/deps";
 import { MockEmailSender } from "@/lib/web/email";
 import { familyOverview } from "@/lib/web/family";
@@ -516,5 +517,81 @@ describe("launch features in the app", () => {
     const f = await followUp(ctx.deps, user, a.check.id, "kan het korter?");
     expect(f.status).toBe("ok");
     expect(JSON.stringify(ctx.analyzer.calls.at(-1))).not.toContain("Lettie: Geachte heer");
+  });
+});
+
+describe("free questions are shared by the family (16 Dec)", () => {
+  it("gives a family 3 free questions a month together, not 3 each", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true });
+    if (!res.ok) throw new Error();
+    const mum = res.user;
+    const me = (await ctx.store.getUser(child.id))!;
+    expect((await askLettie(ctx.deps, me, "vraag 1", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, mum, "vraag 2", null)).status).toBe("ok");
+    expect((await entitlement(ctx.store, mum, ctx.deps.now!())).freeLeftThisMonth).toBe(1);
+    expect((await askLettie(ctx.deps, mum, "vraag 3", null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, me, "vraag 4", null)).status).toBe("paywall");
+    expect((await askLettie(ctx.deps, mum, "vraag 4", null)).status).toBe("paywall");
+    expect(ctx.analyzer.calls).toHaveLength(3);
+    // Help after a scam stays free for everyone.
+    expect((await askLettie(ctx.deps, mum, "Ik heb net betaald en nu is mijn geld kwijt", null)).status).toBe("ok");
+  });
+
+  it("keeps a person's own count too, so leaving or joining a family gives no new free questions", async () => {
+    const ctx = webSetup();
+    let user = await signedUp(ctx);
+    for (const q of ["a", "b", "c"]) expect((await askLettie(ctx.deps, user, q, null)).status).toBe("ok");
+    expect((await createInvite(ctx.deps, user, "Mam")).ok).toBe(true);
+    user = (await ctx.store.getUser(user.id))!;
+    expect(user.familyId).toBeTruthy();
+    expect((await askLettie(ctx.deps, user, "d", null)).status).toBe("paywall");
+  });
+
+  it("hands the family's free question back when the person's own count is full", async () => {
+    const ctx = webSetup();
+    const child = await signedUp(ctx, "sanne@example.nl");
+    for (const q of ["a", "b", "c"]) expect((await askLettie(ctx.deps, child, q, null)).status).toBe("ok");
+    const inv = await createInvite(ctx.deps, child, "Mam");
+    if (!inv.ok) throw new Error();
+    // The family ledger started after Sanne's questions, so it only sees what happens from now.
+    const me = (await ctx.store.getUser(child.id))!;
+    expect((await askLettie(ctx.deps, me, "d", null)).status).toBe("paywall");
+    const res = await redeemInvite(ctx.deps, inv.secret, { consent: true, shareWithFamily: true });
+    if (!res.ok) throw new Error();
+    // Sanne's refused try did not use up one of the family's.
+    for (const q of ["e", "f", "g"]) expect((await askLettie(ctx.deps, res.user, q, null)).status).toBe("ok");
+    expect((await askLettie(ctx.deps, res.user, "h", null)).status).toBe("paywall");
+  });
+});
+
+describe("answers survive a dropped connection", () => {
+  const rid = "0b6c1f2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+  it("saves the answer under the request id, and a resend gives the same answer without asking again", async () => {
+    const ctx = webSetup();
+    const user = await signedUp(ctx);
+    expect(await answerFor(ctx.deps, user, rid)).toBeNull();
+    const first = await askLettie(ctx.deps, user, "vraag", null, { requestId: rid });
+    if (first.status !== "ok") throw new Error();
+    expect(first.check.id).toBe(answerIdFor(user.id, rid));
+    expect((await answerFor(ctx.deps, user, rid))?.id).toBe(first.check.id);
+    const again = await askLettie(ctx.deps, user, "vraag", null, { requestId: rid });
+    expect(again.status === "ok" && again.check.id).toBe(first.check.id);
+    expect(ctx.analyzer.calls).toHaveLength(1);
+    expect((await entitlement(ctx.store, user, ctx.deps.now!())).freeUsedThisMonth).toBe(1);
+  });
+
+  it("only gives the answer to the person who asked", async () => {
+    const ctx = webSetup();
+    const a = await signedUp(ctx, "a@example.nl");
+    const b = await signedUp(ctx, "b@example.nl");
+    await askLettie(ctx.deps, a, "vraag", null, { requestId: rid });
+    expect(await answerFor(ctx.deps, b, rid)).toBeNull();
+    expect(answerIdFor(a.id, rid)).not.toBe(answerIdFor(b.id, rid));
+    expect(await answerFor(ctx.deps, a, "not-a-uuid")).toBeNull();
   });
 });

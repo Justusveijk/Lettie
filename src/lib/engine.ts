@@ -3,7 +3,7 @@ import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import type { PaymentEvent } from "./payments";
-import { claimAiBudget, claimFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
+import { claimAiBudget, claimFreeCheck, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
 import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, nextMonthStart, shopAnswer } from "./plan";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
@@ -259,7 +259,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
   const paying = isPaying(family);
   // Claim the free check up front (atomic), so a burst of photos can't all get through.
-  let freeKey: string | null = null;
+  let freeKeys: string[] | null = null;
   let freeCount = 0;
   if (!paying) {
     const gate = await claimFreeCheck(store, user, now);
@@ -270,11 +270,11 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
       deps.log?.("paywall_shown");
       return;
     }
-    freeKey = gate.key;
+    freeKeys = gate.keys;
     freeCount = gate.count;
   }
   const refundFree = async () => {
-    if (freeKey) await store.refundLimit(freeKey);
+    await refundFreeCheck(store, freeKeys);
   };
 
   const budget = await claimAiBudget(store, user.id, deps.log);
@@ -304,10 +304,27 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   }
 
   const today = todayIn(now);
+  // WhatsApp shows "typing…" for at most 25 seconds. A shop check or a long letter can take longer,
+  // so after a short while Lettie says she's still on it (once), and that nothing needs resending.
+  let holding: Promise<unknown> | null = null;
+  const holdTimer =
+    config.holdMessageMs > 0
+      ? setTimeout(() => {
+          holding = say(m.working).catch(() => undefined);
+        }, config.holdMessageMs)
+      : null;
+  const stopHolding = async () => {
+    if (holdTimer) clearTimeout(holdTimer);
+    if (holding) await holding; // the "still on it" message must arrive before the answer
+  };
   let analysis: Analysis;
+  const started = Date.now();
   try {
     analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
+    deps.log?.("analyze_done", { kind: analysis.kind, ms: Date.now() - started, held: !!holding });
+    await stopHolding();
   } catch (err) {
+    await stopHolding();
     deps.log?.("analyze_failed", { error: String(err).slice(0, 200) });
     await refundFree();
     await say(m.readError);
