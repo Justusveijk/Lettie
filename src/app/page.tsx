@@ -12,7 +12,9 @@ export default function Home() {
         <section className="hero">
           <div className="wrap">
             <div>
-              <h1>Snapt u een brief niet? Vraag het Lettie.</h1>
+              <h1>
+                Twijfelt u over een brief of bericht? Laat het Lettie <mark>even zien.</mark>
+              </h1>
               <p className="lede">
                 Stuur via WhatsApp een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is,
                 wat u moet doen en wanneer. En ze zegt het eerlijk als iets op oplichting lijkt.
@@ -49,6 +51,37 @@ export default function Home() {
                 kunt u tot 11 februari bezwaar maken.
                 <br />
                 Zal ik u een paar dagen van tevoren herinneren?
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" aria-labelledby="cijfers">
+          <div className="wrap">
+            <h2 id="cijfers">Oplichting kan iedereen overkomen</h2>
+            <div className="figures">
+              <div className="figure">
+                <div className="people" aria-hidden="true">
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <Person key={i} lit={i === 7} />
+                  ))}
+                </div>
+                <span className="big">1 op de 10</span>
+                <p className="line">
+                  Nederlanders werd in 2025 online <mark>opgelicht of bedrogen.</mark>
+                </p>
+                <p className="src">Bron: CBS, Veiligheidsmonitor 2025 (10,3% van de 15-plussers, online oplichting en fraude)</p>
+              </div>
+              <div className="figure navy">
+                <span className="big">€68,5 miljoen</span>
+                <p className="line">
+                  raakten mensen in 2025 kwijt aan oplichters. <mark>En dat is alleen wat gemeld is.</mark>
+                </p>
+                <div className="inner">
+                  <strong>15.116</strong>
+                  mensen verloren geld
+                </div>
+                <p className="src">Bron: Fraudehelpdesk, Terugblik 2025</p>
               </div>
             </div>
           </div>
@@ -219,5 +252,21 @@ export default function Home() {
       </main>
       <Footer />
     </>
+  );
+}
+
+/** One person in the "1 op de 10" row; the lit one is drawn in the highlighter colour. */
+function Person({ lit }: { lit: boolean }) {
+  return (
+    <svg viewBox="0 0 40 46">
+      <circle cx="20" cy="10" r="9" fill={lit ? "#e4ff3a" : "#16214f"} stroke="#16214f" strokeWidth={lit ? 2.5 : 0} />
+      <path
+        d="M4 44V32a12 12 0 0 1 12-12h8a12 12 0 0 1 12 12v12z"
+        fill={lit ? "#e4ff3a" : "#16214f"}
+        stroke="#16214f"
+        strokeWidth={lit ? 2.5 : 0}
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
