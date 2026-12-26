@@ -16,7 +16,7 @@ export type ReminderResult =
 /** Reminders are paid, with one free try per person (shared with WhatsApp). Claimed only once all else is fine. */
 async function claimReminder(deps: WebDeps, user: User) {
   const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
-  return claimFeature(deps.store, user, "reminder", isPaying(family));
+  return claimFeature(deps.store, user, "reminder", isPaying(family, deps.now?.()));
 }
 
 export async function remindFromCheck(deps: WebDeps, user: User, checkId: string): Promise<ReminderResult> {

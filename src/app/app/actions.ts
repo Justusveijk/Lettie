@@ -4,11 +4,13 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipKey } from "@/lib/limits";
-import { createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
 import { config } from "@/lib/config";
+import { getPaymentProvider } from "@/lib/deps";
+import { changeExtraSeats } from "@/lib/seats";
 
 /* Every action reads the session itself: never trust ids from the browser without checking ownership. */
 
@@ -171,6 +173,14 @@ export async function leaveFamilyAction() {
   redirect("/app/familie");
 }
 
+/** One paid place more or less (plan page). */
+export async function seatsAction(form: FormData) {
+  const user = await requireUser();
+  const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
+  const res = await changeExtraSeats(getWebDeps(), getPaymentProvider(family?.currency ?? "EUR"), user, form.get("delta") === "-1" ? -1 : 1);
+  redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
+}
+
 // ---------------- settings ----------------
 
 export async function settingsAction(form: FormData) {
@@ -197,8 +207,8 @@ export async function settingsAction(form: FormData) {
 export async function deleteAccountAction(form: FormData) {
   const user = await requireUser();
   if (str(form, "confirm").trim().toUpperCase() !== "WIS ALLES") redirect("/app/instellingen?wis=fout#wissen");
+  // Before signing out: if stopping the subscription fails, they can still try again.
+  await closeAccount(getWebDeps(), getPaymentProvider, user);
   await signOut();
-  await getWebDeps().store.deleteUserData(user.id);
-  getWebDeps().log?.("web_user_deleted");
   redirect("/app/inloggen?gewist=1");
 }

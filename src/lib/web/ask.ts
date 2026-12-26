@@ -31,7 +31,7 @@ export type AskResult =
 
 export async function isPaying(deps: WebDeps, user: User): Promise<boolean> {
   if (!user.familyId) return false;
-  return familyPays(await deps.store.getFamily(user.familyId));
+  return familyPays(await deps.store.getFamily(user.familyId), deps.now?.());
 }
 
 function toPage(file: Upload): AnalysisPage | null {

@@ -1,4 +1,5 @@
 import { ClaudeAnalyzer, MockAnalyzer, type Analyzer } from "./ai/analyzer";
+import { config } from "./config";
 import type { Deps } from "./engine";
 import { MockPaymentProvider, MollieProvider, StripeProvider, type PaymentProvider } from "./payments";
 import { InMemoryStore } from "./store/memory";
@@ -68,6 +69,11 @@ export function mockPaymentsAllowed(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   if (process.env.LETTIE_ALLOW_MOCK_PAYMENTS === "true") return true;
   return !process.env.SUPABASE_URL;
+}
+
+/** Can someone really pay now? False on the live site until Mollie (or Stripe) is connected. */
+export function paymentsReady(currency: "EUR" | "USD"): boolean {
+  return getPaymentProvider(currency).name !== "mock" || (config.simulatorEnabled && mockPaymentsAllowed());
 }
 
 /** Simulator wiring: always in-memory and mock WhatsApp, real Claude if a key is set. */

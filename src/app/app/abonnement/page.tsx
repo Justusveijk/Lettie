@@ -1,27 +1,50 @@
 import Link from "next/link";
+import { PlanChooser } from "@/components/plan-chooser";
 import { config } from "@/lib/config";
+import { eur, formatDate } from "@/lib/i18n";
+import { planEurCents } from "@/lib/payments";
+import { graceEnds, isPaying } from "@/lib/plan";
 import { signToken } from "@/lib/privacy";
+import { isPayer, maxExtraSeats, seatsFor, seatsTaken } from "@/lib/seats";
 import { site } from "@/lib/site";
+import { todayIn } from "@/lib/time";
 import { getWebDeps } from "@/lib/web/deps";
 import { helpedText, planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
+import { seatsAction } from "../actions";
 import { PackForm, PaidList } from "../_components/upgrade";
 
 export const metadata = { title: "Abonnement" };
+
+const SEAT_TEXT: Record<string, string> = {
+  ok: "Gelukt, het aantal plekken is aangepast.",
+  not_payer: "Alleen wie betaalt kan plekken aanpassen.",
+  in_use: "Alle plekken zijn in gebruik.",
+  max: "Meer plekken kan niet.",
+};
 
 /** Signed, one-hour link to the existing cancel page (same flow as OPZEGGEN in WhatsApp). */
 function cancelTokenFor(userId: string) {
   return signToken({ u: userId, exp: Math.floor(Date.now() / 1000) + 3600 }, "cancel");
 }
 
-export default async function Subscription({ searchParams }: { searchParams: Promise<{ betaald?: string; fout?: string; pakket?: string }> }) {
+export default async function Subscription({ searchParams }: { searchParams: Promise<{ betaald?: string; fout?: string; pakket?: string; plek?: string }> }) {
   const user = await requireUser();
-  const { betaald, fout, pakket } = await searchParams;
+  const { betaald, fout, pakket, plek } = await searchParams;
   const deps = getWebDeps();
   const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
   const status = family?.status ?? null;
-  const members = family ? await deps.store.countFamilyMembers(family.id) : 1;
-  const active = status === "active" || status === "past_due";
+  const now = deps.now?.() ?? new Date();
+  // "active": nothing to do. After a failed payment or a cancellation the form to pay stays in view.
+  const active = status === "active";
+  const cancelled = status === "cancelled" && isPaying(family, now);
+  const day = (iso: string | Date) => formatDate(todayIn(new Date(iso)), "nl", { year: true });
+  const taken = family ? await seatsTaken(deps.store, family) : 1;
+  const seats = family ? seatsFor(family) : config.familySeats;
+  const extra = family?.extraSeats ?? 0;
+  const interval = family?.interval ?? "month";
+  const per = interval === "year" ? "per jaar" : "per maand";
+  const mayChange = active && !!family && isPayer(family, user);
   const cancelToken = cancelTokenFor(user.id);
   const plan = await planView(user);
   const helped = helpedText(plan.month);
@@ -44,20 +67,48 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
         <div className="lcard">
           <p className="stat">Actief</p>
           <p>
-            Gezinsabonnement, {site.priceNl} per maand. {members} van de {config.familySeats} plekken gebruikt.
+            Gezinsabonnement, {eur(planEurCents(interval, extra))} {per}. {taken} van de {seats} plekken gebruikt.
           </p>
-          {status === "past_due" && (
-            <p className="notice">De laatste afschrijving is niet gelukt. We proberen het nog eens. Lettie blijft gewoon werken.</p>
-          )}
+          {plek && <p className={plek === "ok" ? "ok" : "error"}>{SEAT_TEXT[plek] ?? "Dat lukte niet. Probeert u het nog eens."}</p>}
           <p>
             <Link href="/app/familie">Familie uitnodigen</Link>
           </p>
+          {mayChange && extra < maxExtraSeats() && (
+            <form action={seatsAction}>
+              <input type="hidden" name="delta" value="1" />
+              <button className="lbtn quiet wide" type="submit">
+                Eén plek erbij
+              </button>
+              <p className="hint">
+                Vanaf de volgende betaling is het dan {eur(planEurCents(interval, extra + 1))} {per}.
+              </p>
+            </form>
+          )}
+          {mayChange && extra > 0 && taken < seats && (
+            <form action={seatsAction}>
+              <input type="hidden" name="delta" value="-1" />
+              <button className="linkbtn" type="submit">
+                Eén plek minder ({eur(planEurCents(interval, extra - 1))} {per})
+              </button>
+            </form>
+          )}
           <p className="hint">
-            Opzeggen kan altijd, per maand. <Link href={`/opzeggen?t=${cancelToken}`}>Abonnement opzeggen</Link>
+            Opzeggen kan altijd. <Link href={`/opzeggen?t=${cancelToken}`}>Abonnement opzeggen</Link>
           </p>
         </div>
       ) : (
         <>
+          {status === "past_due" && family?.pastDueSince && (
+            <p className="error">
+              De laatste betaling is niet gelukt.{" "}
+              {plan.paying ? `Het abonnement werkt nog tot ${day(graceEnds(family.pastDueSince))}.` : "Het abonnement staat nu stil."} Betaal
+              hieronder opnieuw, dan loopt alles gewoon door.
+            </p>
+          )}
+          {cancelled && family?.paidUntil && (
+            <p className="notice">Uw abonnement is opgezegd. Het werkt nog tot {day(family.paidUntil)}. Er wordt niets meer afgeschreven.</p>
+          )}
+          {!plan.paying && (
           <div className="lcard">
             <p className="stat">{left}</p>
             <p>
@@ -77,18 +128,17 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               hulp als u bent opgelicht.
             </p>
           </div>
+          )}
           <form className="lcard best" method="post" action="/api/app/checkout">
             <p className="best-tag">Beste keuze</p>
             <h2 style={{ marginTop: 0 }}>Gezinsabonnement</h2>
-            <p className="plan-price">
-              <strong>{site.priceNl}</strong> per maand
-            </p>
-            <p>
-              Voor uw hele gezin, tot {config.familySeats} mensen, zo vaak als u wilt. Maandelijks opzegbaar.
-            </p>
+            <PlanChooser prices={site.planPrices} />
             <PaidList />
-            <p className="hint">Werkt in de app én via WhatsApp.</p>
-            {fout && <p className="error">Zet eerst een vinkje bij de voorwaarden.</p>}
+            {fout && (
+              <p className="error" role="alert">
+                {fout === "betalen" ? "Betalen kan nog niet. Dat komt er binnenkort aan." : "Zet eerst een vinkje bij de voorwaarden."}
+              </p>
+            )}
             <label className="toggle">
               <input type="checkbox" name="agree" value="1" required />
               <span>
@@ -99,11 +149,10 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               Betalen met iDEAL
             </button>
             <p className="hint">
-              De eerste betaling gaat met iDEAL, daarna schrijven we het maandelijks af. Betalen gaat via Mollie; Lettie ziet uw
-              bankgegevens niet.
+              Betalen gaat via Mollie. Lettie ziet uw bankgegevens niet.
             </p>
           </form>
-          <PackForm action="/api/app/checkout" />
+          {!plan.paying && <PackForm action="/api/app/checkout" />}
         </>
       )}
     </>

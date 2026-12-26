@@ -56,6 +56,8 @@ export interface Store {
   updateFamily(id: string, patch: Partial<Family>): Promise<Family>;
   /** Records a paid pack of questions once per payment id. False when this payment was already recorded. */
   addCreditPurchase(purchase: CreditPurchase): Promise<boolean>;
+  /** Takes a refunded pack back. False when this payment has no pack (any more). */
+  removeCreditPurchase(paymentId: string): Promise<boolean>;
   /** All questions this family ever bought in packs. */
   creditsBought(familyId: string): Promise<number>;
 

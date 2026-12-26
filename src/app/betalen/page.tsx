@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/chrome";
+import { PlanChooser } from "@/components/plan-chooser";
 import { verifyToken } from "@/lib/privacy";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
@@ -9,10 +10,12 @@ export const metadata = { title: "Gezinsabonnement – Vraag Lettie" };
 export default async function Betalen({
   searchParams,
 }: {
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{ t?: string; fout?: string }>;
 }) {
-  const { t } = await searchParams;
+  const { t, fout } = await searchParams;
   const self = verifyToken<{ u: string }>(t, "pay");
+  // The parent's link is a WhatsApp link. Until WhatsApp works, a son or daughter sets it up in the app.
+  const viaApp = !self && !config.whatsappReady;
 
   return (
     <>
@@ -24,7 +27,31 @@ export default async function Betalen({
               <h1>Gezinsabonnement nemen</h1>
               <p>
                 Na het betalen kunt u Lettie onbeperkt vragen stellen vanaf dit
-                WhatsApp-nummer. U kunt later tot 5 familieleden toevoegen.
+                WhatsApp-nummer. In het abonnement passen {config.familySeats} mensen.
+              </p>
+            </>
+          ) : viaApp ? (
+            <>
+              <h1>Regel Lettie voor uw vader of moeder</h1>
+              <ol className="steps">
+                <li>
+                  <span>Maak zelf een account met uw e-mailadres.</span>
+                </li>
+                <li>
+                  <span>Kies ‘Familie’ en maak een link voor uw ouder.</span>
+                </li>
+                <li>
+                  <span>Stuur de link door. Uw ouder tikt erop en kan beginnen.</span>
+                </li>
+              </ol>
+              <p>De post van uw ouder blijft privé.</p>
+              <p>
+                <Link className="btn" href="/app/inloggen">
+                  Beginnen
+                </Link>
+              </p>
+              <p className="small">
+                De eerste {config.freeChecks} vragen zijn gratis. Daarna {site.priceNl} per maand of {site.priceYearNl} per jaar.
               </p>
             </>
           ) : (
@@ -43,6 +70,7 @@ export default async function Betalen({
             </>
           )}
 
+          {!viaApp && (
           <form
             className="card"
             method="post"
@@ -65,15 +93,15 @@ export default async function Betalen({
                 </span>
               </p>
             )}
+            <PlanChooser prices={site.planPrices} />
             <p>
-              <strong style={{ fontSize: "1.6rem" }}>
-                {site.priceNl} per maand
-              </strong>
-              , voor tot 6 telefoonnummers. Onbeperkt vragen, herinneringen,
-              winkelcheck, brieven laten schrijven en bonnetjes bewaren.
-              Maandelijks opzegbaar. De eerste betaling gaat met iDEAL, daarna
-              schrijven we het maandelijks af.
+              Onbeperkt vragen, herinneringen, winkelcheck, brieven laten schrijven en bonnetjes bewaren.
             </p>
+            {fout && (
+              <p className="notice" role="alert">
+                Betalen kan nog niet. Dat komt er binnenkort aan.
+              </p>
+            )}
             <label htmlFor="email">
               {self
                 ? "Uw e-mailadres (voor de factuur, mag leeg)"
@@ -98,6 +126,7 @@ export default async function Betalen({
               Betalen met iDEAL
             </button>
           </form>
+          )}
           {self && t && (
             <form
               className="card"
@@ -141,10 +170,12 @@ export default async function Betalen({
               </button>
             </form>
           )}
-          <p className="notice">
-            Betalen gaat via Mollie, een Nederlandse betaaldienst. Lettie ziet
-            uw bankgegevens niet.
-          </p>
+          {!viaApp && (
+            <p className="notice">
+              Betalen gaat via Mollie, een Nederlandse betaaldienst. Lettie ziet
+              uw bankgegevens niet.
+            </p>
+          )}
         </div>
       </main>
       <Footer />

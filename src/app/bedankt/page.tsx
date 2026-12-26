@@ -2,6 +2,7 @@ import { Footer, Header } from "@/components/chrome";
 import { StartCard } from "@/components/start-card";
 import { getDeps } from "@/lib/deps";
 import { verifyToken } from "@/lib/privacy";
+import { seatsFor } from "@/lib/seats";
 import { site } from "@/lib/site";
 
 export const metadata = { title: "Bedankt – Vraag Lettie" };
@@ -66,7 +67,7 @@ export default async function Bedankt({
                   )}
                   <p>
                     Wilt u later meer familieleden toevoegen? Stuur hen dezelfde
-                    link. Er passen 6 nummers in één gezin. De link verloopt niet,
+                    link. Er passen {seatsFor(family)} mensen in uw gezin. De link verloopt niet,
                     en deze pagina staat ook in uw mail.
                   </p>
                 </>

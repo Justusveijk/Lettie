@@ -21,7 +21,7 @@ export default function Voorwaarden() {
 
           <h2>2. Wat Lettie doet</h2>
           <p>
-            Lettie legt via WhatsApp in gewone taal uit wat er in brieven en berichten staat, wijst waarschuwingstekens van
+            Lettie legt in de web-app{config.whatsappReady ? " en via WhatsApp" : ""} in gewone taal uit wat er in brieven en berichten staat, wijst waarschuwingstekens van
             oplichting aan en stuurt op verzoek herinneringen. Lettie gebruikt kunstmatige intelligentie. Antwoorden kunnen
             fouten bevatten.
           </p>
@@ -46,10 +46,21 @@ export default function Voorwaarden() {
               vraag niet, want die dienst is dan al geleverd.
             </li>
             <li>
-              Het gezinsabonnement kost {site.priceNl} per maand (inclusief btw) en geldt voor maximaal 6 telefoonnummers.
+              Het gezinsabonnement kost {site.priceNl} per maand of {site.priceYearNl} per jaar (inclusief btw), voor een gezin tot {config.familySeats} mensen. Elke
+              persoon extra kost {site.extraNl} per maand, of {site.extraYearNl} bij betaling per jaar. Een gezin heeft hoogstens{" "}
+              {config.maxSeats} mensen. Wie alleen betaalt en zelf niets vraagt, telt niet mee.
             </li>
-            <li>De eerste betaling gaat via iDEAL; daarna schrijven wij maandelijks af via automatische incasso.</li>
-            <li>U kunt op elk moment opzeggen: stuur OPZEGGEN in WhatsApp of mail ons. Er wordt daarna niets meer afgeschreven.</li>
+            <li>De eerste betaling gaat via iDEAL; daarna schrijven wij elke maand of elk jaar af via automatische incasso.</li>
+            <li>
+              Lukt een afschrijving niet, dan krijgt wie betaalt een mail. Het abonnement werkt nog {config.graceDays} dagen door,
+              zodat u opnieuw kunt betalen.
+            </li>
+            <li>
+              U kunt op elk moment opzeggen: in de app onder Abonnement, {config.whatsappReady && "met OPZEGGEN in WhatsApp, "}of per
+              mail. Er wordt daarna niets meer afgeschreven, en Lettie blijft werken tot het einde van de periode die u al heeft
+              betaald. Betaalt u per jaar, dan kunt u na het eerste jaar ook tussentijds opzeggen, met een maand opzegtermijn. Het
+              bedrag voor de maanden daarna betalen wij terug; mail ons daarvoor.
+            </li>
             <li>
               U heeft 14 dagen bedenktijd. Door de dienst direct te gebruiken, stemt u ermee in dat wij meteen beginnen. Wilt u
               binnen 14 dagen herroepen, mail ons dan.
@@ -59,7 +70,8 @@ export default function Voorwaarden() {
           <h2>5. Redelijk gebruik</h2>
           <p>
             Lettie is bedoeld voor persoonlijk gebruik binnen een gezin. Wij mogen het gebruik beperken bij misbruik, zoals
-            geautomatiseerde berichten of zakelijk gebruik op grote schaal.
+            geautomatiseerde berichten of zakelijk gebruik op grote schaal. Stelt een gezin veel meer dan 100 vragen per maand, dan
+            kunnen wij contact opnemen. Wij sluiten u niet automatisch af, en hulp na oplichting blijft altijd beschikbaar.
           </p>
 
           <h2>6. Aansprakelijkheid</h2>

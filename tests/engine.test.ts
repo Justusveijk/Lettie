@@ -248,12 +248,12 @@ describe("pay for a parent", () => {
     expect((await ctx.store.getUserByPhone(NL))?.familyId).toBe(fam.id);
   });
 
-  it("caps a family at six numbers", async () => {
+  it("caps a family at the four people in the plan", async () => {
     const ctx = setup();
     const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
     await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
     for (let i = 0; i < 7; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
-    expect(await ctx.store.countFamilyMembers(fam.id)).toBe(6);
+    expect(await ctx.store.countFamilyMembers(fam.id)).toBe(4);
   });
 
   it("caps a family without the plan at two numbers", async () => {
@@ -261,7 +261,7 @@ describe("pay for a parent", () => {
     const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
     for (let i = 0; i < 3; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
     expect(await ctx.store.countFamilyMembers(fam.id)).toBe(2);
-    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gezinsabonnement passen er 6");
+    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gezinsabonnement passen er 4");
   });
 
   it("mails the payer the parent's link on activation, and again when the parent joins", async () => {

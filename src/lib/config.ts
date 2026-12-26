@@ -53,7 +53,15 @@ export const config = {
     return list("LETTIE_WHATSAPP_COUNTRIES", ["31", "32"]);
   },
   get priceEurCents() {
-    return num("LETTIE_PRICE_EUR_CENTS", 999);
+    return num("LETTIE_PRICE_EUR_CENTS", 1299);
+  },
+  /** The same plan paid once a year. */
+  get priceYearEurCents() {
+    return num("LETTIE_PRICE_YEAR_EUR_CENTS", 12900);
+  },
+  /** After a failed payment the plan keeps working this many days, so there is time to fix it. */
+  get graceDays() {
+    return num("LETTIE_GRACE_DAYS", 14);
   },
   get priceUsdCents() {
     return num("LETTIE_PRICE_USD_CENTS", 1299);
@@ -68,8 +76,20 @@ export const config = {
   get packUsdCents() {
     return num("LETTIE_PACK_USD_CENTS", 599);
   },
+  /** People included in the family plan (26 Dec: a family of 4). */
   get familySeats() {
-    return num("LETTIE_FAMILY_SEATS", 6);
+    return num("LETTIE_FAMILY_SEATS", 4);
+  },
+  /** The most people one family can have, extra ones included. */
+  get maxSeats() {
+    return num("LETTIE_MAX_SEATS", 8);
+  },
+  /** Each extra person, on the monthly and on the yearly plan. */
+  get extraSeatEurCents() {
+    return num("LETTIE_EXTRA_SEAT_EUR_CENTS", 199);
+  },
+  get extraSeatYearEurCents() {
+    return num("LETTIE_EXTRA_SEAT_YEAR_EUR_CENTS", 1990);
   },
   /** Days before a deadline that the reminder goes out. */
   get reminderDaysBefore() {
