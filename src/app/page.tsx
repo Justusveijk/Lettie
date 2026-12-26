@@ -53,7 +53,15 @@ export default function Home() {
                 <span>Maak een foto van de brief of het bericht.</span>
               </li>
               <li>
-                <span>Lettie leest mee.</span>
+                <span>
+                  {config.whatsappReady ? (
+                    <>
+                      Stuur die via WhatsApp naar <strong>{site.waDisplay}</strong>.
+                    </>
+                  ) : (
+                    "Lettie leest mee."
+                  )}
+                </span>
               </li>
               <li>
                 <span>U leest wat het is en wat u moet doen.</span>
@@ -126,7 +134,7 @@ export default function Home() {
               <ul>
                 <li>Zoveel vragen als u wilt</li>
                 <li>
-                  Tot {config.familySeats} mensen. Extra persoon: {site.extraNl} per maand
+                  Voor {config.familySeats} mensen. Extra persoon: {site.extraNl} per maand
                 </li>
                 <li>Per maand betalen? Dan elke maand opzegbaar</li>
               </ul>
@@ -180,7 +188,9 @@ export default function Home() {
             <details>
               <summary>Hoe zeg ik op, of wis ik alles?</summary>
               <p>
-                Log in. Opzeggen doet u onder Abonnement. Alles wissen doet u onder Instellingen.
+                {config.whatsappReady
+                  ? "Stuur OPZEGGEN of WIS ALLES naar Lettie. Het kan ook in de app."
+                  : "Log in. Opzeggen doet u onder Abonnement. Alles wissen doet u onder Instellingen."}
               </p>
             </details>
             <details>
