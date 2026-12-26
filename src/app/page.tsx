@@ -28,7 +28,8 @@ export default function Home() {
                 </Link>
               </div>
               <p className="small">
-                De eerste {free} vragen gratis, per gezin. Meer nodig? {site.priceNl} per maand voor het hele gezin. Geen app nodig.
+                De eerste {free} vragen gratis, per gezin. Meer nodig? {site.priceNl} per maand voor een gezin van {config.familySeats}.{" "}
+                {config.whatsappReady ? "Geen app nodig." : "U hoeft niets te installeren."}
               </p>
             </div>
 
@@ -152,11 +153,17 @@ export default function Home() {
               <ol className="steps">
                 <li>
                   <span>
-                    Sla het nummer van Lettie op: <strong>{site.waDisplay}</strong>, of tik op de groene knop.
+                    {config.whatsappReady ? (
+                      <>
+                        Sla het nummer van Lettie op: <strong>{site.waDisplay}</strong>, of tik op de knop bovenaan.
+                      </>
+                    ) : (
+                      "Tik op ‘Stuur Lettie een bericht’ en log in met uw e-mailadres."
+                    )}
                   </span>
                 </li>
                 <li>
-                  <span>Maak een foto van de brief, stuur een screenshot, of spreek uw vraag in.</span>
+                  <span>Maak een foto van de brief, stuur een screenshot, of {config.whatsappReady ? "spreek uw vraag in" : "typ uw vraag"}.</span>
                 </li>
                 <li>
                   <span>Binnen een minuut krijgt u één duidelijk antwoord terug.</span>
@@ -170,7 +177,16 @@ export default function Home() {
                 worden niet gebruikt om AI te trainen en zijn beschermd door de AVG.
               </p>
               <p>
-                Stuur <strong>WIS ALLES</strong> en alles wat Lettie over u weet, is weg.
+                {config.whatsappReady ? (
+                  <>
+                    Stuur <strong>WIS ALLES</strong>
+                  </>
+                ) : (
+                  <>
+                    Kies <strong>Alles wissen</strong> bij Instellingen
+                  </>
+                )}{" "}
+                en alles wat Lettie over u weet, is weg.
               </p>
               <p>Lettie geeft uitleg, geen juridisch of financieel advies. Bij grote zaken wijst ze u de weg naar hulp.</p>
             </div>
@@ -184,8 +200,10 @@ export default function Home() {
               <p>
                 Gratis zijn de eerste {free} vragen (samen met uw gezin), en hulp als u al bent opgelicht is altijd gratis. Elke betaalde functie (herinneringen,
                 winkelcheck, brieven schrijven, vaste lasten, bonnen) mag u één keer gratis proberen. Bevalt het, dan neemt u het gezinsabonnement. Uw zoon, dochter of kleinkind kan
-                het ook voor u regelen: zij betalen, u krijgt een linkje of een kaartje met een QR-code, en u stuurt één
-                berichtje om te beginnen.
+                het ook voor u regelen: zij betalen,{" "}
+                {config.whatsappReady
+                  ? "u krijgt een linkje of een kaartje met een QR-code, en u stuurt één berichtje om te beginnen."
+                  : "en u krijgt een linkje waarmee u meteen kunt beginnen."}
               </p>
               <p>
                 <Link href="/betalen">Betalen voor uw ouder</Link>
@@ -193,7 +211,7 @@ export default function Home() {
             </div>
             <div className="price">
               <div className="amount">{site.priceNl}</div>
-              <div>per maand, maandelijks opzegbaar</div>
+              <div>per maand, of {site.priceYearNl} per jaar</div>
               <ul>
                 <li>Onbeperkt brieven, berichten en vragen</li>
                 <li>Herinneringen voor betaaldata</li>
@@ -201,7 +219,10 @@ export default function Home() {
                 <li>Antwoorden, bezwaren en opzegbrieven schrijven</li>
                 <li>Vaste lasten, bonnen en garanties</li>
                 <li>Maandoverzicht en seintje aan de familie</li>
-                <li>Tot 6 telefoonnummers in één gezin</li>
+                <li>
+                  Voor {config.familySeats} mensen. Extra persoon: {site.extraNl} per maand
+                </li>
+                <li>Per maand betalen? Dan elke maand opzegbaar</li>
                 <li>Betalen met iDEAL, daarna automatische incasso</li>
               </ul>
               <a className="btn" href={site.startHref}>
@@ -231,13 +252,21 @@ export default function Home() {
             </details>
             <details>
               <summary>Werkt het ook in België?</summary>
-              <p>Ja, met een Belgisch nummer kunt u Lettie gewoon gebruiken. Belgische brieven leert ze nog beter kennen.</p>
+              <p>Ja, ook in België kunt u Lettie gewoon gebruiken. Belgische brieven leert ze nog beter kennen.</p>
             </details>
             <details>
               <summary>Hoe zeg ik op?</summary>
               <p>
-                Stuur <strong>OPZEGGEN</strong> naar Lettie. U krijgt een link waarmee u met één klik opzegt. Daarna wordt er
-                niets meer afgeschreven.
+                {config.whatsappReady ? (
+                  <>
+                    Stuur <strong>OPZEGGEN</strong> naar Lettie. U krijgt een link waarmee u met één klik opzegt.
+                  </>
+                ) : (
+                  <>
+                    Ga in de app naar <strong>Abonnement</strong> en kies opzeggen.
+                  </>
+                )}{" "}
+                Daarna wordt er niets meer afgeschreven.
               </p>
             </details>
             <details>
