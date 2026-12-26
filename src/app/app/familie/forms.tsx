@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { inviteAction, memberLinkAction, type InviteState, type MemberLinkState } from "../actions";
 import { ShareLink } from "./share-link";
 
-export function InviteForm({ baseUrl, full }: { baseUrl: string; full: boolean }) {
+/** `upsell` replaces the form once the free invitation is used, but never the link that was just made. */
+export function InviteForm({ baseUrl, full, upsell }: { baseUrl: string; full: boolean; upsell?: ReactNode }) {
   const [state, action, pending] = useActionState<InviteState, FormData>(inviteAction, {});
 
   if (state.secret) {
@@ -20,6 +21,7 @@ export function InviteForm({ baseUrl, full }: { baseUrl: string; full: boolean }
     );
   }
 
+  if (upsell) return upsell;
   if (full) return <p className="empty">Uw gezin is vol. Er kunnen niet meer mensen bij.</p>;
 
   return (

@@ -32,7 +32,9 @@ export const config = {
   },
   /** Public site URL, used in payment links and wa.me links. */
   get baseUrl() {
-    return str("NEXT_PUBLIC_BASE_URL", "http://localhost:3000").replace(/\/$/, "");
+    // Preview deployments have no base URL of their own; Vercel tells them where they live.
+    const preview = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_BRANCH_URL;
+    return str("NEXT_PUBLIC_BASE_URL", preview ? `https://${preview}` : "http://localhost:3000").replace(/\/$/, "");
   },
   /** The WhatsApp number people message, digits only (e.g. 31612345678). */
   get whatsappNumber() {

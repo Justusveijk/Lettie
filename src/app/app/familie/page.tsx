@@ -25,17 +25,26 @@ export default async function FamilyPage() {
   // Without the plan a family can try it with two people (the same rule as on WhatsApp).
   const roomOnWhatsApp = paid ? !full : members.length < 2;
 
-  const invite = plan.tasteLeft.family || full ? (
-          <>
-            {!paid && !full && <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>}
-            <InviteForm baseUrl={config.baseUrl} full={full} />
-          </>
-        ) : (
-          <FeatureUpsell>
-            U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats}{" "}
-            mensen, en stelt iedereen onbeperkt vragen.
-          </FeatureUpsell>
-        );
+  const mayInvite = plan.tasteLeft.family || full;
+  const invite = (
+    <>
+      {mayInvite && !paid && !full && (
+        <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>
+      )}
+      <InviteForm
+        baseUrl={config.baseUrl}
+        full={full}
+        upsell={
+          mayInvite ? undefined : (
+            <FeatureUpsell>
+              U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats}{" "}
+              mensen, en stelt iedereen onbeperkt vragen.
+            </FeatureUpsell>
+          )
+        }
+      />
+    </>
+  );
 
   return (
     <>

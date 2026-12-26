@@ -8,7 +8,6 @@ import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvit
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
-import { config } from "@/lib/config";
 import { getPaymentProvider } from "@/lib/deps";
 import { changeExtraSeats } from "@/lib/seats";
 
@@ -143,7 +142,7 @@ export async function inviteAction(_prev: InviteState, form: FormData): Promise<
             ? "U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw."
             : res.reason === "paywall"
               ? "U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee."
-              : `Er passen ${config.familySeats} mensen in één gezin.`,
+              : "Uw gezin is vol. Bij Abonnement kunt u een plek erbij nemen.",
     };
   }
   refresh();
