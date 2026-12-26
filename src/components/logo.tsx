@@ -1,3 +1,5 @@
+import { LettieMarkOnOpen } from "./logo-fold";
+
 /**
  * Lettie's mark: a letter with a cut corner, highlighted in lime along its left and bottom edge so
  * the highlighter forms the L of Lettie. Decorative next to the word "Lettie", so it is hidden
@@ -24,7 +26,7 @@ export function LettieMark({ size = 40, className }: { size?: number; className?
 export function LettieLogo({ pre, size = 40 }: { pre?: string; size?: number }) {
   return (
     <>
-      <LettieMark size={size} />
+      <LettieMarkOnOpen size={size} />
       <span className="logo-word">
         {pre && <span className="logo-pre">{pre}</span>}
         Lettie
