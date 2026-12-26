@@ -1,4 +1,6 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
 import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
@@ -11,6 +13,7 @@ export const metadata = { title: "Vraag Lettie" };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ nieuw?: string }> }) {
   const user = await requireUser();
+  if (!user.addressForm) redirect("/app/begin"); // asked once, also people who signed up before we asked
   const { nieuw } = await searchParams;
   const deps = getWebDeps();
   const [plan, checks, reminders] = await Promise.all([
@@ -23,7 +26,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const blocked = !paying && left === 0 && credits === 0;
   const upcoming = reminders.slice(0, 3);
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       {nieuw && (
         <p className="ok">
@@ -68,7 +72,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
                 <li key={r.id}>
                   <Link className="row" href="/app/herinneringen">
                     <span className="main">
-                      <span className="title">{r.what}</span>
+                      <span className="title" data-verbatim>{r.what}</span>
                       <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
                         {w.label}
                       </span>
@@ -91,7 +95,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
                 <Link className="row" href={`/app/vraag/${c.id}`}>
                   <KindBadge check={c} />
                   <span className="main">
-                    <span className="title">{c.summary}</span>
+                    <span className="title" data-verbatim>{c.summary}</span>
                     <span className="meta">
                       {kindLabel(c)} · {shortDate(c.createdAt)}
                       {c.channel === "whatsapp" ? " · via WhatsApp" : ""}
@@ -125,7 +129,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
           <span>Vraag hoe iets werkt, stap voor stap.</span>
         </div>
       </div>
-    </>
+    </>,
   );
 }
 

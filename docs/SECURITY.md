@@ -112,7 +112,7 @@ switch on himself, and what is left on purpose.
 - CSP allows inline scripts, because nonces would turn off Partial Prerendering. React escapes
   everything and no page renders user HTML, so the risk is low.
 - A START code (6 characters, about 1 billion options) keeps working for a paying family until
-  the plan is cancelled; anyone the payer forwards it to can join, up to 6 people.
+  the plan is cancelled; anyone the payer forwards it to can join, up to the places in the plan (4, at most 8).
 - Someone with many phone numbers or many network addresses can still get a few free checks
   each. The daily service ceiling caps the total cost.
 - The model can still be wrong. The eval (`npm run eval`) is the guard for answer quality;

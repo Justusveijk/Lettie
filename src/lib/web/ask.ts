@@ -1,4 +1,5 @@
 import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
+import { forPerson } from "../address";
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
 import { claimAiBudget, claimFreeCheck, hashKey, refundFreeCheck, withinLimit } from "../limits";
@@ -124,7 +125,7 @@ export async function askLettie(
       deadlineWhat: null,
       createdAt: now.toISOString(),
       channel: "web",
-      reply: t(user.lang).aftermath,
+      reply: t(user.lang, user.addressForm).aftermath,
       thread: [],
     });
     deps.log?.("aftermath_help", { channel: "web" });
@@ -164,7 +165,7 @@ export async function askLettie(
   let analysis: Analysis;
   const started = Date.now();
   try {
-    analysis = await deps.analyzer.analyze(input, { lang: user.lang, today });
+    analysis = await deps.analyzer.analyze(input, { lang: user.lang, addressForm: user.addressForm, today });
   } catch (err) {
     deps.log?.("web_analyze_failed", { error: String(err).slice(0, 200), refused: err instanceof AnalyzeError });
     await refundFree();
@@ -185,12 +186,12 @@ export async function askLettie(
   let reply = safeReply(analysis.reply, verdict);
   if (analysis.kind === "shop_check" && verdict) {
     const mode = await shopAnswer(deps.store, user, paying, verdict);
-    if (mode === "teaser") reply = t(user.lang).shopTeaser(`${config.baseUrl}/app/abonnement`);
-    if (mode === "taste") reply += `\n\n${t(user.lang).shopTaste}`;
+    if (mode === "teaser") reply = t(user.lang, user.addressForm).shopTeaser(`${config.baseUrl}/app/abonnement`);
+    if (mode === "taste") reply += `\n\n${t(user.lang, user.addressForm).shopTaste}`;
   }
   // Reply writing, the bills check and the receipts list: paid, with one free try (same as WhatsApp).
   // Without it, Lettie says what the plan would do, and the question doesn't count.
-  const ml = t(user.lang);
+  const ml = t(user.lang, user.addressForm);
   const upgradeLink = `${config.baseUrl}/app/abonnement`;
   const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
   const feature = paidKind[analysis.kind as keyof typeof paidKind];
@@ -251,7 +252,7 @@ async function keepReceipt(
   checkId: string,
   now: Date,
 ): Promise<string> {
-  const ml = t(user.lang);
+  const ml = t(user.lang, user.addressForm);
   const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
   const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
   await deps.store.createVaultItem({
@@ -264,7 +265,7 @@ async function keepReceipt(
     warrantyUntil,
     createdAt: now.toISOString(),
   });
-  let text = user.lang === "en" ? "I've kept the details (not the photo). You'll find them under Receipts." : "Ik heb de gegevens bewaard (niet de foto). U vindt ze onder Bonnetjes.";
+  let text = user.lang === "en" ? "I've kept the details (not the photo). You'll find them under Receipts." : forPerson(user.addressForm, "Ik heb de gegevens bewaard (niet de foto). U vindt ze onder Bonnetjes.");
   const remindOn = warrantyUntil ? addDays(warrantyUntil, -30) : null;
   if (warrantyUntil && remindOn && remindOn > todayIn(now)) {
     await deps.store.createReminder({
@@ -328,7 +329,7 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
   const now = deps.now?.() ?? new Date();
   let analysis: Analysis;
   try {
-    analysis = await deps.analyzer.analyze({ type: "text", text }, { lang: user.lang, today: todayIn(now) });
+    analysis = await deps.analyzer.analyze({ type: "text", text }, { lang: user.lang, addressForm: user.addressForm, today: todayIn(now) });
   } catch (err) {
     deps.log?.("web_followup_failed", { error: String(err).slice(0, 200) });
     return { status: "error" };

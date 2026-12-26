@@ -1,4 +1,5 @@
 import { safeReply } from "./ai/guard";
+import { forPerson } from "./address";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
@@ -31,6 +32,8 @@ const BTN = {
   consentNo: "consent:no",
   remind: "remind:",
   noRemind: "noremind",
+  formU: "form:u",
+  formJe: "form:je",
 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -87,28 +90,28 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   if (cmd === "WIS ALLES" || cmd === "DELETE ALL") {
     const lang = user.lang;
     await store.deleteUserData(user.id);
-    await deps.wa.send({ type: "text", to: msg.from, body: t(lang).deleted });
+    await deps.wa.send({ type: "text", to: msg.from, body: t(lang, user.addressForm).deleted });
     deps.log?.("user_deleted");
     return;
   }
   if (cmd === "ENGLISH" || cmd === "NEDERLANDS") {
     const lang: Lang = cmd === "ENGLISH" ? "en" : "nl";
     user = await store.updateUser(user.id, { lang });
-    await say(t(lang).langSwitched);
+    await say(t(lang, user.addressForm).langSwitched);
     return;
   }
   const startMatch = cmd.match(/\bSTART-([A-Z0-9]{4,8})\b/);
   if (startMatch) {
     if (!(await withinLimit(store, `start:${user.id}`, LIMITS.startCodesPerUserPerDay.window, LIMITS.startCodesPerUserPerDay.limit))) {
       deps.log?.("security_rate_limited", { gate: "start_code" });
-      await say(t(user.lang).linkUnknown);
+      await say(t(user.lang, user.addressForm).linkUnknown);
       return;
     }
     await linkFamily(deps, user, startMatch[1]);
     return;
   }
 
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
 
   // ---- WhatsApp's request_welcome: the person opened the chat for the first time ----
   if (msg.kind === "welcome") {
@@ -126,6 +129,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       user = await store.updateUser(user.id, { consentAt: now.toISOString(), pendingMessage: null });
       const onlyHello = pending?.kind === "text" && GREETING.test((pending.text ?? "").trim());
       if (pending && !onlyHello) await handleContent(deps, user, pending, now);
+      else if (user.lang === "nl" && !user.addressForm) await askAddress(deps, user);
       else await say(m.consentThanks);
       return;
     }
@@ -143,6 +147,13 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
 
   if (cmd === "HULP" || cmd === "HELP" || cmd === "?" || cmd === "MENU") {
     await say(m.help(config.freeChecks));
+    return;
+  }
+  // "u" or "je": the buttons after the first yes, or typed later.
+  const form = msg.buttonId === BTN.formU || cmd === "ZEG U" || cmd === "ZEG MAAR U" ? "u" : msg.buttonId === BTN.formJe || cmd === "ZEG JE" || cmd === "ZEG MAAR JE" ? "je" : null;
+  if (form) {
+    await store.updateUser(user.id, { addressForm: form });
+    await say(t("nl", form).addressSet);
     return;
   }
   if (cmd === "STOP") {
@@ -216,7 +227,7 @@ export function verdictCard(kind: string, verdict: ScamVerdict): CardName {
 }
 
 async function sendWelcome(deps: Deps, user: User, prefix?: string) {
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   await deps.wa.send({
     type: "buttons",
     to: user.phone,
@@ -229,13 +240,27 @@ async function sendWelcome(deps: Deps, user: User, prefix?: string) {
   });
 }
 
+/** Right after the first yes: how would you like to be addressed? Whoever ignores it gets "u". */
+async function askAddress(deps: Deps, user: User) {
+  const m = t("nl");
+  await deps.wa.send({
+    type: "buttons",
+    to: user.phone,
+    body: m.askAddress,
+    buttons: [
+      { id: BTN.formU, title: m.addressU },
+      { id: BTN.formJe, title: m.addressJe },
+    ],
+  });
+}
+
 const GREETING = /^(hoi|hallo|hey|hi|hello|goedemorgen|goedemiddag|goedenavond|dag|hallo lettie|hoi lettie|hi lettie|hello lettie)[!. ]*$/i;
 const THANKS = /^(dank(je| je| u)?( wel)?|bedankt|thanks|thank you|ok(é|e|ay)?|top|fijn|super|duidelijk|👍|🙏)[!. ]*$/i;
 
 /** The ice breakers set by `npm run whatsapp:setup -- automations`, answered without the AI and for free. */
-function intentReply(text: string, lang: Lang): string | null {
+function intentReply(text: string, user: User): string | null {
   const s = text.trim().toLowerCase().replace(/[?!.]+$/, "");
-  const m = t(lang);
+  const m = t(user.lang, user.addressForm);
   if (/^(ik heb een brief die ik niet (begrijp|snap)|i have a letter i don'?t understand)$/.test(s)) return m.intentLetter;
   if (/^(is dit bericht te vertrouwen|can i trust this message)$/.test(s)) return m.intentScam;
   if (/^(hoe werkt lettie|how does lettie work)$/.test(s)) return m.help(config.freeChecks);
@@ -246,7 +271,7 @@ function intentReply(text: string, lang: Lang): string | null {
 /** A letter, screenshot, voice note or question. Checks entitlement, asks the AI, answers once. */
 async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: Date) {
   const { store, wa } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const say = (body: string) => wa.send({ type: "text", to: user.phone, body });
 
   // Greetings, thanks and the ice breakers don't use up a free check and don't need the AI.
@@ -254,7 +279,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     const text = (msg.text ?? "").trim();
     if (GREETING.test(text)) return void (await say(m.greeting));
     if (THANKS.test(text)) return void (await say(m.thanks));
-    const intent = intentReply(text, user.lang);
+    const intent = intentReply(text, user);
     if (intent) return void (await say(intent));
   }
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI.
@@ -350,7 +375,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     lang = analysis.user_language;
     user = await store.updateUser(user.id, { lang });
   }
-  const ml = t(lang);
+  const ml = t(lang, user.addressForm);
 
   const deadline =
     (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
@@ -432,7 +457,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
       out.push({
         type: "buttons",
         to: user.phone,
-        body: lang === "nl" ? `Zal ik u herinneren aan: ${deadline.what}?` : `Shall I remind you to: ${deadline.what}?`,
+        body: lang === "nl" ? `${forPerson(user.addressForm, "Zal ik u herinneren aan")}: ${deadline.what}?` : `Shall I remind you to: ${deadline.what}?`,
         buttons,
       });
     }
@@ -478,7 +503,7 @@ function cancelMessage(user: User): string {
   const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 }, "cancel");
   const link = `${config.baseUrl}/opzeggen?t=${token}`;
   return user.lang === "nl"
-    ? `U kunt uw abonnement hier opzeggen: ${link}\nEr wordt daarna niets meer afgeschreven.`
+    ? `${forPerson(user.addressForm, "U kunt uw abonnement hier opzeggen")}: ${link}\nEr wordt daarna niets meer afgeschreven.`
     : `You can cancel your subscription here: ${link}\nNothing more will be charged after that.`;
 }
 
@@ -495,7 +520,7 @@ const UNPAID_FAMILY_SEATS = 2;
  */
 async function inviteFamily(deps: Deps, user: User) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   let family = user.familyId ? await store.getFamily(user.familyId) : null;
   // A cancelled family is kept while it still has bought questions (same rule as the web app).
   if (!family || (hasEnded(family, deps.now?.()) && (await creditsLeft(store, family.id)) === 0)) {
@@ -516,7 +541,7 @@ async function inviteFamily(deps: Deps, user: User) {
 
 async function linkFamily(deps: Deps, user: User, code: string) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const family = await store.getFamilyByStartCode(code);
   if (!family || (hasEnded(family, deps.now?.()) && (await creditsLeft(store, family.id)) === 0)) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.linkUnknown });
@@ -591,7 +616,7 @@ async function mailParentLink(deps: Deps, family: Family) {
 
 async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const check = await store.getCheck(checkId);
   if (!check || check.userId !== user.id || !check.deadline) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.reminderTooLate });
@@ -609,7 +634,7 @@ async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
     deps.log?.("reminder_upsell");
     return;
   }
-  const what = check.deadlineWhat ?? (user.lang === "nl" ? "uw brief" : "your letter");
+  const what = check.deadlineWhat ?? (user.lang === "nl" ? forPerson(user.addressForm, "uw brief") : "your letter");
   await store.createReminder({
     id: newId(),
     userId: user.id,
@@ -695,7 +720,7 @@ async function keepReceipt(
   lang: Lang,
   now: Date,
 ): Promise<string> {
-  const ml = t(lang);
+  const ml = t(lang, user.addressForm);
   const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
   const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
   await deps.store.createVaultItem({
@@ -728,7 +753,7 @@ async function keepReceipt(
 }
 
 async function vaultMessage(deps: Deps, user: User): Promise<string> {
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const items = await deps.store.listVaultItems(user.id);
   if (!items.length) return m.vaultEmpty;
   const lines = items.slice(0, 20).map((v) => {
@@ -910,7 +935,7 @@ async function notifyPack(deps: Deps, familyId: string, questions: number) {
   const now = deps.now?.() ?? new Date();
   for (const u of await deps.store.usersInFamily(familyId)) {
     if (!u.phone || !u.lastInboundAt || now.getTime() - new Date(u.lastInboundAt).getTime() >= WINDOW_MS) continue;
-    await deps.wa.send({ type: "text", to: u.phone, body: t(u.lang).packDone(questions) });
+    await deps.wa.send({ type: "text", to: u.phone, body: t(u.lang, u.addressForm).packDone(questions) });
   }
 }
 
@@ -923,7 +948,7 @@ async function notifyFamily(deps: Deps, familyId: string) {
     const inWindow = u.lastInboundAt && now.getTime() - new Date(u.lastInboundAt).getTime() < WINDOW_MS;
     await deps.wa.send(
       inWindow
-        ? { type: "text", to: u.phone, body: t(u.lang).paymentDone }
+        ? { type: "text", to: u.phone, body: t(u.lang, u.addressForm).paymentDone }
         : { type: "template", to: u.phone, name: u.lang === "nl" ? "lettie_betaling_gelukt_nl" : "lettie_payment_done_en", lang: u.lang, params: [] },
     );
   }

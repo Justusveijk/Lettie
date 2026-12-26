@@ -399,8 +399,27 @@ describe("opening the chat and small talk", () => {
     await handleInbound(ctx.deps, text(NL, "Hallo Lettie"));
     ctx.wa.drain();
     await handleInbound(ctx.deps, button(NL, "consent:yes"));
-    expect(bodies(ctx.wa.drain())[0]).toContain("Stuur maar een foto");
+    const [ask] = ctx.wa.drain();
+    expect(ask.type === "buttons" && ask.buttons.map((b) => b.id)).toEqual(["form:u", "form:je"]);
     expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("asks u or je after yes, and talks that way from then on", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, button(NL, "form:je"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Stuur maar een foto");
+    await handleInbound(ctx.deps, text(NL, "Hoi"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Waar kan ik je mee helpen");
+    await handleInbound(ctx.deps, text(NL, "Zeg maar u"));
+    await handleInbound(ctx.deps, text(NL, "Hoi"));
+    expect(bodies(ctx.wa.drain())[1]).toContain("Waar kan ik u mee helpen");
+  });
+
+  it("says in the first message that Lettie is AI", async () => {
+    const ctx = setup();
+    await handleInbound(ctx.deps, text(NL, "Hallo"));
+    expect(bodies(ctx.wa.drain())[0]).toMatch(/computerhulp met AI/);
   });
 
   it("answers hello with a greeting and thanks with you're welcome, for free", async () => {

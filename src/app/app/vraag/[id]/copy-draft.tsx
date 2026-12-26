@@ -1,9 +1,12 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useState } from "react";
 
 /** The text Lettie wrote, in a box with one big copy button. */
 export function CopyDraft({ text }: { text: string }) {
+  const form = useAddressForm();
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -14,7 +17,8 @@ export function CopyDraft({ text }: { text: string }) {
       setCopied(false);
     }
   }
-  return (
+  return addressed(
+    form,
     <div className="lcard">
       <h2 style={{ marginTop: 0 }}>De tekst om te versturen</h2>
       <p className="hint">Vul zelf in wat tussen [haken] staat. Lees het rustig na voordat u het verstuurt.</p>
@@ -22,6 +26,6 @@ export function CopyDraft({ text }: { text: string }) {
       <button type="button" className="lbtn wide" onClick={copy} style={{ marginTop: "0.75rem" }}>
         {copied ? "Gekopieerd" : "Tekst kopiëren"}
       </button>
-    </div>
+    </div>,
   );
 }

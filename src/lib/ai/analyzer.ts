@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import type { AddressForm } from "../address";
 import { config, type Lang } from "../config";
 import { describeDomain, domainsIn, lookupDomain, normalizeDomain } from "./domain";
 import { fence, floorLinkVerdict, floorShopVerdict } from "./guard";
@@ -67,6 +68,8 @@ export const MAX_PAGES = 5;
 export interface AnalyzeOptions {
   lang: Lang;
   today: string; // YYYY-MM-DD in Europe/Amsterdam
+  /** How this person wants to be addressed in Dutch. Empty: "u". */
+  addressForm?: AddressForm | null;
 }
 
 export interface Analyzer {
@@ -112,7 +115,7 @@ export class ClaudeAnalyzer implements Analyzer {
         : input.caption
           ? `De gebruiker stuurde ${what} met de tekst:\n<bericht>\n${fence(input.caption)}\n</bericht>`
           : `De gebruiker stuurde ${what} zonder tekst.`;
-    const intro = `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.\n\n${baseText}`;
+    const intro = `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.${opts.addressForm === "je" ? ` Aanspreekvorm: "je". Schrijf in reply en deadline je, jij en jouw, nooit u of uw. Een concept (draft) aan een instantie blijft beleefd, met u.` : ""}\n\n${baseText}`;
 
     const first = await this.ask([...content, { type: "text", text: intro }]);
     if (LINK_KINDS.includes(first.kind)) return this.withAddressCheck(first, content, intro, input, opts);

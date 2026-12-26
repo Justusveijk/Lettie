@@ -675,6 +675,20 @@
   flex: none;
   accent-color: var(--ink);
 }
+.address-choice {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0.5rem;
+}
+.address-choice legend {
+  font-weight: 700;
+  padding: 0;
+  margin-bottom: 0.75rem;
+}
+.toggle span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toggle strong {
   display: block;
 }

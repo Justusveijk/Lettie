@@ -1,5 +1,7 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import Link from "next/link";
 import { useEffect } from "react";
 
@@ -8,12 +10,14 @@ import { useEffect } from "react";
  * blank or technical screen: say what happened in plain words, and offer one clear way back.
  */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
+  const form = useAddressForm();
   useEffect(() => {
     console.error(error);
   }, [error]);
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
 
-  return (
+  return addressed(
+    form,
     <div className="lcard" role="alert">
       <h1 style={{ marginTop: 0 }}>Dit scherm laadt niet</h1>
       <p>
@@ -30,6 +34,6 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
           Naar het beginscherm
         </Link>
       </div>
-    </div>
+    </div>,
   );
 }

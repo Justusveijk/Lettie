@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { formatDate } from "@/lib/i18n";
 import { todayIn } from "@/lib/time";
@@ -16,7 +17,8 @@ export default async function Receipts() {
   const [items, plan] = await Promise.all([deps.store.listVaultItems(user.id), planView(user)]);
   const today = todayIn(deps.now?.() ?? new Date());
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <p className="hint" style={{ marginTop: 0 }}>
         <Link href="/app/geschiedenis">‹ Eerder gevraagd</Link>
@@ -46,7 +48,7 @@ export default async function Receipts() {
               <li key={v.id}>
                 <div className="row">
                   <span className="main">
-                    <span className="title">{v.item}</span>
+                    <span className="title" data-verbatim>{v.item}</span>
                     <span className="meta">
                       {[v.shop, v.purchaseDate && `gekocht ${nice(v.purchaseDate)}`, v.amount].filter(Boolean).join(" · ")}
                     </span>
@@ -63,7 +65,7 @@ export default async function Receipts() {
         </ul>
       )}
       <p className="hint">Alleen de gegevens staan bij Lettie, niet de foto. Bewaar de bon zelf ook.</p>
-    </>
+    </>,
   );
 }
 

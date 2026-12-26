@@ -1,18 +1,24 @@
+import { toJe, type AddressForm } from "./address";
 import { config, type Lang } from "./config";
 import type { MonthSummary } from "./plan";
 import type { ScamVerdict } from "./types";
 
 /**
- * Every sentence Lettie sends in the chat. Dutch uses "u": most users are 65+.
+ * Every sentence Lettie sends in the chat. Dutch is written with "u" (most users are 65+);
+ * people who chose "je" get the same sentences through address.ts.
  * Keep each message short: one WhatsApp message per check (cost and clarity).
  */
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie!\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
+    `Hallo, ik ben Lettie, een computerhulp met AI (kunstmatige intelligentie). Ik ben dus geen mens.\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen. Ik kan me vergissen: twijfelt u, bel dan zelf het bedrijf of de instantie.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
   consentYes: "Ja, graag",
   consentNo: "Nee, dank u",
   consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
+  askAddress: "Fijn! Nog één ding: zal ik u of je zeggen?\n\nDaarna kunt u meteen een foto van een brief of bericht sturen.",
+  addressU: "Zeg maar u",
+  addressJe: "Zeg maar je",
+  addressSet: "Goed, dat onthoud ik. Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
   welcomeBack: "Fijn dat u er weer bent! Stuur gerust een foto van een brief of een bericht waar u over twijfelt.",
   greeting: "Hallo! Waar kan ik u mee helpen? Stuur gerust een foto van een brief, of een bericht waar u niet zeker van bent.",
   thanks: "Graag gedaan! Ik ben er als u weer iets krijgt waar u over twijfelt.",
@@ -25,7 +31,7 @@ const nl = {
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
   needConsent: "Ik lees uw bericht pas als u akkoord gaat. Tik op ‘Ja, graag’ hierboven, of stuur JA.",
   help: (free: number) =>
-    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE TOEVOEGEN – uw zoon, dochter of kleinkind erbij halen\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
+    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE TOEVOEGEN – uw zoon, dochter of kleinkind erbij halen\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nZEG JE of ZEG U – hoe ik u aanspreek\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
   deleted:
     "Klaar. Al uw gegevens bij Lettie zijn gewist: berichten, samenvattingen en herinneringen. Stuurt u weer een bericht, dan begint u opnieuw.",
   remindersOff: "Goed, u krijgt geen herinneringen meer. Stuur HERINNERINGEN AAN om ze weer aan te zetten.",
@@ -119,10 +125,15 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie!\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
+    `Hi, I'm Lettie, a computer helper that uses AI (artificial intelligence). So I'm not a person.\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do. I can make mistakes: if in doubt, call the company yourself.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
   consentYes: "Yes, please",
   consentNo: "No, thanks",
   consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",
+  // Only Dutch has two forms of "you"; these are never sent in English.
+  askAddress: "",
+  addressU: "",
+  addressJe: "",
+  addressSet: "",
   welcomeBack: "Good to see you again! Send a photo of a letter or a message you're unsure about any time.",
   greeting: "Hello! How can I help? Send a photo of a letter, or a message you're not sure about.",
   thanks: "You're welcome! I'm here whenever something else turns up.",
@@ -220,8 +231,17 @@ const en: Messages = {
 
 export const messages: Record<Lang, Messages> = { nl, en };
 
-export function t(lang: Lang): Messages {
-  return messages[lang];
+/** The same messages for someone who chose "je". */
+function withJe<T>(messages: T): T {
+  if (typeof messages === "string") return toJe(messages) as T;
+  if (typeof messages === "function") return ((...args: unknown[]) => toJe(String(messages(...args)))) as T;
+  return Object.fromEntries(Object.entries(messages as object).map(([k, v]) => [k, withJe(v)])) as T;
+}
+const nlJe: Messages = withJe(nl);
+
+export function t(lang: Lang, form?: AddressForm | null): Messages {
+  if (lang === "en") return en;
+  return form === "je" ? nlJe : nl;
 }
 
 export function eur(cents: number): string {

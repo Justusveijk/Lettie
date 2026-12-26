@@ -1,10 +1,13 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addReminderAction, type ReminderFormState } from "../actions";
 
 /** `trial`: not paying yet, so this is the one free reminder. */
 export function AddReminder({ trial = false }: { trial?: boolean }) {
+  const address = useAddressForm();
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<ReminderFormState, FormData>(addReminderAction, {});
   const form = useRef<HTMLFormElement>(null);
@@ -21,7 +24,8 @@ export function AddReminder({ trial = false }: { trial?: boolean }) {
     );
   }
 
-  return (
+  return addressed(
+    address,
     <form ref={form} action={action} className="lcard">
       <h2 style={{ marginTop: 0 }}>Nieuwe herinnering</h2>
       {state.error && (
@@ -54,6 +58,6 @@ export function AddReminder({ trial = false }: { trial?: boolean }) {
       <button className="lbtn wide" type="submit" disabled={pending}>
         {pending ? "Even geduld…" : "Opslaan"}
       </button>
-    </form>
+    </form>,
   );
 }

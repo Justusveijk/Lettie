@@ -16,7 +16,7 @@ export default function Home() {
                 Twijfelt u over een brief of bericht? Laat het Lettie <mark>even zien.</mark>
               </h1>
               <p className="lede">
-                Stuur via WhatsApp een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is,
+                Stuur {config.whatsappReady ? "via WhatsApp " : ""}een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is,
                 wat u moet doen en wanneer. En ze zegt het eerlijk als iets op oplichting lijkt.
               </p>
               <div className="actions">
@@ -108,8 +108,8 @@ export default function Home() {
               <div>
                 <h3>Op tijd herinnerd worden</h3>
                 <p>
-                  Staat er een datum in de brief? Met één tik krijgt u een paar dagen van tevoren een herinnering via
-                  WhatsApp. Elke maand krijgt u een kort overzicht.
+                  Staat er een datum in de brief? Met één tik krijgt u een paar dagen van tevoren een herinnering
+                  {config.whatsappReady ? " via WhatsApp. Elke maand krijgt u een kort overzicht." : " per e-mail en in de app."}
                 </p>
               </div>
               <div>

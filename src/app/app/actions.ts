@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipKey } from "@/lib/limits";
@@ -52,7 +52,7 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
     return { ...prev, error };
   }
   await signIn(res.user.id);
-  redirect(res.isNew || !res.user.name ? "/app/instellingen?welkom=1" : "/app");
+  redirect(res.user.addressForm ? "/app" : "/app/begin");
 }
 
 export async function logoutAction() {
@@ -72,7 +72,7 @@ export async function acceptInviteAction(form: FormData) {
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
   if (!existing) await signIn(res.user.id);
-  redirect(existing ? "/app/familie" : "/app?nieuw=1");
+  redirect(existing ? "/app/familie" : "/app/begin");
 }
 
 export async function memberLinkLoginAction(form: FormData) {
@@ -182,25 +182,40 @@ export async function seatsAction(form: FormData) {
 
 // ---------------- settings ----------------
 
+const addressFrom = (form: FormData) => (form.get("address") === "je" ? "je" : "u");
+
+/** The welcome screen: name and "u" or "je". Asked once; both can be changed under settings. */
+export async function beginAction(form: FormData) {
+  const user = await requireUser();
+  await getWebDeps().store.updateUser(user.id, {
+    name: str(form, "name").trim().slice(0, 40) || null,
+    addressForm: addressFrom(form),
+  });
+  revalidatePath("/app", "layout"); // the layout tells client components "u" or "je"
+  redirect("/app?nieuw=1");
+}
+
 export async function settingsAction(form: FormData) {
   const user = await requireUser();
   const name = str(form, "name").trim().slice(0, 40);
   const deps = getWebDeps();
-  const keepAnswers = form.get("welkom") ? (user.keepAnswers ?? true) : !!form.get("keep");
+  const keepAnswers = !!form.get("keep");
   await deps.store.updateUser(user.id, {
     name: name || null,
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
     keepAnswers,
+    addressForm: addressFrom(form),
     ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
   // Family links switched off: any link already made stops working too.
-  if (user.managedByFamily && !form.get("relink") && !form.get("welkom")) await deps.store.revokeMemberLinks(user.id);
+  if (user.managedByFamily && !form.get("relink")) await deps.store.revokeMemberLinks(user.id);
   // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
   }
-  redirect(form.get("welkom") ? "/app" : "/app/instellingen?opgeslagen=1");
+  revalidatePath("/app", "layout");
+  redirect("/app/instellingen?opgeslagen=1");
 }
 
 export async function deleteAccountAction(form: FormData) {
