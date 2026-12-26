@@ -4,18 +4,21 @@ import { APPLE_SUBSCRIPTIONS_URL } from "@/lib/mails";
 import { inIphoneApp } from "@/lib/web/native";
 import { getWebDeps } from "@/lib/web/deps";
 import { isPayer } from "@/lib/seats";
+import { memberLabel } from "@/lib/web/family";
 import { requireUser } from "@/lib/web/session";
 import { site } from "@/lib/site";
-import { deleteAccountAction, logoutAction, settingsAction } from "../actions";
+import { deleteAccountAction, logoutAction, settingsAction, signOutElsewhereAction } from "../actions";
 
 export const metadata = { title: "Instellingen" };
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; wis?: string }> }) {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; wis?: string; elders?: string }> }) {
   const user = await requireUser();
-  const { opgeslagen, wis } = await searchParams;
   const iphone = await inIphoneApp();
   const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
   const paysApple = family?.provider === "apple" && family.status !== "cancelled" && isPayer(family, user);
+  const { opgeslagen, wis, elders } = await searchParams;
+  // Only the person who set this account up can ever make a sign-in link for it.
+  const helper = user.managedByFamily && user.familyLinkBy ? await getWebDeps().store.getUser(user.familyLinkBy) : null;
 
   return addressed(
     user.addressForm,
@@ -46,12 +49,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             en houden we alleen een korte samenvatting. Uw foto&apos;s bewaren we nooit.
           </span>
         </label>
-        {user.managedByFamily && (
+        {helper && (
           <label className="toggle">
             <input type="checkbox" name="relink" value="1" defaultChecked={user.allowFamilyLink !== false} />
             <span>
-              <strong>Familie mag een nieuwe inloglink voor mij maken</strong>
-              Handig als u een nieuwe telefoon heeft. Wie zo&apos;n link gebruikt, komt in uw account.
+              <strong><span data-verbatim>{memberLabel(helper)}</span> mag een nieuwe inloglink voor mij maken</strong>
+              Handig als u een nieuwe telefoon heeft. Wie zo&apos;n link gebruikt, komt in uw account. Zet u dit uit, dan
+              wordt u op andere apparaten uitgelogd.
             </span>
           </label>
         )}
@@ -83,10 +87,16 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </>
       )}
 
-      <h2>Uitloggen</h2>
+      <h2 id="uitloggen">Uitloggen</h2>
+      {elders && <p className="ok">U bent op alle andere apparaten uitgelogd.</p>}
       <form action={logoutAction}>
         <button className="lbtn quiet wide" type="submit">
           Uitloggen op deze telefoon
+        </button>
+      </form>
+      <form action={signOutElsewhereAction} style={{ marginTop: "0.75rem" }}>
+        <button className="linkbtn" type="submit">
+          Op alle andere apparaten uitloggen
         </button>
       </form>
 

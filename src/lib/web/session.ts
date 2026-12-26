@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { User } from "../types";
-import { endSession, SESSION_DAYS, startSession, userForSession } from "./accounts";
+import { endOtherSessions, endSession, SESSION_DAYS, startSession, userForSession } from "./accounts";
 import { getWebDeps } from "./deps";
 
 /** Cookie-based sessions for the web app. Server-side only. */
@@ -29,6 +29,11 @@ export async function signIn(userId: string) {
     path: "/",
     maxAge: SESSION_DAYS * 24 * 3600,
   });
+}
+
+/** Signs this person out everywhere except in the browser they are using now. */
+export async function signOutElsewhere(userId: string) {
+  await endOtherSessions(getWebDeps(), userId, (await cookies()).get(SESSION_COOKIE)?.value);
 }
 
 export async function signOut() {

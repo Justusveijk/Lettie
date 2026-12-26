@@ -4,10 +4,10 @@ import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { creditsLeft, ipKey, withinLimit } from "@/lib/limits";
-import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { closeAccount, createInvite, createMemberLink, ensureFamily, leaveFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
-import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
+import { currentUser, requireUser, signIn, signOut, signOutElsewhere } from "@/lib/web/session";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { isPaying } from "@/lib/plan";
 import { checkPayments, withdraw, withdrawPack } from "@/lib/web/payments";
@@ -79,6 +79,8 @@ export async function acceptInviteAction(form: FormData) {
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
   if (!existing) await signIn(res.user.id);
+  // Whoever used to help with this account may still be signed in to it somewhere.
+  else if (existing.managedByFamily && existing.familyId !== res.user.familyId) await signOutElsewhere(existing.id);
   redirect(existing ? "/app/familie" : "/app/begin");
 }
 
@@ -175,7 +177,9 @@ export async function familyLinkAction() {
 
 export async function leaveFamilyAction() {
   const user = await requireUser();
-  await getWebDeps().store.updateUser(user.id, { familyId: null });
+  if ((await leaveFamily(getWebDeps(), user)) === "payer") redirect("/app/familie?fout=betaler");
+  // A helper in that family may still be signed in to this account somewhere.
+  if (user.managedByFamily) await signOutElsewhere(user.id);
   redirect("/app/familie");
 }
 
@@ -254,22 +258,32 @@ export async function settingsAction(form: FormData) {
   const name = str(form, "name").trim().slice(0, 40);
   const deps = getWebDeps();
   const keepAnswers = !!form.get("keep");
+  const mayBeLinked = !!user.managedByFamily && !!user.familyLinkBy;
   await deps.store.updateUser(user.id, {
     name: name || null,
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
     keepAnswers,
     addressForm: addressFrom(form),
-    ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
+    ...(mayBeLinked ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
-  // Family links switched off: any link already made stops working too.
-  if (user.managedByFamily && !form.get("relink")) await deps.store.revokeMemberLinks(user.id);
+  // Sign-in links switched off: links already made stop working, and whoever used one is signed out.
+  if (mayBeLinked && user.allowFamilyLink !== false && !form.get("relink")) {
+    await deps.store.revokeMemberLinks(user.id);
+    await signOutElsewhere(user.id);
+  }
   // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
   }
   revalidatePath("/app", "layout");
   redirect("/app/instellingen?opgeslagen=1");
+}
+
+export async function signOutElsewhereAction() {
+  const user = await requireUser();
+  await signOutElsewhere(user.id);
+  redirect("/app/instellingen?elders=1#uitloggen");
 }
 
 export async function deleteAccountAction(form: FormData) {

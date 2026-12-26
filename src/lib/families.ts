@@ -1,6 +1,6 @@
 import { newId, newStartCode } from "./privacy";
 import type { Store } from "./store/types";
-import type { Family } from "./types";
+import type { Family, User } from "./types";
 
 export async function createPendingFamily(store: Store, opts: { email: string | null; currency: "EUR" | "USD" }): Promise<Family> {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -19,6 +19,22 @@ export async function createPendingFamily(store: Store, opts: { email: string | 
     });
   }
   throw new Error("could not create a unique start code");
+}
+
+/**
+ * Moves someone to another family, or out of one (null). What they allowed was for the people in the
+ * old family, so it never comes along: the new family sees nothing and can't sign in for them until
+ * they say so again, and sign-in links already made stop working.
+ */
+export async function moveToFamily(
+  store: Store,
+  user: User,
+  familyId: string | null,
+  allow: { shareWithFamily?: boolean; familyLinkBy?: string | null } = {},
+): Promise<User> {
+  if (user.familyId === familyId) return user;
+  await store.revokeMemberLinks(user.id);
+  return store.updateUser(user.id, { familyId, shareWithFamily: allow.shareWithFamily ?? false, familyLinkBy: allow.familyLinkBy ?? null });
 }
 
 /** wa.me link that pre-fills the START code, for the payer to forward to a parent. */

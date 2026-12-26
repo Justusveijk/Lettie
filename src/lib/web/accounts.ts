@@ -1,10 +1,10 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { config } from "../config";
-import { createPendingFamily } from "../families";
+import { createPendingFamily, moveToFamily } from "../families";
 import { creditsLeft, freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
 import { claimFeature, hasEnded, isPaying } from "../plan";
 import { newId } from "../privacy";
-import { isPayer, seatsFor, seatsTaken } from "../seats";
+import { isPayer, paysForFamily, seatsFor, seatsTaken } from "../seats";
 import type { LoginToken } from "../store/types";
 import type { PaymentProvider } from "../payments";
 import type { Family, User } from "../types";
@@ -95,7 +95,7 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
   };
   try {
     // The stand-in only keeps mail in memory: outside test mode nobody would ever get the code.
-    if (!deps.email.real && !config.simulatorEnabled) throw new Error("no email service");
+    if (!deps.email.real && !config.codeOnScreen) throw new Error("no email service");
     await deps.email.send(msg);
   } catch (err) {
     deps.log?.("email_failed", { what: "code", error: String(err).slice(0, 120) });
@@ -103,7 +103,7 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
   }
   deps.log?.("web_code_sent");
   // Test mode only: without a real email service, show the code on screen.
-  return { ok: true, email, devCode: !deps.email.real && config.simulatorEnabled ? code : undefined };
+  return { ok: true, email, devCode: !deps.email.real && config.codeOnScreen ? code : undefined };
 }
 
 export type VerifyCodeResult = { ok: true; user: User; isNew: boolean } | { ok: false; reason: "wrong" | "expired" | "too_many" };
@@ -191,6 +191,12 @@ export async function endSession(deps: WebDeps, token: string | undefined) {
   if (token) await deps.store.deleteSession(sessionId(token));
 }
 
+/** Signs someone out on every other phone and browser, for instance one that a helper used. */
+export async function endOtherSessions(deps: WebDeps, userId: string, token: string | undefined) {
+  await deps.store.deleteOtherSessions(userId, token ? sessionId(token) : null);
+  deps.log?.("web_signed_out_elsewhere");
+}
+
 // ---------------- family invites and sign-in links ----------------
 
 async function makeToken(deps: WebDeps, data: Pick<LoginToken, "kind" | "userId" | "familyId" | "name" | "createdBy">) {
@@ -225,7 +231,8 @@ export async function ensureFamily(deps: WebDeps, user: User) {
     if (family && (!hasEnded(family, deps.now?.()) || (await creditsLeft(deps.store, family.id)) > 0)) return { user, family };
   }
   const family = await createPendingFamily(deps.store, { email: user.email ?? null, currency: "EUR" });
-  const updated = await deps.store.updateUser(user.id, { familyId: family.id });
+  // Coming from another family, what they allowed there stays behind.
+  const updated = user.familyId ? await moveToFamily(deps.store, user, family.id) : await deps.store.updateUser(user.id, { familyId: family.id });
   return { user: updated, family };
 }
 
@@ -257,7 +264,7 @@ export async function peekInvite(deps: WebDeps, secret: string) {
   return { name: token.name ?? "", inviterName: inviter?.name ?? null, familyId: family.id };
 }
 
-export type RedeemInviteResult = { ok: true; user: User } | { ok: false; reason: "invalid" | "full" | "consent" };
+export type RedeemInviteResult = { ok: true; user: User } | { ok: false; reason: "invalid" | "full" | "consent" | "payer" };
 
 /**
  * Accepts an invite. With `existing` (someone already signed in), that account joins the family.
@@ -277,13 +284,20 @@ export async function redeemInvite(
   }
   const family = await deps.store.getFamily(token.familyId);
   if (!family || hasEnded(family, deps.now?.())) return { ok: false, reason: "invalid" };
+  if (opts.existing && (await paysForFamily(deps.store, opts.existing))) return { ok: false, reason: "payer" };
   if ((await seatsTaken(deps.store, family)) >= seatsFor(family)) return { ok: false, reason: "full" };
   const t = now(deps).toISOString();
   // One invite, one account: two taps at once (or a forwarded link) can't both create one.
   if (!(await deps.store.claimLoginToken(token.id, t))) return { ok: false, reason: "invalid" };
   let user: User;
   if (opts.existing) {
-    user = await deps.store.updateUser(opts.existing.id, { familyId: token.familyId, shareWithFamily: opts.shareWithFamily });
+    // Someone who already has letters here: the new family may only sign them in if they ticked that now.
+    const mayLink = !!opts.existing.managedByFamily && opts.allowFamilyLink === true;
+    user = await moveToFamily(deps.store, opts.existing, token.familyId, {
+      shareWithFamily: opts.shareWithFamily,
+      familyLinkBy: mayLink ? token.createdBy : null,
+    });
+    if (mayLink) user = await deps.store.updateUser(user.id, { allowFamilyLink: true });
   } else {
     user = await deps.store.createUser({
       id: newId(),
@@ -302,18 +316,32 @@ export async function redeemInvite(
       managedByFamily: true,
       keepAnswers: true,
       allowFamilyLink: opts.allowFamilyLink ?? true,
+      familyLinkBy: token.createdBy,
     });
   }
   deps.log?.("web_invite_accepted");
   return { ok: true, user };
 }
 
-/** A family member makes a fresh sign-in link for a parent who joined by invite (new phone, lost session). */
+/**
+ * May `helper` make a sign-in link for this member? Such a link opens all their letters, so only the
+ * person who set the account up may, as the invitation says. Not just anyone who is in the family.
+ */
+export function maySignInFor(helper: Pick<User, "id" | "familyId">, member: User): boolean {
+  return (
+    !!helper.familyId &&
+    member.familyId === helper.familyId &&
+    member.id !== helper.id &&
+    !!member.managedByFamily &&
+    member.allowFamilyLink !== false &&
+    member.familyLinkBy === helper.id
+  );
+}
+
+/** Whoever set up a parent's account makes a fresh sign-in link for them (new phone, lost session). */
 export async function createMemberLink(deps: WebDeps, helper: User, memberId: string): Promise<string | null> {
   const member = await deps.store.getUser(memberId);
-  if (!member || !helper.familyId || member.familyId !== helper.familyId || !member.managedByFamily || member.allowFamilyLink === false || member.id === helper.id) {
-    return null;
-  }
+  if (!member || !maySignInFor(helper, member)) return null;
   const { window, limit } = LIMITS.memberLinksPerUserPerDay;
   if (!(await withinLimit(deps.store, `member-link:${helper.id}`, window, limit))) {
     deps.log?.("security_rate_limited", { gate: "member_link" });
@@ -330,7 +358,15 @@ export async function redeemMemberLink(deps: WebDeps, secret: string): Promise<U
   if (!token?.userId) return null;
   if (!(await deps.store.claimLoginToken(token.id, now(deps).toISOString()))) return null;
   const user = await deps.store.getUser(token.userId);
-  // The parent may have switched family links off after this one was made.
-  if (!user || user.allowFamilyLink === false || !user.managedByFamily) return null;
+  const helper = token.createdBy ? await deps.store.getUser(token.createdBy) : null;
+  // Since this link was made, the parent may have switched links off, or either may have left the family.
+  if (!user || !helper || !maySignInFor(helper, user)) return null;
   return user;
+}
+
+/** Leaves the family. Whoever pays for a running plan has to stop that first. */
+export async function leaveFamily(deps: WebDeps, user: User): Promise<"ok" | "payer"> {
+  if (await paysForFamily(deps.store, user)) return "payer";
+  await moveToFamily(deps.store, user, null);
+  return "ok";
 }

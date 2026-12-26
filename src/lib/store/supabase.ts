@@ -24,6 +24,7 @@ const userFromRow = (r: Row): User => ({
   managedByFamily: (r.managed_by_family as boolean) ?? false,
   keepAnswers: (r.keep_answers as boolean) ?? true,
   allowFamilyLink: (r.allow_family_link as boolean) ?? true,
+  familyLinkBy: (r.family_link_by as string) ?? null,
   addressForm: (r.address_form as User["addressForm"]) ?? null,
 });
 
@@ -45,6 +46,7 @@ const userToRow = (u: Partial<User>): Row => {
     managedByFamily: "managed_by_family",
     keepAnswers: "keep_answers",
     allowFamilyLink: "allow_family_link",
+    familyLinkBy: "family_link_by",
     addressForm: "address_form",
   };
   const row = remap(u, map);
@@ -471,6 +473,11 @@ export class SupabaseStore implements Store {
   }
   async deleteSession(id: string) {
     must(await this.db.from("web_sessions").delete().eq("id", id));
+  }
+  async deleteOtherSessions(userId: string, keepId: string | null) {
+    let q = this.db.from("web_sessions").delete().eq("user_id", userId);
+    if (keepId) q = q.neq("id", keepId);
+    must(await q);
   }
 
   async createLoginToken(t: LoginToken) {
