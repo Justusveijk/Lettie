@@ -108,6 +108,9 @@ export class InMemoryStore implements Store {
     this.creditPurchases.set(p.paymentId, { ...p });
     return true;
   }
+  async removeCreditPurchase(paymentId: string) {
+    return this.creditPurchases.delete(paymentId);
+  }
   async creditsBought(familyId: string) {
     return [...this.creditPurchases.values()].filter((p) => p.familyId === familyId).reduce((n, p) => n + p.questions, 0);
   }

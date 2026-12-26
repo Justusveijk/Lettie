@@ -9,7 +9,7 @@ export function PaidList() {
     <ul>
       <li>Zoveel vragen als u wilt</li>
       <li>Tot {config.familySeats} mensen</li>
-      <li>Elke maand opzegbaar</li>
+      <li>Per maand betalen? Dan elke maand opzegbaar</li>
     </ul>
   );
 }

@@ -45,6 +45,7 @@ export interface User {
   allowFamilyLink?: boolean;
 }
 
+export type BillingInterval = "month" | "year";
 export type FamilyStatus = "pending" | "active" | "past_due" | "cancelled";
 
 export interface Family {
@@ -57,6 +58,14 @@ export interface Family {
   payerEmail: string | null;
   currency: "EUR" | "USD";
   createdAt: string;
+  /** Paid per month or per year. */
+  interval?: BillingInterval;
+  /** When the first payment failed (cleared by the next good payment); the grace period counts from here. */
+  pastDueSince?: string | null;
+  /** What is paid for runs until here. A cancelled plan keeps working until then. */
+  paidUntil?: string | null;
+  /** People paid for on top of the ones in the plan. */
+  extraSeats?: number;
 }
 
 /** A paid pack of separate questions, shared by the family. One row per payment, so a replayed webhook adds nothing. */

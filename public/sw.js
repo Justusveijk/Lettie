@@ -2,7 +2,7 @@
   Lettie's service worker. Deliberately small: it never caches letters, answers or anything
   personal. It only keeps an offline page so the app doesn't show a browser error without internet.
 */
-const CACHE = "lettie-shell-v2";
+const CACHE = "lettie-shell-v3";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

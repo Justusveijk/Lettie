@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
-import { getDeps, getPaymentProvider } from "@/lib/deps";
+import { getDeps, getPaymentProvider, paymentsReady } from "@/lib/deps";
+import { clampExtra } from "@/lib/seats";
 import { createPendingFamily } from "@/lib/families";
 import { ipKey, LIMITS, withinLimit } from "@/lib/limits";
 import { signToken, verifyToken } from "@/lib/privacy";
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : null;
   const userToken = verifyToken<{ u: string }>(String(form.get("t") ?? ""), "pay");
   if (!form.get("agree")) return new Response("Accept the terms first", { status: 400 });
+
+  // Paying on the website for a parent ends in a WhatsApp link. Until WhatsApp works, that goes through the app.
+  if (!userToken && currency === "EUR" && !config.whatsappReady) return Response.redirect(`${config.baseUrl}/app/inloggen`, 303);
+  if (!paymentsReady(currency)) return Response.redirect(`${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}?fout=betalen`, 303);
 
   const { store, log } = getDeps();
   // Each checkout makes a family and a payment-provider customer: cap it per network address.
@@ -39,7 +44,11 @@ export async function POST(request: Request) {
   const provider = getPaymentProvider(currency);
   const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}${pack ? "&pakket=1" : ""}`;
   const back = `${config.baseUrl}/${currency === "USD" ? "en" : "betalen"}${userToken ? `?t=${encodeURIComponent(String(form.get("t")))}` : ""}`;
-  const { url, customerId } = await provider.createCheckout({ family, email, redirectUrl: thanks, cancelUrl: back, kind: pack ? "pack" : "plan" });
+  const { url, customerId } = await provider.createCheckout({
+    family, email, redirectUrl: thanks, cancelUrl: back, kind: pack ? "pack" : "plan",
+    interval: form.get("interval") === "year" ? "year" : "month",
+    extraSeats: clampExtra(form.get("extra")),
+  });
   if (customerId) await store.updateFamily(family.id, { providerCustomerId: customerId, provider: provider.name });
   return Response.redirect(url, 303);
 }

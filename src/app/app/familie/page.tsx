@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { startLink } from "@/lib/families";
+import { seatsTaken } from "@/lib/seats";
 import { getWebDeps } from "@/lib/web/deps";
 import { familyOverview } from "@/lib/web/family";
 import { planView } from "@/lib/web/plan-view";
@@ -16,13 +17,33 @@ export const metadata = { title: "Familie" };
 
 export default async function FamilyPage() {
   const user = await requireUser();
-  const { family, members } = await familyOverview(getWebDeps(), user);
+  const { family, members, seats } = await familyOverview(getWebDeps(), user);
   const others = members.filter((m) => !m.isMe);
-  const full = members.length >= config.familySeats;
-  const paid = family?.status === "active" || family?.status === "past_due";
   const plan = await planView(user);
+  const paid = plan.paying;
+  const full = (family ? await seatsTaken(getWebDeps().store, family) : members.length) >= seats;
   // Without the plan a family can try it with two people (the same rule as on WhatsApp).
   const roomOnWhatsApp = paid ? !full : members.length < 2;
+
+  const mayInvite = plan.tasteLeft.family || full;
+  const invite = (
+    <>
+      {mayInvite && !paid && !full && (
+        <p className="hint">Eén uitnodiging is gratis.</p>
+      )}
+      <InviteForm
+        baseUrl={config.baseUrl}
+        full={full}
+        upsell={
+          mayInvite ? undefined : (
+            <FeatureUpsell>
+              Uw gratis uitnodiging is gebruikt. Met het abonnement kan het met {config.familySeats} mensen.
+            </FeatureUpsell>
+          )
+        }
+      />
+    </>
+  );
 
   return (
     <>
@@ -95,6 +116,8 @@ export default async function FamilyPage() {
         </>
       )}
 
+      {config.whatsappReady ? (
+        <>
       <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
       <p>
         Stuur een WhatsApp-link. Uw ouder tikt erop en drukt op verzenden. Een wachtwoord is niet nodig.
@@ -129,17 +152,16 @@ export default async function FamilyPage() {
         <p className="hint">
           Is uw ouder later uitgelogd? Maak hier dan een nieuwe link.
         </p>
-        {plan.tasteLeft.family || full ? (
-          <>
-            {!paid && !full && <p className="hint">Eén uitnodiging is gratis.</p>}
-            <InviteForm baseUrl={config.baseUrl} full={full} />
-          </>
-        ) : (
-          <FeatureUpsell>
-            Uw gratis uitnodiging is gebruikt. Met het abonnement kan het met {config.familySeats} mensen.
-          </FeatureUpsell>
-        )}
+          {invite}
       </details>
+        </>
+      ) : (
+        <>
+          <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
+          <p>Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen.</p>
+          {invite}
+        </>
+      )}
 
       <h2>Wat ziet uw familie van u?</h2>
       <p>

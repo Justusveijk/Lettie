@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LettieLogo } from "@/components/logo";
+import { LettieSplash } from "@/components/logo-fold";
 import { currentUser } from "@/lib/web/session";
 import { BottomNav, TopLinks } from "./_components/nav";
 import { RegisterServiceWorker } from "./_components/sw";
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       <main className="lapp-main">{children}</main>
       {user && <BottomNav />}
+      <LettieSplash />
       <RegisterServiceWorker />
     </div>
   );

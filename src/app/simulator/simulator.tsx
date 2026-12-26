@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LettieMark } from "@/components/logo";
 import styles from "./simulator.module.css";
 
 type Out =
@@ -92,15 +93,21 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [recording, setRecording] = useState<{ seconds: number; heard: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; speech: Recognition | null; heard: string; timer: number; cancelled: boolean } | null>(null);
   const opened = useRef(false);
 
   useEffect(() => {
-    // Braces: newer browsers return a Promise from scrollIntoView, and React would call it as a clean-up.
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [bubbles, recording]);
+    // Scroll the chat itself, not the page: on a phone the settings sit below it.
+    // Braces: newer browsers return a Promise from scrollTo, and React would call it as a clean-up.
+    const chat = chatRef.current;
+    const last = chat?.lastElementChild;
+    if (!chat || !last) return;
+    // A long answer starts at its first line, with the card in view; the browser clamps the rest to the bottom.
+    const top = last.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop - 12;
+    chat.scrollTo({ top, behavior: "smooth" });
+  }, [bubbles, recording, busy]);
 
   // Messages that arrive later (e.g. after paying in another tab).
   useEffect(() => {
@@ -246,8 +253,8 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
   return (
     <main className={styles.layout}>
       <aside className={styles.side}>
-        <h1>Lettie simulator</h1>
-        <p>Werkt zoals WhatsApp, maar in de browser. Niets wordt echt verstuurd.</p>
+        <h1>Probeer Lettie</h1>
+        <p>Dit is de demo. Werkt zoals WhatsApp, maar in de browser. Niets wordt echt verstuurd.</p>
         <ul>
           <li>AI: {realAi ? "echte Claude" : "testantwoorden (geen ANTHROPIC_API_KEY)"}</li>
           <li>Spraak: {realVoice ? "echte spraak-naar-tekst" : "spraakherkenning van de browser"}</li>
@@ -284,10 +291,13 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
 
       <section className={styles.phone} aria-label="Chat">
         <div className={styles.bar}>
-          Lettie
-          <span className={styles.sub}>{busy ? "typt…" : "online"}</span>
+          <LettieMark size={38} />
+          <div>
+            Lettie
+            <span className={styles.sub}>{busy ? "typt…" : "online"}</span>
+          </div>
         </div>
-        <div className={styles.chat} aria-live="polite">
+        <div ref={chatRef} className={styles.chat} aria-live="polite">
           {bubbles.map((b, i) =>
             b.from === "system" ? (
               <div key={i} className={styles.system}>
@@ -333,7 +343,6 @@ export default function Simulator({ realAi, realVoice, freeChecks }: { realAi: b
             ),
           )}
           {busy && <div className={`${styles.them} ${styles.typing}`}>…</div>}
-          <div ref={endRef} />
         </div>
 
         {attachment && (

@@ -181,6 +181,7 @@ export class ClaudeAnalyzer implements Analyzer {
       output_config: { effort: "medium", format: betaZodOutputFormat(AnalysisSchema) },
     });
 
+    logUsage("answer", response);
     if (response.stop_reason === "refusal") throw new AnalyzeError("model refused");
     if (response.stop_reason === "max_tokens") throw new AnalyzeError("answer too long");
     const parsed = response.parsed_output;
@@ -237,6 +238,7 @@ export class ClaudeAnalyzer implements Analyzer {
           tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 5 }],
           output_config: { effort: "low" },
         });
+        logUsage("shop_search", res);
         text += res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
         if (res.stop_reason !== "pause_turn") break;
         messages.push({ role: "assistant", content: res.content });
@@ -247,6 +249,25 @@ export class ClaudeAnalyzer implements Analyzer {
       return "Online zoeken lukte niet; er zijn geen reviews of meldingen gecontroleerd.";
     }
   }
+}
+
+/** What one call cost in tokens, to know the price of a question. Counts only, never content. */
+function logUsage(step: string, res: { model: string; usage: Anthropic.Beta.BetaUsage }) {
+  const u = res.usage;
+  if (!u) return; // never let a log line break an answer
+  console.log(
+    JSON.stringify({
+      at: new Date().toISOString(),
+      event: "ai_usage",
+      step,
+      model: res.model,
+      input: u.input_tokens,
+      cacheRead: u.cache_read_input_tokens ?? 0,
+      cacheWrite: u.cache_creation_input_tokens ?? 0,
+      output: u.output_tokens,
+      searches: u.server_tool_use?.web_search_requests ?? 0,
+    }),
+  );
 }
 
 /** Kinds where links or a sender address can give a scam away. */

@@ -25,7 +25,7 @@ export default function Home() {
                 </Link>
               </div>
               <p className="small">
-                {free} vragen gratis. Daarna {site.priceNl} per maand voor het hele gezin.
+                {free} vragen gratis. Daarna {site.priceNl} per maand, voor {config.familySeats} mensen.
               </p>
             </div>
 
@@ -120,13 +120,15 @@ export default function Home() {
         <section className="section" id="prijs">
           <div className="wrap split">
             <div className="price">
-              <h2>Eén prijs voor het hele gezin</h2>
+              <h2>Voor het hele gezin</h2>
               <div className="amount">{site.priceNl}</div>
-              <div>per maand</div>
+              <div>per maand, of {site.priceYearNl} per jaar</div>
               <ul>
                 <li>Zoveel vragen als u wilt</li>
-                <li>Tot {config.familySeats} mensen</li>
-                <li>Elke maand opzegbaar</li>
+                <li>
+                  Tot {config.familySeats} mensen. Extra persoon: {site.extraNl} per maand
+                </li>
+                <li>Per maand betalen? Dan elke maand opzegbaar</li>
               </ul>
               <a className="btn" href={site.startHref}>
                 Eerst {free} vragen gratis

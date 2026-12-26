@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/chrome";
 import { PaidExtras, PaidList } from "@/app/app/_components/upgrade";
+import { PlanChooser } from "@/components/plan-chooser";
 import { verifyToken } from "@/lib/privacy";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
@@ -10,10 +11,12 @@ export const metadata = { title: "Gezinsabonnement – Vraag Lettie" };
 export default async function Betalen({
   searchParams,
 }: {
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{ t?: string; fout?: string }>;
 }) {
-  const { t } = await searchParams;
+  const { t, fout } = await searchParams;
   const self = verifyToken<{ u: string }>(t, "pay");
+  // The parent's link is a WhatsApp link. Until WhatsApp works, a son or daughter sets it up in the app.
+  const viaApp = !self && !config.whatsappReady;
 
   return (
     <>
@@ -25,6 +28,30 @@ export default async function Betalen({
               <h1>Gezinsabonnement nemen</h1>
               <p>
                 Zoveel vragen als u wilt, voor het hele gezin.
+              </p>
+            </>
+          ) : viaApp ? (
+            <>
+              <h1>Regel Lettie voor uw vader of moeder</h1>
+              <ol className="steps">
+                <li>
+                  <span>Maak zelf een account met uw e-mailadres.</span>
+                </li>
+                <li>
+                  <span>Kies ‘Familie’ en maak een link voor uw ouder.</span>
+                </li>
+                <li>
+                  <span>Stuur de link door. Uw ouder tikt erop en kan beginnen.</span>
+                </li>
+              </ol>
+              <p>De post van uw ouder blijft privé.</p>
+              <p>
+                <Link className="btn" href="/app/inloggen">
+                  Beginnen
+                </Link>
+              </p>
+              <p className="small">
+                De eerste {config.freeChecks} vragen zijn gratis. Daarna {site.priceNl} per maand of {site.priceYearNl} per jaar.
               </p>
             </>
           ) : (
@@ -39,6 +66,7 @@ export default async function Betalen({
             </>
           )}
 
+          {!viaApp && (
           <form
             className="card"
             method="post"
@@ -61,15 +89,14 @@ export default async function Betalen({
                 </span>
               </p>
             )}
-            <p>
-              <strong style={{ fontSize: "1.6rem" }}>
-                {site.priceNl} per maand
-              </strong>
-              
-            </p>
+            <PlanChooser prices={site.planPrices} />
             <PaidList />
             <PaidExtras />
-            <p>U betaalt nu met iDEAL. Daarna schrijven we het elke maand automatisch af.</p>
+            {fout && (
+              <p className="notice" role="alert">
+                Betalen kan nog niet. Dat komt er binnenkort aan.
+              </p>
+            )}
             <label htmlFor="email">
               {self
                 ? "Uw e-mailadres (voor de factuur, mag leeg)"
@@ -94,6 +121,7 @@ export default async function Betalen({
               Betalen met iDEAL
             </button>
           </form>
+          )}
           {self && t && (
             <form
               className="card"
@@ -101,7 +129,7 @@ export default async function Betalen({
               action="/api/checkout"
               style={{
                 background: "transparent",
-                border: "2px dashed #cfd8e3",
+                border: "2px dashed var(--rule)",
                 boxShadow: "none",
               }}
             >
@@ -130,9 +158,7 @@ export default async function Betalen({
               </button>
             </form>
           )}
-          <p className="notice">
-            Betalen gaat via Mollie. Lettie ziet uw bankgegevens niet.
-          </p>
+          {!viaApp && <p className="notice">Betalen gaat via Mollie. Lettie ziet uw bankgegevens niet.</p>}
         </div>
       </main>
       <Footer />

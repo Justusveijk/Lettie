@@ -29,6 +29,27 @@ export const site = {
   get priceNl() {
     return eur(config.priceEurCents);
   },
+  get priceYearNl() {
+    return eur(config.priceYearEurCents);
+  },
+  /** Everything the plan chooser shows. */
+  get planPrices() {
+    return {
+      month: config.priceEurCents,
+      year: config.priceYearEurCents,
+      extraMonth: config.extraSeatEurCents,
+      extraYear: config.extraSeatYearEurCents,
+      included: config.familySeats,
+      max: config.maxSeats,
+    };
+  },
+  /** What each extra person costs, per month and on the yearly plan. */
+  get extraNl() {
+    return eur(config.extraSeatEurCents);
+  },
+  get extraYearNl() {
+    return eur(config.extraSeatYearEurCents);
+  },
   get packNl() {
     return eur(config.packEurCents);
   },

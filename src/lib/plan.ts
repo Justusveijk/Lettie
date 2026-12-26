@@ -15,7 +15,7 @@ import type { Check, Family, ScamVerdict, User } from "./types";
  *                      for €4,99), shared by the family, used once the free ones are gone. Only questions.
  *  Paid (family plan): unlimited questions, reminders, shop checks, reply writing, the bills and
  *                      subscriptions check, the receipts and warranty list, the monthly overview,
- *                      family (up to 6 people) and family alerts.
+ *                      family (4 people, more for a small extra charge) and family alerts.
  *  A taste:            every person may try each paid feature once for free (one reminder, one
  *                      shop check, one written reply, one bills check, one kept receipt, one
  *                      family link), so they see what the plan does.
@@ -30,7 +30,7 @@ const FEATURES: PaidFeature[] = ["reminder", "shop", "family", "reply", "bills",
 const TASTE_SECONDS = 366 * 24 * 60 * 60;
 
 export interface Entitlement {
-  /** Family plan active (or a payment is being retried). */
+  /** Family plan active, in its grace period after a failed payment, or cancelled but still paid for. */
   paying: boolean;
   /** Free questions in total (shared by the family; they don't come back). */
   freeLimit: number;
@@ -44,8 +44,25 @@ export interface Entitlement {
 
 type Who = Pick<User, "id" | "phone" | "familyId"> & { email?: string | null };
 
-export function isPaying(family: Pick<Family, "status"> | null | undefined): boolean {
-  return family?.status === "active" || family?.status === "past_due";
+/**
+ * Does this family have the plan right now? Active: yes. After a failed payment: for the grace
+ * period only. Cancelled: until the end of what was paid for.
+ */
+export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil"> | null | undefined, now = new Date()): boolean {
+  if (!family) return false;
+  if (family.status === "active") return true;
+  if (family.status === "past_due") return !!family.pastDueSince && now.getTime() <= graceEnds(family.pastDueSince).getTime();
+  if (family.status === "cancelled") return !!family.paidUntil && now.getTime() <= new Date(family.paidUntil).getTime();
+  return false;
+}
+
+export function graceEnds(pastDueSince: string): Date {
+  return new Date(new Date(pastDueSince).getTime() + config.graceDays * 24 * 3600 * 1000);
+}
+
+/** A cancelled plan whose paid time is over: people in it start fresh. */
+export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil">, now = new Date()): boolean {
+  return family.status === "cancelled" && !isPaying(family, now);
 }
 
 function tasteKey(user: Who, feature: PaidFeature): string {

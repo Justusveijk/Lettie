@@ -2,10 +2,12 @@ import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { config } from "../config";
 import { createPendingFamily } from "../families";
 import { creditsLeft, freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
-import { claimFeature, isPaying } from "../plan";
+import { claimFeature, hasEnded, isPaying } from "../plan";
 import { newId } from "../privacy";
+import { isPayer, seatsFor, seatsTaken } from "../seats";
 import type { LoginToken } from "../store/types";
-import type { User } from "../types";
+import type { PaymentProvider } from "../payments";
+import type { Family, User } from "../types";
 import type { WebDeps } from "./deps";
 
 /**
@@ -135,6 +137,22 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
   return { ok: true, user, isNew: true };
 }
 
+/**
+ * "Alles wissen". The person who pays (or the last one in the family) also stops the subscription:
+ * without an account they could no longer do that themselves, and the debits would go on.
+ */
+export async function closeAccount(deps: Pick<WebDeps, "store" | "log">, provider: (currency: Family["currency"]) => PaymentProvider, user: User): Promise<void> {
+  const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  if (family && (family.status === "active" || family.status === "past_due")) {
+    if (isPayer(family, user) || (await deps.store.countFamilyMembers(family.id)) === 1) {
+      await provider(family.currency).cancel(family);
+      await deps.store.updateFamily(family.id, { status: "cancelled" });
+    }
+  }
+  await deps.store.deleteUserData(user.id);
+  deps.log?.("web_user_deleted");
+}
+
 // ---------------- sessions ----------------
 
 export async function startSession(deps: WebDeps, userId: string): Promise<{ token: string; expires: Date }> {
@@ -191,7 +209,7 @@ export async function ensureFamily(deps: WebDeps, user: User) {
   if (user.familyId) {
     const family = await deps.store.getFamily(user.familyId);
     // A cancelled family is kept while it still has bought questions, so they aren't lost.
-    if (family && (family.status !== "cancelled" || (await creditsLeft(deps.store, family.id)) > 0)) return { user, family };
+    if (family && (!hasEnded(family, deps.now?.()) || (await creditsLeft(deps.store, family.id)) > 0)) return { user, family };
   }
   const family = await createPendingFamily(deps.store, { email: user.email ?? null, currency: "EUR" });
   const updated = await deps.store.updateUser(user.id, { familyId: family.id });
@@ -209,9 +227,9 @@ export async function createInvite(deps: WebDeps, inviter: User, rawName: string
     return { ok: false, reason: "rate" };
   }
   const { family } = await ensureFamily(deps, inviter);
-  if ((await deps.store.countFamilyMembers(family.id)) >= config.familySeats) return { ok: false, reason: "full" };
+  if ((await seatsTaken(deps.store, family)) >= seatsFor(family)) return { ok: false, reason: "full" };
   // Family is paid, with one free invite per person to try it.
-  if ((await claimFeature(deps.store, inviter, "family", isPaying(family))) === "no") return { ok: false, reason: "paywall" };
+  if ((await claimFeature(deps.store, inviter, "family", isPaying(family, deps.now?.()))) === "no") return { ok: false, reason: "paywall" };
   const secret = await makeToken(deps, { kind: "invite", familyId: family.id, name, createdBy: inviter.id, userId: null });
   deps.log?.("web_invite_created");
   return { ok: true, secret };
@@ -221,7 +239,7 @@ export async function peekInvite(deps: WebDeps, secret: string) {
   const token = await usableToken(deps, secret, "invite");
   if (!token?.familyId) return null;
   const family = await deps.store.getFamily(token.familyId);
-  if (!family || family.status === "cancelled") return null;
+  if (!family || hasEnded(family, deps.now?.())) return null;
   const inviter = token.createdBy ? await deps.store.getUser(token.createdBy) : null;
   return { name: token.name ?? "", inviterName: inviter?.name ?? null, familyId: family.id };
 }
@@ -244,7 +262,9 @@ export async function redeemInvite(
     await deps.store.claimLoginToken(token.id, now(deps).toISOString());
     return { ok: true, user: opts.existing };
   }
-  if ((await deps.store.countFamilyMembers(token.familyId)) >= config.familySeats) return { ok: false, reason: "full" };
+  const family = await deps.store.getFamily(token.familyId);
+  if (!family || hasEnded(family, deps.now?.())) return { ok: false, reason: "invalid" };
+  if ((await seatsTaken(deps.store, family)) >= seatsFor(family)) return { ok: false, reason: "full" };
   const t = now(deps).toISOString();
   // One invite, one account: two taps at once (or a forwarded link) can't both create one.
   if (!(await deps.store.claimLoginToken(token.id, t))) return { ok: false, reason: "invalid" };
