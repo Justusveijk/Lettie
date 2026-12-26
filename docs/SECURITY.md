@@ -16,6 +16,10 @@ switch on himself, and what is left on purpose.
   a forged post learns and changes nothing. The monthly subscription is created once per
   customer (checked first, plus an idempotency key), so a replayed webhook can't charge twice.
   Unknown payment ids get a 200 so guessing doesn't cause retries.
+- Whoever pays becomes "the payer" (may add places, undo the plan, gets the mails) only when the
+  payment is in, not when they open the payment page. The subscription debits the account that made
+  that payment (`mandateId`), never an account an earlier payer used.
+- A running plan can't be bought twice, and its payer can't leave the family before stopping it.
 - Stripe: `constructEvent` with `STRIPE_WEBHOOK_SECRET`; unpaid checkouts are ignored.
 - Schedules (`/api/cron/*`): `CRON_SECRET` bearer token, constant-time compare.
 
@@ -23,13 +27,19 @@ switch on himself, and what is left on purpose.
 - `LETTIE_LINK_SECRET` is required in production; the app refuses to start a request without
   it (no public fallback secret any more).
 - Signed links carry a purpose (`pay`, `cancel`, `thanks`): a payment link can't be used as a
-  cancel link. Thank-you links expire after 90 days.
+  cancel link. Thank-you links expire after a year.
 - Email codes: 6 digits, 15 minutes, 5 tries. Every try first claims a slot atomically in the
   database, so 1,000 parallel guesses still get 5 tries. Max 5 codes an hour and 10 a day per
   address, 10 an hour per network address (stops mail bombing).
 - Invites, family sign-in links and codes are single use, claimed atomically (two taps can't
-  make two accounts). Family sign-in links last 3 days, a new one voids the old one, and they
-  stop working the moment the parent switches "family may sign me in" off.
+  make two accounts). Only the person who set up a parent's account can make a sign-in link for it
+  (`users.family_link_by`), not just anyone in the family. These links last 3 days, a new one voids
+  the old one, and when the parent switches them off, links stop working and other devices are
+  signed out. "Op alle andere apparaten uitloggen" in Instellingen does the same at any time.
+- Changing family resets what someone shared and who may sign them in (`moveToFamily`): permission
+  given to one family never carries over to the next.
+- The sign-in code is never shown on screen in production next to the real database, also not when
+  `LETTIE_SIMULATOR=true` (`config.codeOnScreen`).
 - Sessions: random 32-byte token in an httpOnly, Secure, SameSite=Lax cookie; only its SHA-256
   is stored. Server actions get Next.js's built-in origin check against CSRF.
 - 18+ is a required checkbox on both sign-up paths.
@@ -45,6 +55,7 @@ switch on himself, and what is left on purpose.
   10 free checks a day per network address across accounts.
 - Wrong START codes: 5 a day per person. Checkouts: 10 an hour per address. Invites: 10 a day.
   Voice transcriptions: 60 a day. Simulator (if left on): 60 an hour per address.
+- IPv6 addresses count per /64, because one connection gets billions of them.
 - All limit keys are HMAC hashes; no raw phone number, email or IP is stored for them.
 
 **Prompt injection** (letters, screenshots and web pages can contain instructions)
@@ -88,7 +99,7 @@ switch on himself, and what is left on purpose.
   camera and microphone only for our own pages, `no-store` on `/app` and `/api`.
 - The service worker caches only the offline page, never letters or answers.
 
-**Dependencies**: `npm audit` reports 0 known vulnerabilities (14 Dec 2026). Keep Dependabot on.
+**Dependencies**: `npm audit` reports 0 known vulnerabilities (26 Dec 2026). Keep Dependabot on.
 
 ## What Justus must switch on (can't be done from code)
 
@@ -109,6 +120,8 @@ switch on himself, and what is left on purpose.
 
 ## Left on purpose (known limits)
 
+- Anyone in a family can stop its plan (OPZEGGEN), not only the payer: on WhatsApp Lettie doesn't
+  know who paid. Nothing is lost at once: it runs until the paid period ends and the payer gets a mail.
 - CSP allows inline scripts, because nonces would turn off Partial Prerendering. React escapes
   everything and no page renders user HTML, so the risk is low.
 - A START code (6 characters, about 1 billion options) keeps working for a paying family until

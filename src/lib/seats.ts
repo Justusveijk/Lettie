@@ -31,6 +31,15 @@ export async function seatsTaken(store: Store, family: Family): Promise<number> 
   return (await store.listChecks(payer.id, 1)).length === 0 ? members - 1 : members;
 }
 
+/**
+ * Is this person's bank account debited for the family's running plan? Then they can't leave the
+ * family first: from outside they could no longer stop the debits.
+ */
+export async function paysForFamily(store: Store, user: Pick<User, "familyId" | "email">): Promise<boolean> {
+  const family = user.familyId ? await store.getFamily(user.familyId) : null;
+  return !!family && (family.status === "active" || family.status === "past_due") && isPayer(family, user);
+}
+
 export type SeatResult = { ok: true } | { ok: false; reason: "not_payer" | "not_active" | "max" | "in_use" };
 
 /** Only the person whose bank account it is can change what is debited. */

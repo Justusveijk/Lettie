@@ -14,7 +14,7 @@ import { addDays, addMonths, atLocalHour, isIsoDate, todayIn } from "./time";
 import type { Family, InboundMessage, Outbound, ScamVerdict, User } from "./types";
 import type { WhatsAppClient } from "./whatsapp/client";
 import type { EmailSender } from "./web/email";
-import { createPendingFamily, startLink } from "./families";
+import { createPendingFamily, moveToFamily, startLink } from "./families";
 import { mailPackBought, mailPlanStarted, planTerms } from "./mails";
 
 export interface Deps {
@@ -526,7 +526,7 @@ async function inviteFamily(deps: Deps, user: User) {
   // A cancelled family is kept while it still has bought questions (same rule as the web app).
   if (!family || (hasEnded(family, deps.now?.()) && (await creditsLeft(store, family.id)) === 0)) {
     family = await createPendingFamily(store, { email: null, currency: "EUR" });
-    user = await store.updateUser(user.id, { familyId: family.id });
+    user = await moveToFamily(store, user, family.id);
   }
   const members = await seatsTaken(store, family);
   const seats = isPaying(family, deps.now?.()) ? seatsFor(family) : UNPAID_FAMILY_SEATS;
@@ -556,7 +556,7 @@ async function linkFamily(deps: Deps, user: User, code: string) {
       await deps.wa.send({ type: "text", to: user.phone, body: paying ? m.linkFull : m.linkNeedsPlan });
       return;
     }
-    user = await store.updateUser(user.id, { familyId: family.id });
+    user = await moveToFamily(store, user, family.id);
     joined = true;
   }
   deps.log?.("family_linked");
@@ -908,6 +908,7 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
       providerSubscriptionId: event.subscriptionId ?? family.providerSubscriptionId,
       interval,
       extraSeats: event.extraSeats ?? family.extraSeats ?? 0,
+      payerEmail: event.payerEmail ?? family.payerEmail,
       pastDueSince: null,
       paidUntil,
     });

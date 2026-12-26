@@ -75,6 +75,7 @@ export class InMemoryStore implements Store {
   async deleteUserData(userId: string) {
     const user = this.users.get(userId);
     this.users.delete(userId);
+    for (const u of this.users.values()) if (u.familyLinkBy === userId) u.familyLinkBy = null;
     for (const [id, c] of this.checks) if (c.userId === userId) this.checks.delete(id);
     for (const [id, r] of this.reminders) if (r.userId === userId) this.reminders.delete(id);
     for (const [id, v] of this.vault) if (v.userId === userId) this.vault.delete(id);
@@ -223,6 +224,9 @@ export class InMemoryStore implements Store {
   }
   async deleteSession(id: string) {
     this.sessions.delete(id);
+  }
+  async deleteOtherSessions(userId: string, keepId: string | null) {
+    for (const [id, s] of this.sessions) if (s.userId === userId && id !== keepId) this.sessions.delete(id);
   }
 
   async createLoginToken(token: LoginToken) {

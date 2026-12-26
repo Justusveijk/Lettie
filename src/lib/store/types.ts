@@ -92,6 +92,8 @@ export interface Store {
   createSession(session: WebSession): Promise<void>;
   getSession(id: string): Promise<WebSession | null>;
   deleteSession(id: string): Promise<void>;
+  /** Signs this person out everywhere, except in the browser with session `keepId`. */
+  deleteOtherSessions(userId: string, keepId: string | null): Promise<void>;
 
   createLoginToken(token: LoginToken): Promise<void>;
   getLoginTokenByHash(secretHash: string): Promise<LoginToken | null>;

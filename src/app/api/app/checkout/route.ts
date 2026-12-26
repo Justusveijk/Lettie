@@ -45,9 +45,9 @@ async function packCheckout(deps: WebDeps, me: User, family: Family): Promise<st
 }
 
 async function planCheckout(deps: WebDeps, me: User, family: Family, form: FormData): Promise<string> {
-  // Whoever pays now is the payer: they get the mails about payments and can add places.
+  // Whoever pays becomes the payer (mails, places, undoing the plan), but only once the money is in:
+  // opening the payment page must not take that over from the person who really pays.
   const email = me.email ?? family.payerEmail ?? null;
-  if (email !== family.payerEmail) await deps.store.updateFamily(family.id, { payerEmail: email });
   const provider = getPaymentProvider("EUR");
   const { url, customerId } = await provider.createCheckout({
     family,
