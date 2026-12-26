@@ -1,7 +1,7 @@
 /**
- * Lettie's mark (logo C, "brief met markeerstift"): a letter with a folded corner and one line
- * highlighted in lime. Says: we read your post and mark what matters. Decorative next to the
- * word "Lettie", so it is hidden from screen readers.
+ * Lettie's mark: a letter with a cut corner, highlighted in lime along its left and bottom edge so
+ * the highlighter forms the L of Lettie. Decorative next to the word "Lettie", so it is hidden
+ * from screen readers. The PNG icons in public/icons and src/app/favicon.ico use the same shapes.
  */
 export function LettieMark({ size = 40, className }: { size?: number; className?: string }) {
   return (
@@ -14,12 +14,8 @@ export function LettieMark({ size = 40, className }: { size?: number; className?
       focusable="false"
     >
       <rect width="64" height="64" rx="15" fill="#16214f" />
-      <path d="M19 12h19l9 9v31a2 2 0 0 1-2 2H19a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2z" fill="#fff" />
-      <path d="M38 12v7a2 2 0 0 0 2 2h7z" fill="#c9cfe0" />
-      <rect x="22" y="26" width="17" height="3.2" rx="1.6" fill="#c9cfe0" />
-      <rect x="20" y="33" width="26" height="7" rx="1.5" fill="#e4ff3a" />
-      <rect x="22.5" y="35.3" width="19" height="2.6" rx="1.3" fill="#16214f" />
-      <rect x="22" y="45" width="14" height="3.2" rx="1.6" fill="#c9cfe0" />
+      <path d="M18 9h8v35h23v8a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V12a3 3 0 0 1 3-3z" fill="#e4ff3a" />
+      <path d="M29 9h8l12 12v20H29z" fill="#fff" />
     </svg>
   );
 }
