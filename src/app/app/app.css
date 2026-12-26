@@ -230,7 +230,7 @@
   margin-bottom: 1.1rem;
 }
 .hint {
-  font-size: 1rem;
+  font-size: 1.125rem;
   color: var(--muted);
   margin: 0.35rem 0 0;
 }
@@ -809,4 +809,22 @@
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 0.18em;
+}
+
+/* Extra features, folded away so the home screen keeps to one thing. */
+.lapp details.kan-ook,
+.lapp details.extras {
+  border-bottom: 0;
+  max-width: none;
+}
+.lapp details.extras {
+  padding: 0;
+  margin-bottom: 0.75rem;
+}
+.kan-ook ul {
+  padding-left: 1.2rem;
+  margin: 0.5rem 0 0;
+}
+.kan-ook li {
+  padding: 0.35rem 0;
 }

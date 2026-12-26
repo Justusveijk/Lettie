@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 import { getWebDeps } from "@/lib/web/deps";
 import { helpedText, planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
-import { PackForm, PaidList } from "../_components/upgrade";
+import { PackForm, PaidExtras, PaidList } from "../_components/upgrade";
 
 export const metadata = { title: "Abonnement" };
 
@@ -61,7 +61,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           <div className="lcard">
             <p className="stat">{left}</p>
             <p>
-              gratis {left === 1 ? "vraag" : "vragen"} over (van de {plan.freeLimit}{user.familyId ? ", samen met uw gezin" : ""}).
+              gratis {left === 1 ? "vraag" : "vragen"} over{user.familyId ? ", samen met uw gezin" : ""}
             </p>
             {plan.creditsLeft > 0 && (
               <p>
@@ -72,10 +72,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               </p>
             )}
             {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
-            <p className="hint">
-              Gratis: de eerste {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"}, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
-              hulp als u bent opgelicht.
-            </p>
+            <p className="hint">Elke extra mag u één keer gratis proberen. Hulp na oplichting is altijd gratis.</p>
           </div>
           <form className="lcard best" method="post" action="/api/app/checkout">
             <p className="best-tag">Beste keuze</p>
@@ -83,11 +80,8 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             <p className="plan-price">
               <strong>{site.priceNl}</strong> per maand
             </p>
-            <p>
-              Voor uw hele gezin, tot {config.familySeats} mensen, zo vaak als u wilt. Maandelijks opzegbaar.
-            </p>
             <PaidList />
-            <p className="hint">Werkt in de app én via WhatsApp.</p>
+            <PaidExtras />
             {fout && <p className="error">Zet eerst een vinkje bij de voorwaarden.</p>}
             <label className="toggle">
               <input type="checkbox" name="agree" value="1" required />
@@ -99,8 +93,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               Betalen met iDEAL
             </button>
             <p className="hint">
-              De eerste betaling gaat met iDEAL, daarna schrijven we het maandelijks af. Betalen gaat via Mollie; Lettie ziet uw
-              bankgegevens niet.
+              Daarna schrijven we het elke maand automatisch af. Lettie ziet uw bankgegevens niet.
             </p>
           </form>
           <PackForm action="/api/app/checkout" />

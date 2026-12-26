@@ -18,7 +18,6 @@ export function LoginForm() {
         <div className="field">
           <label htmlFor="email">Uw e-mailadres</label>
           <input id="email" name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
-          <p className="hint">U krijgt een code van 6 cijfers per mail. Een wachtwoord is niet nodig.</p>
         </div>
         <label className="toggle">
           <input type="checkbox" name="agree" value="1" required />
@@ -47,10 +46,10 @@ export function LoginForm() {
         </p>
       )}
       <p>
-        We hebben een code gestuurd naar <strong>{state.email}</strong>. Kijk ook even bij de ongewenste mail.
+        Kijk in uw mail: <strong>{state.email}</strong>. Niets gekregen? Kijk bij ongewenste mail.
       </p>
       <div className="field">
-        <label htmlFor="code">De code uit de mail</label>
+        <label htmlFor="code">De 6 cijfers uit de mail</label>
         <input
           id="code"
           name="code"

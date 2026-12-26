@@ -355,12 +355,12 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         </div>
       )}
 
-      <label htmlFor="vraag">{picked.length ? "Wilt u er iets bij vragen? (mag leeg)" : "Of typ uw vraag"}</label>
+      <label htmlFor="vraag">{picked.length ? "Uw vraag (mag leeg)" : "Of typ uw vraag"}</label>
       <textarea
         id="vraag"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={picked.length ? "Bijvoorbeeld: moet ik dit betalen?" : "Bijvoorbeeld: ik kreeg een sms van de bank, is dit echt?"}
+        placeholder={picked.length ? "Moet ik dit betalen?" : "Is deze sms van mijn bank echt?"}
         disabled={sending}
         maxLength={4000}
       />

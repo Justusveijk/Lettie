@@ -31,8 +31,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
       <p className="lapp-lede">{from} heeft Lettie voor u geregeld.</p>
       <div className="lcard">
         <p>
-          Met Lettie maakt u een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is en wat u moet
-          doen. Foto&apos;s bewaren we niet. Uw gegevens blijven in Europa en worden niet gebruikt om AI te trainen.
+          Maak een foto van een brief of vreemd bericht. Lettie zegt in gewone taal wat u moet doen. Foto’s bewaren we niet.
         </p>
         <form action={acceptInviteAction}>
           <input type="hidden" name="t" value={t} />

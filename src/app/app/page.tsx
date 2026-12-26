@@ -27,8 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
     <>
       {nieuw && (
         <p className="ok">
-          Welkom{user.name ? `, ${user.name}` : ""}! Tip: zet Lettie op uw beginscherm, dan vindt u haar altijd terug. Hoe dat
-          moet, staat onder <Link href="/app/instellingen#beginscherm">Instellingen</Link>.
+          Welkom{user.name ? `, ${user.name}` : ""}! <Link href="/app/instellingen#beginscherm">Zet Lettie op uw beginscherm</Link>
         </p>
       )}
       <p className="home-hello">
@@ -38,7 +37,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       <h1 className="home-title">
         Twijfelt u? Laat het Lettie <mark>even zien.</mark>
       </h1>
-      <p className="lapp-lede">Een brief, een vreemd bericht of een webshop? Lettie kijkt mee en zegt rustig wat u kunt doen.</p>
 
       {blocked && <OutOfFreeCard plan={plan} />}
       {/* Help after a scam is always free, so the composer stays, also when the free questions are used. */}
@@ -46,7 +44,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       {!paying && (
         <p className="hint" style={{ marginTop: "-0.25rem" }}>
           {blocked
-            ? "Bent u opgelicht? Vertel Lettie wat er gebeurde. Daar helpt ze altijd gratis mee."
+            ? "Bent u opgelicht? Daar helpt Lettie altijd gratis mee."
             : left > 0
               ? `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`
               : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
@@ -55,7 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
 
       <div className="help-after">
         <strong>Al geld overgemaakt?</strong>
-        <span>Bel direct uw bank. Vertel Lettie daarna wat er gebeurde, dan helpt ze u met melden. Dat is altijd gratis.</span>
+        <span>Bel direct uw bank. Daarna helpt Lettie u, gratis.</span>
       </div>
 
       {upcoming.length > 0 && (
@@ -106,25 +104,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         </>
       )}
 
-      <h2>Lettie kan ook</h2>
-      <div className="soon">
-        <div>
-          <strong>Een brief terugschrijven</strong>
-          <span>Bezwaar, opzegging of uitstel vragen. Typ wat u wilt zeggen.</span>
-        </div>
-        <Link href="/app/bonnetjes">
-          <strong>Bonnetjes en garanties</strong>
-          <span>Stuur een foto van de bon. Lettie waarschuwt voor de garantie afloopt.</span>
-        </Link>
-        <div>
-          <strong>Vaste lasten nakijken</strong>
-          <span>Stuur uw afschrift. Lettie ziet wat u elke maand betaalt, en wat weg kan.</span>
-        </div>
-        <div>
-          <strong>Hulp met uw telefoon</strong>
-          <span>Vraag hoe iets werkt, stap voor stap.</span>
-        </div>
-      </div>
+      <details className="lcard kan-ook">
+        <summary>Wat kan Lettie nog meer?</summary>
+        <ul>
+          <li>Een brief voor u schrijven</li>
+          <li>Uw vaste lasten nakijken</li>
+          <li>Uitleggen hoe uw telefoon werkt</li>
+          <li>
+            <Link href="/app/bonnetjes">Bonnen en garanties bewaren</Link>
+          </li>
+        </ul>
+        <p className="hint">Typ wat u wilt, of stuur een foto.</p>
+      </details>
     </>
   );
 }
