@@ -1,3 +1,4 @@
+import { appStoreOf } from "@/lib/app-stores";
 import { config } from "@/lib/config";
 import { mailPlanCancelled } from "@/lib/mails";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
@@ -13,8 +14,9 @@ export async function POST(request: Request) {
   const user = await store.getUser(token.u);
   const family = user?.familyId ? await store.getFamily(user.familyId) : null;
   if (!family || family.status === "cancelled") return Response.redirect(`${config.baseUrl}/opzeggen?status=none`, 303);
-  // Bought in the iPhone app: only the person themselves can stop that, at Apple.
-  if (family.provider === "apple") return Response.redirect(`${config.baseUrl}/opzeggen?status=apple`, 303);
+  // Bought in the phone app: only the person themselves can stop that, at Apple or Google.
+  const appStore = appStoreOf(family);
+  if (appStore) return Response.redirect(`${config.baseUrl}/opzeggen?status=${appStore}`, 303);
   await getPaymentProvider(family.currency).cancel(family);
   await mailPlanCancelled(deps, await store.updateFamily(family.id, { status: "cancelled" }));
   return Response.redirect(`${config.baseUrl}/opzeggen?status=done`, 303);

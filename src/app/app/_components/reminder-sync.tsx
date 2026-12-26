@@ -1,11 +1,11 @@
 import { getWebDeps } from "@/lib/web/deps";
-import { inIphoneApp } from "@/lib/web/native";
+import { inPhoneApp } from "@/lib/web/native";
 import type { User } from "@/lib/types";
 import { SendReminders } from "./send-reminders";
 
-/** In the iPhone app: the phone itself also gives a notification at the right moment. */
+/** In the phone app: the phone itself also gives a notification at the right moment. */
 export async function ReminderSync({ user }: { user: User | null }) {
-  if (!(await inIphoneApp())) return null;
+  if (!(await inPhoneApp())) return null;
   // Signed out: the reminders of whoever was signed in leave this phone.
   if (!user || user.remindersOff) return <SendReminders items={[]} />;
   const deps = getWebDeps();

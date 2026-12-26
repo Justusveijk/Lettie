@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
 import { planView } from "@/lib/web/plan-view";
-import { inIphoneApp } from "@/lib/web/native";
+import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
 import { greeting, kindLabel, shortDate, whenText } from "./_components/format";
@@ -17,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const user = await requireUser();
   if (!user.addressForm) redirect("/app/begin"); // asked once, also people who signed up before we asked
   const { nieuw } = await searchParams;
-  const iphone = await inIphoneApp();
+  const app = await inPhoneApp();
   const deps = getWebDeps();
   const [plan, checks, reminders] = await Promise.all([
     planView(user),
@@ -36,8 +36,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       {nieuw && (
         <p className="ok">
           Welkom{user.name ? `, ${user.name}` : ""}!{" "}
-          {iphone ? (
-            "Tip: een vreemd bericht op uw iPhone? Maak er een schermafbeelding van, tik op Deel en kies Lettie."
+          {app ? (
+            "Tip: een vreemd bericht op uw telefoon? Maak er een schermafbeelding van, tik op Deel en kies Lettie."
           ) : (
             <>
               Tip: zet Lettie op uw beginscherm, dan vindt u haar altijd terug. Hoe dat moet, staat onder{" "}

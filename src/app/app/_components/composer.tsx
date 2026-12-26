@@ -200,7 +200,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     setPicked(next);
   }
 
-  /** In the iPhone app this opens Apple's letter scanner: straightens the page and takes several at once. */
+  /** In the phone app this opens the phone's letter scanner: straightens the page and takes several at once. */
   async function takePhoto() {
     if (!hasNative()) return camera.current?.click();
     try {

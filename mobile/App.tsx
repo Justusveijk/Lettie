@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { answer, LINKS_OUTSIDE, parseMessage, send } from './src/bridge';
@@ -84,6 +84,17 @@ function Lettie() {
     return () => sub.remove();
   }, [go]);
 
+  // ---- the back button of an Android phone goes back a page, and leaves the app on the first ----
+  const canGoBack = useRef(false);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!canGoBack.current) return false;
+      web.current?.goBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
   // ---- a tap on a reminder ----
   const tapped = Notifications.useLastNotificationResponse();
   const tappedId = tapped?.notification.request.identifier;
@@ -109,7 +120,7 @@ function Lettie() {
 
   // ---- the page asks something of the phone ----
   const openOutside = useCallback((url: string) => {
-    const opened = /^https?:/.test(url) && !/^https:\/\/(wa\.me|apps\.apple\.com)\//.test(url) ? WebBrowser.openBrowserAsync(url) : Linking.openURL(url);
+    const opened = /^https?:/.test(url) && !/^https:\/\/(wa\.me|apps\.apple\.com|play\.google\.com)\//.test(url) ? WebBrowser.openBrowserAsync(url) : Linking.openURL(url);
     opened.catch(() => {});
   }, []);
 
@@ -167,6 +178,7 @@ function Lettie() {
           }}
           onLoadEnd={() => SplashScreen.hideAsync().catch(() => {})}
           onNavigationStateChange={(n) => {
+            canGoBack.current = n.canGoBack;
             page.current = n.url.split(/[?#]/)[0].replace(/\/$/, '');
           }}
           onError={fail}
@@ -174,8 +186,10 @@ function Lettie() {
             if (e.nativeEvent.statusCode >= 500 && isAppPage(e.nativeEvent.url)) fail();
           }}
           onContentProcessDidTerminate={() => web.current?.reload()}
+          onRenderProcessGone={() => web.current?.reload()}
           allowsBackForwardNavigationGestures
           allowsInlineMediaPlayback
+          setSupportMultipleWindows={false}
           mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
           contentInsetAdjustmentBehavior="never"
           decelerationRate="normal"

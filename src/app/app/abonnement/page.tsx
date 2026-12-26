@@ -13,13 +13,13 @@ import { getPaymentProvider } from "@/lib/deps";
 import { getWebDeps } from "@/lib/web/deps";
 import { mayWithdraw } from "@/lib/web/payments";
 import { helpedText, planView } from "@/lib/web/plan-view";
-import { appleProducts } from "@/lib/apple";
-import { APPLE_REFUND_URL, APPLE_SUBSCRIPTIONS_URL } from "@/lib/mails";
-import { inIphoneApp } from "@/lib/web/native";
+import { APP_STORES, appStoreOf } from "@/lib/app-stores";
+import { productIds } from "@/lib/store-products";
+import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { seatsAction } from "../actions";
 import { PackForm, PaidList } from "../_components/upgrade";
-import { ApplePlans, ManageAtApple } from "./apple-plans";
+import { AppPlans, ManageAtStore } from "./app-plans";
 import { PaymentCheck } from "./payment-check";
 
 export const metadata = { title: "Abonnement" };
@@ -52,10 +52,12 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const extra = family?.extraSeats ?? 0;
   const interval = family?.interval ?? "month";
   const per = interval === "year" ? "per jaar" : "per maand";
-  const iphone = await inIphoneApp();
-  const viaApple = family?.provider === "apple" && isPaying(family, now);
+  const app = await inPhoneApp();
+  const paidIn = appStoreOf(family);
+  const store = paidIn && isPaying(family, now) ? paidIn : null;
+  const refundAt = store ? APP_STORES[store] : app ? APP_STORES[app] : null;
   // Extra people are only sold on the website, for a plan paid there.
-  const mayChange = active && !!family && isPayer(family, user) && !viaApple && !iphone;
+  const mayChange = active && !!family && isPayer(family, user) && !store && !app;
   const cancelToken = cancelTokenFor(user.id);
   const plan = await planView(user);
   const helped = helpedText(plan.month);
@@ -83,7 +85,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
         <div className="lcard">
           <p className="stat">Actief</p>
           <p>
-            Gezinsabonnement, {viaApple ? "betaald via de App Store" : `${eur(planEurCents(interval, extra))} ${per}`}. {taken} van de {seats} plekken gebruikt.
+            Gezinsabonnement, {store ? `betaald via ${APP_STORES[store].name}` : `${eur(planEurCents(interval, extra))} ${per}`}. {taken} van de {seats} plekken gebruikt.
           </p>
           {plek && <p className={plek === "ok" ? "ok" : "error"}>{SEAT_TEXT[plek] ?? "Dat lukte niet. Probeert u het nog eens."}</p>}
           <p>
@@ -108,12 +110,12 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               </button>
             </form>
           )}
-          {viaApple ? (
-            iphone ? (
-              <ManageAtApple />
+          {store ? (
+            app === store ? (
+              <ManageAtStore />
             ) : (
               <p className="hint">
-                Opzeggen kan altijd, bij <a href={APPLE_SUBSCRIPTIONS_URL}>uw abonnementen bij Apple</a>.
+                Opzeggen kan altijd, bij <a href={APP_STORES[store].subscriptionsUrl}>uw abonnementen bij {APP_STORES[store].company}</a>.
               </p>
             )
           ) : (
@@ -128,8 +130,8 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             <p className="error">
               De laatste betaling is niet gelukt.{" "}
               {plan.paying ? `Het abonnement werkt nog tot ${day(graceEnds(family.pastDueSince))}.` : "Het abonnement staat nu stil."}{" "}
-              {viaApple
-                ? "Kijk op uw iPhone in Instellingen: tik bovenaan op uw naam, dan op Betaling en verzending."
+              {store
+                ? APP_STORES[store].howToFixPayment
                 : "Betaal hieronder opnieuw, dan loopt alles gewoon door."}
             </p>
           )}
@@ -157,17 +159,18 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             </p>
           </div>
           )}
-          {iphone && (
-            <ApplePlans
-              ids={appleProducts()}
+          {app && (
+            <AppPlans
+              store={app}
+              ids={productIds(app)}
               packQuestions={config.packQuestions}
-              offerPlan={!(viaApple && status === "past_due")}
+              offerPlan={!(store && status === "past_due")}
               offerPack={!plan.paying}
             >
               <PaidList />
-            </ApplePlans>
+            </AppPlans>
           )}
-          {!iphone && !viaApple && (
+          {!app && !store && (
           <form className="lcard best" method="post" action="/api/app/checkout">
             <p className="best-tag">Beste keuze</p>
             <h2 style={{ marginTop: 0 }}>Gezinsabonnement</h2>
@@ -192,15 +195,15 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             </p>
           </form>
           )}
-          {!iphone && !plan.paying && <PackForm action="/api/app/checkout" />}
+          {!app && !plan.paying && <PackForm action="/api/app/checkout" />}
         </>
       )}
-      {(iphone || viaApple) && (
+      {refundAt && (
         <p className="hint">
-          Betaald via de App Store? Geld terug vraagt u <a href={APPLE_REFUND_URL}>bij Apple</a>.
+          Betaald via {refundAt.name}? Geld terug vraagt u <a href={refundAt.refundUrl}>bij {refundAt.company}</a>.
         </p>
       )}
-      {(withdrawable || (plan.creditsLeft > 0 && !iphone)) && (
+      {(withdrawable || (plan.creditsLeft > 0 && !app)) && (
         <p className="hint">
           Net betaald en toch niet? <Link href="/app/abonnement/herroepen">Overeenkomst herroepen</Link> kan binnen 14 dagen.
         </p>

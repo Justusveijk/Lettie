@@ -16,7 +16,7 @@ Nothing below happens without Justus's OK.
 ## Order of work
 
 1. **Justus, in App Store Connect:** sign the Paid Apps Agreement and add bank and tax details. Without these Apple shows no products, not even in tests. Apply for the Small Business Program (15% instead of 26% commission in the EU). Fill in the EU trader details; Apple shows them on the App Store page.
-2. **Database:** apply `supabase/migrations/20261227090000_apple_payments.sql`. Do this before merging.
+2. **Database:** apply `supabase/migrations/20261227090000_app_store_payments.sql`. Do this before merging.
 3. **Identifiers** (developer.apple.com): app `app.numinalabs.lettie` with Associated Domains, App Groups and In-App Purchase; group `group.app.numinalabs.lettie`. The share extension gets its own identifier; Xcode can make it with automatic signing.
 4. **App record** in App Store Connect: name Lettie, primary language Dutch, bundle ID as above.
 5. **Products.** The IDs must match exactly:

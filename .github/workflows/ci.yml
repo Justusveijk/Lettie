@@ -20,7 +20,7 @@ jobs:
       - run: npm run eval -- --mock
       - run: npm run build
 
-  iphone-app:
+  phone-app:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npx expo export -p ios
+      - run: npx expo export -p ios -p android
 
   # The real launch gate. Runs only when the ANTHROPIC_API_KEY repository secret is set,
   # and only on changes to the prompt, the analyzer or the eval set.

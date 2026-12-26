@@ -5,19 +5,16 @@ import { useAddressForm } from "@/components/address-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { appleAccountAction } from "../actions";
-import { registerReceipt } from "../_components/apple-receipt";
+import { storeAccountAction } from "../actions";
+import { registerReceipt } from "../_components/receipt";
+import { APP_STORES, type AppStore } from "@/lib/app-stores";
+import type { ProductIds } from "@/lib/store-products";
 import { native, type NativeProduct } from "../_components/native-bridge";
 import s from "@/components/plan-chooser.module.css";
 
-interface Ids {
-  month: string;
-  year: string;
-  pack: string;
-}
-
 interface Props {
-  ids: Ids;
+  store: AppStore;
+  ids: ProductIds;
   packQuestions: number;
   offerPlan: boolean;
   offerPack: boolean;
@@ -26,13 +23,15 @@ interface Props {
 }
 
 const PROBLEM: Record<string, string> = {
+  waiting: "Uw betaling wordt nog verwerkt. Zodra die binnen is, staat het abonnement hier.",
   ended: "Dit abonnement is niet meer geldig.",
   other_account: "Dit abonnement hoort bij een ander Lettie-account. Log in met het e-mailadres waarmee u het kocht.",
   signed_out: "U bent uitgelogd. Log opnieuw in en kies dan 'Aankopen herstellen'.",
 };
 
-/** Buying in the iPhone app, through Apple. The prices come from the App Store itself. */
-export function ApplePlans({ ids, packQuestions, offerPlan, offerPack, children }: Props) {
+/** Buying in the phone app, through Apple or Google. The prices come from the store itself. */
+export function AppPlans({ store, ids, packQuestions, offerPlan, offerPack, children }: Props) {
+  const { company } = APP_STORES[store];
   const form = useAddressForm();
   const router = useRouter();
   const [products, setProducts] = useState<NativeProduct[] | null>(null);
@@ -63,7 +62,7 @@ export function ApplePlans({ ids, packQuestions, offerPlan, offerPack, children 
 
   const buy = (id: string, kind: "subs" | "in-app") =>
     run(async () => {
-      const account = await appleAccountAction(kind === "subs");
+      const account = await storeAccountAction(kind === "subs");
       if (!account) return router.refresh(); // somebody in the family was first
       const receipt = await native("buy", { id, kind, account });
       if (!receipt) return;
@@ -75,19 +74,19 @@ export function ApplePlans({ ids, packQuestions, offerPlan, offerPack, children 
 
   const restore = () =>
     run(async () => {
-      await appleAccountAction(false);
+      await storeAccountAction(false);
       const results = [];
       for (const receipt of await native("restore")) results.push(await registerReceipt(receipt));
       if (results.some((r) => r.ok)) {
         setDone("Gelukt, uw aankoop is hersteld.");
         router.refresh();
-      } else setError(PROBLEM[results[0]?.reason ?? ""] ?? "Er is geen aankoop gevonden bij uw Apple-account.");
+      } else setError(PROBLEM[results[0]?.reason ?? ""] ?? `Er is geen aankoop gevonden bij uw ${company}-account.`);
     }, "Herstellen lukte niet. Probeer het later nog eens.");
 
   if (products && !price(ids.month) && !price(ids.pack)) {
     return (
       <div className="lcard">
-        <p>De App Store geeft nu geen antwoord. Probeer het later nog eens.</p>
+        <p>{store === "apple" ? "De App Store" : "Google Play"} geeft nu geen antwoord. Probeer het later nog eens.</p>
       </div>
     );
   }
@@ -128,8 +127,8 @@ export function ApplePlans({ ids, packQuestions, offerPlan, offerPack, children 
             {busy ? "Even geduld…" : "Abonnement nemen"}
           </button>
           <p className="hint">
-            U betaalt via uw Apple-account. Het abonnement gaat elk{year ? " jaar" : "e maand"} automatisch door, tot u het stopt. Dat
-            kan tot 24 uur voor de volgende betaling, in de instellingen van uw iPhone.
+            U betaalt via uw {company}-account. Het abonnement gaat elk{year ? " jaar" : "e maand"} automatisch door, tot u het stopt.{" "}
+            {store === "apple" ? "Dat kan tot 24 uur voor de volgende betaling, in de instellingen van uw iPhone." : "Dat kan altijd, in de app Play Store."}
           </p>
         </div>
       )}
@@ -159,7 +158,7 @@ export function ApplePlans({ ids, packQuestions, offerPlan, offerPack, children 
   );
 }
 
-export function ManageAtApple() {
+export function ManageAtStore() {
   return (
     <button className="lbtn quiet wide" type="button" onClick={() => native("manageSubscription").catch(() => {})}>
       Abonnement wijzigen of stoppen

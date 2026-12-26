@@ -1,4 +1,5 @@
 import { Environment, SignedDataVerifier, type JWSTransactionDecodedPayload, type ResponseBodyV2DecodedPayload } from "@apple/app-store-server-library";
+import { productIds } from "./store-products";
 import { APPLE_ROOT_CA_G3 } from "./apple-root";
 import { config } from "./config";
 import { applyPaymentEvent, type Deps } from "./engine";
@@ -28,12 +29,7 @@ export interface AppleVerifier {
   notification(payload: string): Promise<AppleNotification>;
 }
 
-/** Bought questions, a month, a year: the product ids made in App Store Connect. */
-export const appleProducts = () => ({
-  month: `${config.appleBundleId}.family.month`,
-  year: `${config.appleBundleId}.family.year`,
-  pack: `${config.appleBundleId}.questions.pack`,
-});
+const appleProducts = () => productIds("apple");
 
 let cached: AppleVerifier | null = null;
 

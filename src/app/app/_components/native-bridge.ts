@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Talking to the iPhone app around these pages (mobile/src/bridge.ts has the other side).
+ * Talking to the phone app around these pages (mobile/src/bridge.ts has the other side).
  * In a normal browser there is nothing to talk to and every call says so.
  */
 
@@ -26,7 +26,7 @@ interface Calls {
   /** What someone sent to Lettie from another app, once. */
   takeShared: { in: undefined; out: { text: string; files: NativeFile[] } };
   products: { in: { ids: string[] }; out: NativeProduct[] };
-  /** Resolves with Apple's signed receipt, or null when they changed their mind. */
+  /** Resolves with the store's receipt, or null when they changed their mind. */
   buy: { in: { id: string; kind: "subs" | "in-app"; account: string }; out: string | null };
   /** The app may forget the purchase: Lettie has registered it. */
   finish: { in: { receipt: string }; out: null };

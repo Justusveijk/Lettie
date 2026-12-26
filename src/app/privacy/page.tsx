@@ -70,7 +70,7 @@ export default function Privacy() {
               <strong>Teller van gratis vragen en abonnement</strong>: om de dienst te kunnen leveren en te laten betalen.
             </li>
             <li>
-              <strong>Betaalgegevens</strong>: die verwerkt Mollie (of Apple als u in de iPhone-app betaalt, en Stripe voor betalingen
+              <strong>Betaalgegevens</strong>: die verwerkt Mollie (of Apple of Google als u in de telefoon-app betaalt, en Stripe voor betalingen
               uit de VS). Zij zijn daarvoor zelf verantwoordelijk. Wij zien alleen of u betaald heeft.
             </li>
           </ul>

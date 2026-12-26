@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 export const ORIGIN = (process.env.EXPO_PUBLIC_LETTIE_URL ?? 'https://lettie.numinalabs.app').replace(/\/$/, '');
 export const HOME = `${ORIGIN}/app`;
 
-/** Tells the web app it runs inside the iPhone app (src/lib/web/native.ts looks for "LettieApp/"). */
+/** Tells the web app it runs inside the phone app (src/lib/web/native.ts looks for "LettieApp/"; Android adds its own name). */
 export const USER_AGENT = `LettieApp/${Constants.expoConfig?.version ?? '1.0.0'}`;
 
 export const NAVY = '#16214F';

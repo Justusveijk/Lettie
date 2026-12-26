@@ -1,3 +1,4 @@
+import { appStoreOf } from "../app-stores";
 import { forPerson } from "../address";
 import { config } from "../config";
 import { applyPaymentEvent, type Deps } from "../engine";
@@ -29,8 +30,8 @@ const WITHDRAW_MS = 15 * DAY;
  */
 export async function mayWithdraw(deps: Pick<Deps, "now">, provider: PaymentProvider, family: Family, user: Pick<User, "email">): Promise<boolean> {
   const now = deps.now?.() ?? new Date();
-  // Bought in the iPhone app: the money is at Apple, so Apple pays it back.
-  if (family.provider === "apple" || !isPayer(family, user) || !isPaying(family, now)) return false;
+  // Bought in the phone app: the money is at Apple or Google, so they pay it back.
+  if (appStoreOf(family) || !isPayer(family, user) || !isPaying(family, now)) return false;
   const start = await provider.contractStart(family);
   return !!start && now.getTime() - start.getTime() < WITHDRAW_MS;
 }

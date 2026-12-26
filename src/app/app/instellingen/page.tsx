@@ -1,7 +1,7 @@
 import { addressed } from "@/components/addressed";
 import { AddressChoice } from "../_components/address-choice";
-import { APPLE_SUBSCRIPTIONS_URL } from "@/lib/mails";
-import { inIphoneApp } from "@/lib/web/native";
+import { APP_STORES, appStoreOf } from "@/lib/app-stores";
+import { inPhoneApp } from "@/lib/web/native";
 import { getWebDeps } from "@/lib/web/deps";
 import { isPayer } from "@/lib/seats";
 import { memberLabel } from "@/lib/web/family";
@@ -13,9 +13,10 @@ export const metadata = { title: "Instellingen" };
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; wis?: string; elders?: string }> }) {
   const user = await requireUser();
-  const iphone = await inIphoneApp();
+  const app = await inPhoneApp();
   const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
-  const paysApple = family?.provider === "apple" && family.status !== "cancelled" && isPayer(family, user);
+  const appStore = appStoreOf(family);
+  const paysStore = appStore && family!.status !== "cancelled" && isPayer(family!, user) ? APP_STORES[appStore] : null;
   const { opgeslagen, wis, elders } = await searchParams;
   // Only the person who set this account up can ever make a sign-in link for it.
   const helper = user.managedByFamily && user.familyLinkBy ? await getWebDeps().store.getUser(user.familyLinkBy) : null;
@@ -71,7 +72,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </button>
       </form>
 
-      {!iphone && (
+      {!app && (
         <>
       <h2 id="beginscherm">Lettie op uw beginscherm</h2>
       <div className="lcard">
@@ -103,10 +104,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <h2 id="wissen">Alles wissen</h2>
       <form action={deleteAccountAction} className="lcard">
         <p>
-          Hiermee wist u uw account, alles wat u vroeg en uw herinneringen. Dit kan niet ongedaan worden. {paysApple ? (
+          Hiermee wist u uw account, alles wat u vroeg en uw herinneringen. Dit kan niet ongedaan worden. {paysStore ? (
             <>
-              <strong>Uw abonnement loopt via Apple en stopt hiermee niet.</strong>{" "}
-              <a href={APPLE_SUBSCRIPTIONS_URL}>Stop het eerst bij Apple</a>.
+              <strong>Uw abonnement loopt via {paysStore.company} en stopt hiermee niet.</strong>{" "}
+              <a href={paysStore.subscriptionsUrl}>Stop het eerst bij {paysStore.company}</a>.
             </>
           ) : (
             "Betaalt u het gezinsabonnement? Zeg dat dan eerst op."

@@ -1,3 +1,4 @@
+import { appStoreOf } from "./app-stores";
 import { config } from "./config";
 import { creditsLeft, freeUsedSoFar, personKey } from "./limits";
 import type { Store } from "./store/types";
@@ -50,8 +51,8 @@ type Who = Pick<User, "id" | "phone" | "familyId"> & { email?: string | null };
  */
 export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider"> | null | undefined, now = new Date()): boolean {
   if (!family) return false;
-  // Apple tells us when a plan ends. If that message ever gets lost, the plan still stops by itself.
-  if (family.status === "active" && family.provider === "apple" && family.paidUntil) return now.getTime() <= graceEnds(family.paidUntil).getTime();
+  // The app store tells us when a plan ends. If that message ever gets lost, the plan still stops by itself.
+  if (family.status === "active" && appStoreOf(family) && family.paidUntil) return now.getTime() <= graceEnds(family.paidUntil).getTime();
   if (family.status === "active") return true;
   if (family.status === "past_due") return !!family.pastDueSince && now.getTime() <= graceEnds(family.pastDueSince).getTime();
   if (family.status === "cancelled") return !!family.paidUntil && now.getTime() <= new Date(family.paidUntil).getTime();

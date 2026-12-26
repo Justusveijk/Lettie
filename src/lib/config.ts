@@ -160,8 +160,18 @@ export const config = {
   get appleTeamId() {
     return str("LETTIE_APPLE_TEAM_ID", "");
   },
+  /** The Android app: its id, the key file that may ask Google about purchases, and who signed the app. */
+  get googlePackage() {
+    return str("LETTIE_GOOGLE_PACKAGE", "app.numinalabs.lettie");
+  },
+  get googleServiceAccount() {
+    return str("LETTIE_GOOGLE_SERVICE_ACCOUNT", "");
+  },
+  get googleCertFingerprints(): string[] {
+    return str("LETTIE_GOOGLE_CERT_SHA256", "").split(",").map((f) => f.trim()).filter(Boolean);
+  },
   /**
-   * Apple's reviewers must be able to sign in, but can't read our mail. This one address gets a
+   * Apple's and Google's reviewers must be able to sign in, but can't read our mail. This one address gets a
    * fixed 6-digit code and no mail. Off unless both are set; the account holds only example data.
    */
   get reviewLogin(): { email: string; code: string } | null {

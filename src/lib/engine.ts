@@ -1,3 +1,4 @@
+import { APP_STORES, appStoreOf } from "./app-stores";
 import { safeReply } from "./ai/guard";
 import { forPerson } from "./address";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
@@ -871,7 +872,7 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     // Mollie and Stripe retry webhooks: only the first one adds questions and says thank you.
     if (added) {
       await notifyPack(deps, family.id, event.questions);
-      await mailPackBought(deps, family, event.questions, event.amountCents, provider === "apple");
+      await mailPackBought(deps, family, event.questions, event.amountCents, appStoreOf({ provider: provider ?? null }));
       deps.log?.("pack_bought", { questions: event.questions });
     }
     return;
@@ -945,6 +946,7 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
   // Someone who uses the app pays there; a payer from WhatsApp or the website gets a link of their own.
   const account = await deps.store.getUserByEmail(family.payerEmail);
   const member = account ? null : (await deps.store.usersInFamily(family.id)).find((u) => u.phone);
+  const store = appStoreOf(family);
   const link = member ? paymentLink(member, deps.now?.() ?? new Date()) : `${config.baseUrl}/app/abonnement`;
   try {
     await deps.email.send(
@@ -957,7 +959,7 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
         : {
             to: family.payerEmail,
             subject: "De betaling voor Lettie is niet gelukt",
-            text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\n${family.provider === "apple" ? "Kijk op uw iPhone in Instellingen: tik bovenaan op uw naam, dan op Betaling en verzending." : `Opnieuw betalen kan hier:\n${link}`}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+            text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\n${store ? APP_STORES[store].howToFixPayment : `Opnieuw betalen kan hier:\n${link}`}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
           },
     );
   } catch (err) {

@@ -12,6 +12,7 @@ import { FeatureUpsell } from "../../_components/upgrade";
 import { ReminderSync } from "../../_components/reminder-sync";
 import { CopyDraft } from "./copy-draft";
 import { FollowUp } from "./follow-up";
+import { ReportAnswer } from "./report-answer";
 import { ReadAloud } from "./read-aloud";
 
 export const metadata = { title: "Antwoord" };
@@ -132,6 +133,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           Iets anders vragen
         </Link>
       </p>
+      {check.reply && <ReportAnswer checkId={check.id} />}
     </>,
   );
 }

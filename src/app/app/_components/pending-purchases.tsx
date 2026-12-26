@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { registerReceipt } from "./apple-receipt";
+import { registerReceipt } from "./receipt";
 import { hasNative, native } from "./native-bridge";
 
 /** Paid, but Lettie didn't hear of it yet (no internet, or a parent approved it later): settled at the next start. */
