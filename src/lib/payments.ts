@@ -1,12 +1,18 @@
 import createMollieClient, { SequenceType, PaymentStatus, SubscriptionStatus, type MollieClient } from "@mollie/api-client";
 import Stripe from "stripe";
 import { config } from "./config";
-import type { Family } from "./types";
+import { clampExtra } from "./seats";
+import { addMonths } from "./time";
+import type { BillingInterval, Family } from "./types";
 
 export interface CheckoutRequest {
   family: Family;
   /** The family plan (default), or a one-off pack of separate questions. */
   kind?: "plan" | "pack";
+  /** Pay per month (default) or per year. */
+  interval?: BillingInterval;
+  /** People on top of the ones in the plan. */
+  extraSeats?: number;
   email: string | null;
   /** Where the payer lands after paying. */
   redirectUrl: string;
@@ -20,11 +26,24 @@ export interface CheckoutResult {
 
 /** What a payment webhook means for a family. */
 export type PaymentEvent =
-  | { type: "activated"; familyId: string; customerId?: string; subscriptionId?: string }
+  | {
+      type: "activated";
+      familyId: string;
+      customerId?: string;
+      subscriptionId?: string;
+      /** A later payment of a running subscription (not a new sign-up): never revives a cancelled plan. */
+      renewal?: boolean;
+      interval?: BillingInterval;
+      extraSeats?: number;
+      paidAt?: string;
+    }
   | { type: "past_due"; familyId?: string; customerId?: string; subscriptionId?: string }
   | { type: "cancelled"; familyId?: string; customerId?: string; subscriptionId?: string }
   /** A pack of separate questions was paid. paymentId makes it count once. */
   | { type: "credits"; familyId: string; paymentId: string; questions: number; amountCents: number }
+  /** The plan's last payment was paid back in full: the plan stops now. */
+  | { type: "refunded"; familyId?: string; customerId?: string; subscriptionId?: string }
+  | { type: "credits_refunded"; paymentId: string }
   | { type: "ignored" };
 
 export interface PaymentProvider {
@@ -33,9 +52,21 @@ export interface PaymentProvider {
   /** Parses and verifies a webhook. Throws on a bad signature. */
   handleWebhook(rawBody: string, headers: Headers): Promise<PaymentEvent>;
   cancel(family: Family): Promise<void>;
+  /** Changes what the running subscription debits from the next payment on. */
+  setExtraSeats(family: Family, extraSeats: number): Promise<void>;
 }
 
 const amount = (cents: number) => (cents / 100).toFixed(2);
+
+export const INTERVAL_MONTHS: Record<BillingInterval, number> = { month: 1, year: 12 };
+/** What one payment costs: the family plan plus the extra people. */
+export function planEurCents(interval: BillingInterval, extraSeats = 0): number {
+  return interval === "year"
+    ? config.priceYearEurCents + extraSeats * config.extraSeatYearEurCents
+    : config.priceEurCents + extraSeats * config.extraSeatEurCents;
+}
+
+const isLive = (status: string) => status === SubscriptionStatus.active || status === SubscriptionStatus.pending;
 
 // ---------------- Mollie (Netherlands: iDEAL/Wero first payment, then SEPA direct debit) ----------------
 
@@ -66,6 +97,8 @@ export class MollieProvider implements PaymentProvider {
       if (!url) throw new Error("Mollie gave no checkout URL");
       return { url };
     }
+    const interval = req.interval ?? "month";
+    const extraSeats = clampExtra(req.extraSeats);
     const customerId =
       req.family.providerCustomerId ??
       (
@@ -76,14 +109,14 @@ export class MollieProvider implements PaymentProvider {
         })
       ).id;
     const payment = await this.mollie.payments.create({
-      amount: { currency: "EUR", value: amount(config.priceEurCents) },
-      description: "Lettie gezinsabonnement, eerste maand",
+      amount: { currency: "EUR", value: amount(planEurCents(interval, extraSeats)) },
+      description: `Lettie gezinsabonnement, ${interval === "year" ? "eerste jaar" : "eerste maand"}`,
       customerId,
       sequenceType: SequenceType.first,
       redirectUrl: req.redirectUrl,
       cancelUrl: req.cancelUrl,
       webhookUrl: this.webhookUrl(),
-      metadata: { familyId: req.family.id, kind: "first" },
+      metadata: { familyId: req.family.id, kind: "first", interval, extraSeats },
     });
     const url = payment.getCheckoutUrl();
     if (!url) throw new Error("Mollie gave no checkout URL");
@@ -95,56 +128,99 @@ export class MollieProvider implements PaymentProvider {
     const id = new URLSearchParams(rawBody).get("id");
     if (!id?.startsWith("tr_")) return { type: "ignored" };
     const payment = await this.mollie.payments.get(id);
-    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string; questions?: number };
+    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string; questions?: number; interval?: string; extraSeats?: number };
+    // Mollie keeps status "paid" after a refund or a direct debit that was taken back (storneren).
+    const cents = (a?: { value: string }) => Math.round(Number(a?.value ?? 0) * 100);
+    const refunded = cents(payment.amountRefunded) > 0 && cents(payment.amountRefunded) >= cents(payment.amount);
+    const chargedBack = cents(payment.amountChargedBack) > 0;
 
     // A pack of separate questions (one-off). Checked first: it is not part of any subscription.
     if (meta.kind === "pack") {
       if (payment.status !== PaymentStatus.paid || !meta.familyId) return { type: "ignored" };
+      if (refunded || chargedBack) return { type: "credits_refunded", paymentId: payment.id };
       const questions = Math.min(100, Math.max(1, Math.floor(Number(meta.questions) || config.packQuestions)));
-      const amountCents = Math.round(Number(payment.amount.value) * 100);
+      const amountCents = cents(payment.amount);
       return { type: "credits", familyId: meta.familyId, paymentId: payment.id, questions, amountCents };
     }
 
-    if (payment.sequenceType === SequenceType.first) {
+    const ref = { customerId: payment.customerId ?? undefined, subscriptionId: payment.subscriptionId ?? undefined };
+    const failed = payment.status === PaymentStatus.failed || payment.status === PaymentStatus.expired;
+    const isFirst = payment.sequenceType === SequenceType.first;
+    // Bad news about an old payment doesn't matter once a newer one was paid.
+    if ((refunded || chargedBack || (failed && !isFirst)) && payment.customerId) {
+      if (await this.paidSince(payment.customerId, payment.id, payment.createdAt)) return { type: "ignored" };
+      if (refunded) {
+        await this.cancelAll(payment.customerId);
+        return { type: "refunded", familyId: meta.familyId, ...ref };
+      }
+      return { type: "past_due", familyId: meta.familyId, ...ref };
+    }
+
+    if (isFirst) {
       if (payment.status !== PaymentStatus.paid || !meta.familyId || !payment.customerId) return { type: "ignored" };
-      // Mollie retries webhooks, and anyone can post a known payment id here. Create the monthly
-      // subscription only once per customer, or a replay would charge the family twice a month.
-      const existing = await this.mollie.customerSubscriptions.page({ customerId: payment.customerId });
-      const live = [...existing].find((s) => s.status === SubscriptionStatus.active || s.status === SubscriptionStatus.pending);
-      if (live) return { type: "activated", familyId: meta.familyId, customerId: payment.customerId, subscriptionId: live.id };
-      // The first payment created a mandate. Start the monthly subscription one month from now.
-      const start = new Date();
-      start.setMonth(start.getMonth() + 1);
+      const interval: BillingInterval = meta.interval === "year" ? "year" : "month";
+      const extraSeats = clampExtra(meta.extraSeats);
+      const done = { type: "activated" as const, familyId: meta.familyId, customerId: payment.customerId, interval, extraSeats, paidAt: payment.paidAt };
+      // Mollie repeats webhooks (also after a partial refund), and anyone can post a known payment id
+      // here. Each first payment starts one subscription, ever, or a replay would charge the family
+      // twice, or start charging again after they cancelled.
+      const existing = [...(await this.mollie.customerSubscriptions.page({ customerId: payment.customerId }))];
+      const mine = existing.find((s) => (s.metadata as { paymentId?: string } | null)?.paymentId === payment.id);
+      if (mine) return isLive(mine.status) ? { ...done, subscriptionId: mine.id } : { type: "ignored" };
+      // Paying again (after a failed payment, or month to year) replaces the old subscription.
+      await this.cancelAll(payment.customerId);
+      // The first payment created a mandate. The subscription takes over when that period ends.
+      const start = addMonths(new Date(payment.paidAt ?? Date.now()), INTERVAL_MONTHS[interval]);
       const subscription = await this.mollie.customerSubscriptions.create({
         customerId: payment.customerId,
-        amount: { currency: "EUR", value: amount(config.priceEurCents) },
-        interval: "1 month",
+        amount: { currency: "EUR", value: amount(planEurCents(interval, extraSeats)) },
+        interval: interval === "year" ? "12 months" : "1 month",
         startDate: start.toISOString().slice(0, 10),
-        description: `Lettie gezinsabonnement ${meta.familyId.slice(0, 8)}`,
+        description: `Lettie gezinsabonnement ${meta.familyId.slice(0, 8)} ${payment.id}`,
         webhookUrl: this.webhookUrl(),
-        metadata: { familyId: meta.familyId },
+        metadata: { familyId: meta.familyId, paymentId: payment.id, interval },
         idempotencyKey: `lettie-sub-${payment.id}`,
       });
-      return { type: "activated", familyId: meta.familyId, customerId: payment.customerId, subscriptionId: subscription.id };
+      return { ...done, subscriptionId: subscription.id };
     }
 
     // Recurring payment from the subscription.
-    const ref = { customerId: payment.customerId ?? undefined, subscriptionId: payment.subscriptionId ?? undefined };
-    if (payment.status === PaymentStatus.failed || payment.status === PaymentStatus.expired) {
-      return { type: "past_due", ...ref };
-    }
     if (payment.status === PaymentStatus.paid) {
-      return { type: "activated", familyId: meta.familyId ?? "", ...ref };
+      return { type: "activated", familyId: meta.familyId ?? "", ...ref, renewal: true, paidAt: payment.paidAt };
     }
     return { type: "ignored" };
   }
 
-  async cancel(family: Family) {
-    if (family.providerCustomerId && family.providerSubscriptionId) {
-      await this.mollie.customerSubscriptions.cancel(family.providerSubscriptionId, {
-        customerId: family.providerCustomerId,
-      });
+  /** Was a newer plan payment of this customer paid (and kept)? */
+  private async paidSince(customerId: string, paymentId: string, createdAt: string): Promise<boolean> {
+    const payments = await this.mollie.customerPayments.page({ customerId, limit: 50 });
+    return [...payments].some(
+      (p) =>
+        p.id !== paymentId &&
+        p.status === PaymentStatus.paid &&
+        new Date(p.createdAt) > new Date(createdAt) &&
+        !Number(p.amountRefunded?.value ?? 0) &&
+        !Number(p.amountChargedBack?.value ?? 0),
+    );
+  }
+
+  private async cancelAll(customerId: string) {
+    for (const s of [...(await this.mollie.customerSubscriptions.page({ customerId }))]) {
+      if (isLive(s.status)) await this.mollie.customerSubscriptions.cancel(s.id, { customerId });
     }
+  }
+
+  /** Looks up what is really running, so it also works when Mollie already ended the subscription. */
+  async cancel(family: Family) {
+    if (family.providerCustomerId) await this.cancelAll(family.providerCustomerId);
+  }
+
+  async setExtraSeats(family: Family, extraSeats: number) {
+    if (!family.providerCustomerId || !family.providerSubscriptionId) throw new Error("no running subscription");
+    await this.mollie.customerSubscriptions.update(family.providerSubscriptionId, {
+      customerId: family.providerCustomerId,
+      amount: { currency: "EUR", value: amount(planEurCents(family.interval ?? "month", extraSeats)) },
+    });
   }
 }
 
@@ -221,6 +297,12 @@ export class StripeProvider implements PaymentProvider {
         const inv = event.data.object;
         return { type: "past_due", customerId: typeof inv.customer === "string" ? inv.customer : inv.customer?.id };
       }
+      case "invoice.paid": {
+        // Also sent for the very first invoice; checkout.session.completed handles that one.
+        const inv = event.data.object;
+        if (inv.billing_reason !== "subscription_cycle") return { type: "ignored" };
+        return { type: "activated", familyId: "", customerId: typeof inv.customer === "string" ? inv.customer : inv.customer?.id, renewal: true };
+      }
       case "customer.subscription.deleted": {
         const sub = event.data.object;
         return { type: "cancelled", familyId: sub.metadata?.familyId, subscriptionId: sub.id };
@@ -233,6 +315,10 @@ export class StripeProvider implements PaymentProvider {
   async cancel(family: Family) {
     if (family.providerSubscriptionId) await this.stripe.subscriptions.cancel(family.providerSubscriptionId);
   }
+
+  async setExtraSeats(): Promise<void> {
+    throw new Error("extra people are not sold in dollars yet");
+  }
 }
 
 // ---------------- Mock (local demo and tests) ----------------
@@ -240,7 +326,7 @@ export class StripeProvider implements PaymentProvider {
 export class MockPaymentProvider implements PaymentProvider {
   name = "mock" as const;
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
-    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl, ...(req.kind === "pack" ? { kind: "pack" } : {}) });
+    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl, ...(req.kind === "pack" ? { kind: "pack" } : { interval: req.interval ?? "month", extra: String(clampExtra(req.extraSeats)) }) });
     return { url: `${config.baseUrl}/api/payments/mock/complete?${params}` };
   }
   async handleWebhook(rawBody: string): Promise<PaymentEvent> {
@@ -251,4 +337,5 @@ export class MockPaymentProvider implements PaymentProvider {
     return { type: "activated", familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}` };
   }
   async cancel() {}
+  async setExtraSeats() {}
 }

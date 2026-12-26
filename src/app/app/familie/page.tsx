@@ -1,6 +1,8 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { startLink } from "@/lib/families";
+import { seatsTaken } from "@/lib/seats";
 import { getWebDeps } from "@/lib/web/deps";
 import { familyOverview } from "@/lib/web/family";
 import { planView } from "@/lib/web/plan-view";
@@ -16,15 +18,37 @@ export const metadata = { title: "Familie" };
 
 export default async function FamilyPage() {
   const user = await requireUser();
-  const { family, members } = await familyOverview(getWebDeps(), user);
+  const { family, members, seats } = await familyOverview(getWebDeps(), user);
   const others = members.filter((m) => !m.isMe);
-  const full = members.length >= config.familySeats;
-  const paid = family?.status === "active" || family?.status === "past_due";
   const plan = await planView(user);
+  const paid = plan.paying;
+  const full = (family ? await seatsTaken(getWebDeps().store, family) : members.length) >= seats;
   // Without the plan a family can try it with two people (the same rule as on WhatsApp).
   const roomOnWhatsApp = paid ? !full : members.length < 2;
 
-  return (
+  const mayInvite = plan.tasteLeft.family || full;
+  const invite = (
+    <>
+      {mayInvite && !paid && !full && (
+        <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>
+      )}
+      <InviteForm
+        baseUrl={config.baseUrl}
+        full={full}
+        upsell={
+          mayInvite ? undefined : (
+            <FeatureUpsell>
+              U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats}{" "}
+              mensen, en stelt iedereen onbeperkt vragen.
+            </FeatureUpsell>
+          )
+        }
+      />
+    </>
+  );
+
+  return addressed(
+    user.addressForm,
     <>
       <h1>Familie</h1>
       <p className="lapp-lede">
@@ -60,7 +84,7 @@ export default async function FamilyPage() {
                           <li key={r.id}>
                             <div className="row">
                               <span className="main">
-                                <span className="title">{r.what}</span>
+                                <span className="title" data-verbatim>{r.what}</span>
                                 <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
                                   {w.label}
                                 </span>
@@ -78,7 +102,7 @@ export default async function FamilyPage() {
                           <div className="row">
                             <KindBadge check={c} />
                             <span className="main">
-                              <span className="title">{verdictFor(c) ?? "Waarschuwing"}</span>
+                              <span className="title" data-verbatim>{verdictFor(c) ?? "Waarschuwing"}</span>
                               <span className="meta">
                                 {c.summary} · {shortDate(c.createdAt)}
                               </span>
@@ -96,6 +120,8 @@ export default async function FamilyPage() {
         </>
       )}
 
+      {config.whatsappReady ? (
+        <>
       <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
       <p>
         Het makkelijkst gaat het via WhatsApp. Uw ouder tikt op de link, drukt op verzenden en zegt ‘Ja, graag’. Er is geen
@@ -133,18 +159,16 @@ export default async function FamilyPage() {
           Let op: de app onthoudt de inlog per telefoon en per browser. Opent uw ouder de link in WhatsApp, dan kan die later
           uitgelogd zijn. Maak dan hieronder een nieuwe inloglink.
         </p>
-        {plan.tasteLeft.family || full ? (
-          <>
-            {!paid && !full && <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>}
-            <InviteForm baseUrl={config.baseUrl} full={full} />
-          </>
-        ) : (
-          <FeatureUpsell>
-            U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats}{" "}
-            mensen, en stelt iedereen onbeperkt vragen.
-          </FeatureUpsell>
-        )}
+          {invite}
       </details>
+        </>
+      ) : (
+        <>
+          <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
+          <p>Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen. Een e-mailadres of wachtwoord is niet nodig.</p>
+          {invite}
+        </>
+      )}
 
       <h2>Wat ziet uw familie van u?</h2>
       <p>
@@ -161,7 +185,7 @@ export default async function FamilyPage() {
           </button>
         </form>
       )}
-    </>
+    </>,
   );
 }
 

@@ -18,12 +18,37 @@ export const site = {
   get waLink() {
     return `https://wa.me/${config.whatsappNumber}?text=${encodeURIComponent("Hallo Lettie")}`;
   },
+  /** Where "start now" buttons go: WhatsApp once it works, the web app until then. */
+  get startHref() {
+    return config.whatsappReady ? this.waLink : "/app/inloggen";
+  },
   get waDisplay() {
     const n = config.whatsappNumber;
     return n.startsWith("31") ? `+31 ${n.slice(2, 3)} ${n.slice(3, 7)} ${n.slice(7)}` : `+${n}`;
   },
   get priceNl() {
     return eur(config.priceEurCents);
+  },
+  get priceYearNl() {
+    return eur(config.priceYearEurCents);
+  },
+  /** Everything the plan chooser shows. */
+  get planPrices() {
+    return {
+      month: config.priceEurCents,
+      year: config.priceYearEurCents,
+      extraMonth: config.extraSeatEurCents,
+      extraYear: config.extraSeatYearEurCents,
+      included: config.familySeats,
+      max: config.maxSeats,
+    };
+  },
+  /** What each extra person costs, per month and on the yearly plan. */
+  get extraNl() {
+    return eur(config.extraSeatEurCents);
+  },
+  get extraYearNl() {
+    return eur(config.extraSeatYearEurCents);
   },
   get packNl() {
     return eur(config.packEurCents);

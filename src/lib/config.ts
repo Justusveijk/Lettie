@@ -3,6 +3,7 @@
  * environment variable, so nothing here needs a code change before launch.
  */
 
+const WHATSAPP_PLACEHOLDER = "31600000000";
 const DEV_SECRET = "dev-only-secret-change-me";
 
 function num(name: string, fallback: number): number {
@@ -31,11 +32,20 @@ export const config = {
   },
   /** Public site URL, used in payment links and wa.me links. */
   get baseUrl() {
-    return str("NEXT_PUBLIC_BASE_URL", "http://localhost:3000").replace(/\/$/, "");
+    // Preview deployments have no base URL of their own; Vercel tells them where they live.
+    const preview = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_BRANCH_URL;
+    return str("NEXT_PUBLIC_BASE_URL", preview ? `https://${preview}` : "http://localhost:3000").replace(/\/$/, "");
   },
   /** The WhatsApp number people message, digits only (e.g. 31612345678). */
   get whatsappNumber() {
-    return str("NEXT_PUBLIC_WHATSAPP_NUMBER", "31600000000");
+    return str("NEXT_PUBLIC_WHATSAPP_NUMBER", WHATSAPP_PLACEHOLDER);
+  },
+  /**
+   * False until the real Lettie number is filled in. The web app goes live before WhatsApp, so
+   * until then every button and link goes to the app instead of to a number nobody answers.
+   */
+  get whatsappReady() {
+    return this.whatsappNumber !== WHATSAPP_PLACEHOLDER;
   },
   /**
    * Country calling codes that may use WhatsApp. WhatsApp's Business Solution Terms allow
@@ -45,7 +55,15 @@ export const config = {
     return list("LETTIE_WHATSAPP_COUNTRIES", ["31", "32"]);
   },
   get priceEurCents() {
-    return num("LETTIE_PRICE_EUR_CENTS", 999);
+    return num("LETTIE_PRICE_EUR_CENTS", 1299);
+  },
+  /** The same plan paid once a year. */
+  get priceYearEurCents() {
+    return num("LETTIE_PRICE_YEAR_EUR_CENTS", 12900);
+  },
+  /** After a failed payment the plan keeps working this many days, so there is time to fix it. */
+  get graceDays() {
+    return num("LETTIE_GRACE_DAYS", 14);
   },
   get priceUsdCents() {
     return num("LETTIE_PRICE_USD_CENTS", 1299);
@@ -60,8 +78,20 @@ export const config = {
   get packUsdCents() {
     return num("LETTIE_PACK_USD_CENTS", 599);
   },
+  /** People included in the family plan (26 Dec: a family of 4). */
   get familySeats() {
-    return num("LETTIE_FAMILY_SEATS", 6);
+    return num("LETTIE_FAMILY_SEATS", 4);
+  },
+  /** The most people one family can have, extra ones included. */
+  get maxSeats() {
+    return num("LETTIE_MAX_SEATS", 8);
+  },
+  /** Each extra person, on the monthly and on the yearly plan. */
+  get extraSeatEurCents() {
+    return num("LETTIE_EXTRA_SEAT_EUR_CENTS", 199);
+  },
+  get extraSeatYearEurCents() {
+    return num("LETTIE_EXTRA_SEAT_YEAR_EUR_CENTS", 1990);
   },
   /** Days before a deadline that the reminder goes out. */
   get reminderDaysBefore() {

@@ -266,16 +266,16 @@ describe("payments", () => {
   it("a replayed Mollie webhook doesn't create a second subscription", async () => {
     const provider = new MollieProvider("test_dummy");
     const created: unknown[] = [];
-    const subs: { id: string; status: string }[] = [];
+    const subs: { id: string; status: string; metadata?: unknown }[] = [];
     (provider as unknown as { mollie: unknown }).mollie = {
       payments: {
-        get: async () => ({ id: "tr_1", status: "paid", sequenceType: "first", customerId: "cst_1", metadata: { familyId: "fam_1" } }),
+        get: async () => ({ id: "tr_1", status: "paid", sequenceType: "first", customerId: "cst_1", amount: { currency: "EUR", value: "12.99" }, metadata: { familyId: "fam_1" } }),
       },
       customerSubscriptions: {
         page: async () => subs,
-        create: async (p: unknown) => {
+        create: async (p: { metadata: unknown }) => {
           created.push(p);
-          const s = { id: `sub_${created.length}`, status: "active" };
+          const s = { id: `sub_${created.length}`, status: "active", metadata: p.metadata };
           subs.push(s);
           return s;
         },

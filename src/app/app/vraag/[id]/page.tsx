@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MAX_FOLLOW_UPS } from "@/lib/web/ask";
@@ -30,12 +31,13 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   const verdict = verdictFor(check);
   const readText = [verdict ?? "", check.reply ?? "", ...thread.map((t) => t.text)].join("\n\n");
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <p className="hint" style={{ marginTop: 0 }}>
         <Link href="/app/geschiedenis">‹ Eerder gevraagd</Link> · {kindLabel(check)} · {shortDate(check.createdAt)}
       </p>
-      <h1 style={{ fontSize: "1.8rem" }}>{check.summary}</h1>
+      <h1 style={{ fontSize: "1.8rem" }} data-verbatim>{check.summary}</h1>
 
       {check.verdict && (
         <div className={`verdict ${check.verdict}`} role="status">
@@ -46,7 +48,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
 
       {check.reply ? (
         <div className="lcard">
-          <p className="answer">{check.reply}</p>
+          <p className="answer" data-verbatim>{check.reply}</p>
           <ReadAloud text={readText} />
         </div>
       ) : (
@@ -113,7 +115,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           {thread.map((t, i) => (
             <div key={i} className={`turn ${t.role}`}>
               <span className="who">{t.role === "user" ? "U vroeg" : "Lettie"}</span>
-              {t.text}
+              <span data-verbatim>{t.text}</span>
             </div>
           ))}
         </>
@@ -128,7 +130,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           Iets anders vragen
         </Link>
       </p>
-    </>
+    </>,
   );
 }
 

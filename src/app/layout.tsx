@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Vraag Lettie – snap uw post, herken oplichting",
   description:
     "Stuur een foto van een brief of een vreemd bericht via WhatsApp. Lettie legt in gewone taal uit wat het is en wat u moet doen. Een product van Numina Labs.",
-  openGraph: { title: "Vraag Lettie", description: "Snap uw post. Herken oplichting. Via WhatsApp.", locale: "nl_NL" },
+  openGraph: { title: "Vraag Lettie", description: "Twijfelt u over een brief, bericht of rekening? Laat het Lettie even zien.", locale: "nl_NL" },
 };
 
 export const viewport: Viewport = { themeColor: "#16214F" };

@@ -1,5 +1,7 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Waiting } from "../../_components/waiting";
@@ -12,6 +14,7 @@ const SUGGESTIONS: Record<string, string[]> = {
 };
 
 export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string; first: boolean; kind?: string }) {
+  const form = useAddressForm();
   const suggestions = SUGGESTIONS[kind] ?? SUGGESTIONS.default;
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -53,7 +56,8 @@ export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string;
     }
   }
 
-  return (
+  return addressed(
+    form,
     <div className="lcard" style={{ marginTop: "1rem" }}>
       {busy && <Waiting sending={false} />}
       <label htmlFor="door">{first ? "Nog een vraag hierover?" : "Nog iets vragen?"}</label>
@@ -76,6 +80,6 @@ export function FollowUp({ checkId, first, kind = "letter" }: { checkId: string;
         <IconSend />
         {busy ? "Lettie denkt na…" : "Vraag het Lettie"}
       </button>
-    </div>
+    </div>,
   );
 }

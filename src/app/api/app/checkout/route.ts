@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
-import { getPaymentProvider } from "@/lib/deps";
+import { getPaymentProvider, paymentsReady } from "@/lib/deps";
+import { clampExtra } from "@/lib/seats";
 import { ensureFamily } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { currentUser } from "@/lib/web/session";
@@ -11,6 +12,8 @@ export async function POST(request: Request) {
   const form = await request.formData();
   if (!form.get("agree")) return Response.redirect(new URL("/app/abonnement?fout=akkoord", request.url), 303);
   const deps = getWebDeps();
+  // Mollie isn't connected yet: say so, instead of sending someone to a page that doesn't exist.
+  if (!paymentsReady("EUR")) return Response.redirect(new URL("/app/abonnement?fout=betalen", request.url), 303);
   const { family } = await ensureFamily(deps, me);
   const pack = form.get("kind") === "pack";
   if (pack) {
@@ -26,11 +29,13 @@ export async function POST(request: Request) {
     deps.log?.("web_pack_checkout_started");
     return Response.redirect(url, 303);
   }
-  if (family.status === "active" || family.status === "past_due") {
+  // After a failed payment they may pay again; a running plan is never bought twice.
+  if (family.status === "active") {
     return Response.redirect(new URL("/app/abonnement", request.url), 303);
   }
-  const email = family.payerEmail ?? me.email ?? null;
-  if (!family.payerEmail && email) await deps.store.updateFamily(family.id, { payerEmail: email });
+  // Whoever pays now is the payer: they get the mails about payments and can add places.
+  const email = me.email ?? family.payerEmail ?? null;
+  if (email !== family.payerEmail) await deps.store.updateFamily(family.id, { payerEmail: email });
   const provider = getPaymentProvider("EUR");
   const back = `${config.baseUrl}/app/abonnement`;
   const { url, customerId } = await provider.createCheckout({
@@ -38,6 +43,8 @@ export async function POST(request: Request) {
     email,
     redirectUrl: `${back}?betaald=1`,
     cancelUrl: back,
+    interval: form.get("interval") === "year" ? "year" : "month",
+    extraSeats: clampExtra(form.get("extra")),
   });
   if (customerId) await deps.store.updateFamily(family.id, { providerCustomerId: customerId, provider: provider.name });
   deps.log?.("web_checkout_started");

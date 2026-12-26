@@ -1,4 +1,6 @@
 import { config } from "../config";
+import { hasEnded } from "../plan";
+import { seatsFor } from "../seats";
 import type { Check, Family, Reminder, User } from "../types";
 import type { WebDeps } from "./deps";
 
@@ -29,10 +31,9 @@ export function memberLabel(u: User): string {
 const WARNING_DAYS = 30;
 
 export async function familyOverview(deps: WebDeps, me: User): Promise<{ family: Family | null; members: MemberView[]; seats: number }> {
-  const seats = config.familySeats;
-  if (!me.familyId) return { family: null, members: [], seats };
+  if (!me.familyId) return { family: null, members: [], seats: config.familySeats };
   const family = await deps.store.getFamily(me.familyId);
-  if (!family || family.status === "cancelled") return { family: null, members: [], seats };
+  if (!family || hasEnded(family, deps.now?.())) return { family: null, members: [], seats: config.familySeats };
   const users = await deps.store.usersInFamily(family.id);
   const since = new Date((deps.now?.() ?? new Date()).getTime() - WARNING_DAYS * 24 * 3600 * 1000).toISOString();
   const members: MemberView[] = [];
@@ -58,5 +59,5 @@ export async function familyOverview(deps: WebDeps, me: User): Promise<{ family:
     });
   }
   members.sort((a, b) => Number(b.isMe) - Number(a.isMe));
-  return { family, members, seats };
+  return { family, members, seats: seatsFor(family) };
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddressProvider } from "@/components/address-context";
 import { LettieLogo } from "@/components/logo";
 import { LettieSplash } from "@/components/logo-fold";
 import { currentUser } from "@/lib/web/session";
@@ -26,7 +27,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {user && <TopLinks />}
         </div>
       </header>
-      <main className="lapp-main">{children}</main>
+      <main className="lapp-main">
+        <AddressProvider form={user?.addressForm}>{children}</AddressProvider>
+      </main>
       {user && <BottomNav />}
       <LettieSplash />
       <RegisterServiceWorker />

@@ -1,14 +1,15 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipKey } from "@/lib/limits";
-import { createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
-import { config } from "@/lib/config";
+import { getPaymentProvider } from "@/lib/deps";
+import { changeExtraSeats } from "@/lib/seats";
 
 /* Every action reads the session itself: never trust ids from the browser without checking ownership. */
 
@@ -51,7 +52,7 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
     return { ...prev, error };
   }
   await signIn(res.user.id);
-  redirect(res.isNew || !res.user.name ? "/app/instellingen?welkom=1" : "/app");
+  redirect(res.user.addressForm ? "/app" : "/app/begin");
 }
 
 export async function logoutAction() {
@@ -71,7 +72,7 @@ export async function acceptInviteAction(form: FormData) {
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
   if (!existing) await signIn(res.user.id);
-  redirect(existing ? "/app/familie" : "/app?nieuw=1");
+  redirect(existing ? "/app/familie" : "/app/begin");
 }
 
 export async function memberLinkLoginAction(form: FormData) {
@@ -141,7 +142,7 @@ export async function inviteAction(_prev: InviteState, form: FormData): Promise<
             ? "U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw."
             : res.reason === "paywall"
               ? "U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee."
-              : `Er passen ${config.familySeats} mensen in één gezin.`,
+              : "Uw gezin is vol. Bij Abonnement kunt u een plek erbij nemen.",
     };
   }
   refresh();
@@ -171,34 +172,57 @@ export async function leaveFamilyAction() {
   redirect("/app/familie");
 }
 
+/** One paid place more or less (plan page). */
+export async function seatsAction(form: FormData) {
+  const user = await requireUser();
+  const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
+  const res = await changeExtraSeats(getWebDeps(), getPaymentProvider(family?.currency ?? "EUR"), user, form.get("delta") === "-1" ? -1 : 1);
+  redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
+}
+
 // ---------------- settings ----------------
+
+const addressFrom = (form: FormData) => (form.get("address") === "je" ? "je" : "u");
+
+/** The welcome screen: name and "u" or "je". Asked once; both can be changed under settings. */
+export async function beginAction(form: FormData) {
+  const user = await requireUser();
+  await getWebDeps().store.updateUser(user.id, {
+    name: str(form, "name").trim().slice(0, 40) || null,
+    addressForm: addressFrom(form),
+  });
+  revalidatePath("/app", "layout"); // the layout tells client components "u" or "je"
+  redirect("/app?nieuw=1");
+}
 
 export async function settingsAction(form: FormData) {
   const user = await requireUser();
   const name = str(form, "name").trim().slice(0, 40);
   const deps = getWebDeps();
-  const keepAnswers = form.get("welkom") ? (user.keepAnswers ?? true) : !!form.get("keep");
+  const keepAnswers = !!form.get("keep");
   await deps.store.updateUser(user.id, {
     name: name || null,
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
     keepAnswers,
+    addressForm: addressFrom(form),
     ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
   // Family links switched off: any link already made stops working too.
-  if (user.managedByFamily && !form.get("relink") && !form.get("welkom")) await deps.store.revokeMemberLinks(user.id);
+  if (user.managedByFamily && !form.get("relink")) await deps.store.revokeMemberLinks(user.id);
   // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
   }
-  redirect(form.get("welkom") ? "/app" : "/app/instellingen?opgeslagen=1");
+  revalidatePath("/app", "layout");
+  redirect("/app/instellingen?opgeslagen=1");
 }
 
 export async function deleteAccountAction(form: FormData) {
   const user = await requireUser();
   if (str(form, "confirm").trim().toUpperCase() !== "WIS ALLES") redirect("/app/instellingen?wis=fout#wissen");
+  // Before signing out: if stopping the subscription fails, they can still try again.
+  await closeAccount(getWebDeps(), getPaymentProvider, user);
   await signOut();
-  await getWebDeps().store.deleteUserData(user.id);
-  getWebDeps().log?.("web_user_deleted");
   redirect("/app/inloggen?gewist=1");
 }

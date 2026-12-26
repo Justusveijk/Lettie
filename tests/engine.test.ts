@@ -248,12 +248,12 @@ describe("pay for a parent", () => {
     expect((await ctx.store.getUserByPhone(NL))?.familyId).toBe(fam.id);
   });
 
-  it("caps a family at six numbers", async () => {
+  it("caps a family at the four people in the plan", async () => {
     const ctx = setup();
     const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
     await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
     for (let i = 0; i < 7; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
-    expect(await ctx.store.countFamilyMembers(fam.id)).toBe(6);
+    expect(await ctx.store.countFamilyMembers(fam.id)).toBe(4);
   });
 
   it("caps a family without the plan at two numbers", async () => {
@@ -261,7 +261,7 @@ describe("pay for a parent", () => {
     const fam = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
     for (let i = 0; i < 3; i++) await handleInbound(ctx.deps, text(`3161234560${i}`, `START-${fam.startCode}`));
     expect(await ctx.store.countFamilyMembers(fam.id)).toBe(2);
-    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gezinsabonnement passen er 6");
+    expect(bodies(ctx.wa.drain()).at(-1)).toContain("gezinsabonnement passen er 4");
   });
 
   it("mails the payer the parent's link on activation, and again when the parent joins", async () => {
@@ -399,8 +399,27 @@ describe("opening the chat and small talk", () => {
     await handleInbound(ctx.deps, text(NL, "Hallo Lettie"));
     ctx.wa.drain();
     await handleInbound(ctx.deps, button(NL, "consent:yes"));
-    expect(bodies(ctx.wa.drain())[0]).toContain("Stuur maar een foto");
+    const [ask] = ctx.wa.drain();
+    expect(ask.type === "buttons" && ask.buttons.map((b) => b.id)).toEqual(["form:u", "form:je"]);
     expect(ctx.analyzer.calls).toHaveLength(0);
+  });
+
+  it("asks u or je after yes, and talks that way from then on", async () => {
+    const ctx = setup();
+    await consented(ctx);
+    await handleInbound(ctx.deps, button(NL, "form:je"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Stuur maar een foto");
+    await handleInbound(ctx.deps, text(NL, "Hoi"));
+    expect(bodies(ctx.wa.drain())[0]).toContain("Waar kan ik je mee helpen");
+    await handleInbound(ctx.deps, text(NL, "Zeg maar u"));
+    await handleInbound(ctx.deps, text(NL, "Hoi"));
+    expect(bodies(ctx.wa.drain())[1]).toContain("Waar kan ik u mee helpen");
+  });
+
+  it("says in the first message that Lettie is AI", async () => {
+    const ctx = setup();
+    await handleInbound(ctx.deps, text(NL, "Hallo"));
+    expect(bodies(ctx.wa.drain())[0]).toMatch(/computerhulp met AI/);
   });
 
   it("answers hello with a greeting and thanks with you're welcome, for free", async () => {

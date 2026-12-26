@@ -1,14 +1,16 @@
 import { safeReply } from "./ai/guard";
+import { forPerson } from "./address";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
 import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
-import type { PaymentEvent } from "./payments";
+import { INTERVAL_MONTHS, type PaymentEvent } from "./payments";
 import { claimAiBudget, claimFreeCheck, creditsLeft, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
-import { canUseFeature, claimFeature, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
+import { canUseFeature, claimFeature, graceEnds, hasEnded, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
+import { seatsFor, seatsTaken } from "./seats";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
 import type { Transcriber } from "./stt";
-import { addDays, atLocalHour, isIsoDate, todayIn } from "./time";
+import { addDays, addMonths, atLocalHour, isIsoDate, todayIn } from "./time";
 import type { Family, InboundMessage, Outbound, ScamVerdict, User } from "./types";
 import type { WhatsAppClient } from "./whatsapp/client";
 import type { EmailSender } from "./web/email";
@@ -30,6 +32,8 @@ const BTN = {
   consentNo: "consent:no",
   remind: "remind:",
   noRemind: "noremind",
+  formU: "form:u",
+  formJe: "form:je",
 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,28 +90,28 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
   if (cmd === "WIS ALLES" || cmd === "DELETE ALL") {
     const lang = user.lang;
     await store.deleteUserData(user.id);
-    await deps.wa.send({ type: "text", to: msg.from, body: t(lang).deleted });
+    await deps.wa.send({ type: "text", to: msg.from, body: t(lang, user.addressForm).deleted });
     deps.log?.("user_deleted");
     return;
   }
   if (cmd === "ENGLISH" || cmd === "NEDERLANDS") {
     const lang: Lang = cmd === "ENGLISH" ? "en" : "nl";
     user = await store.updateUser(user.id, { lang });
-    await say(t(lang).langSwitched);
+    await say(t(lang, user.addressForm).langSwitched);
     return;
   }
   const startMatch = cmd.match(/\bSTART-([A-Z0-9]{4,8})\b/);
   if (startMatch) {
     if (!(await withinLimit(store, `start:${user.id}`, LIMITS.startCodesPerUserPerDay.window, LIMITS.startCodesPerUserPerDay.limit))) {
       deps.log?.("security_rate_limited", { gate: "start_code" });
-      await say(t(user.lang).linkUnknown);
+      await say(t(user.lang, user.addressForm).linkUnknown);
       return;
     }
     await linkFamily(deps, user, startMatch[1]);
     return;
   }
 
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
 
   // ---- WhatsApp's request_welcome: the person opened the chat for the first time ----
   if (msg.kind === "welcome") {
@@ -125,6 +129,7 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
       user = await store.updateUser(user.id, { consentAt: now.toISOString(), pendingMessage: null });
       const onlyHello = pending?.kind === "text" && GREETING.test((pending.text ?? "").trim());
       if (pending && !onlyHello) await handleContent(deps, user, pending, now);
+      else if (user.lang === "nl" && !user.addressForm) await askAddress(deps, user);
       else await say(m.consentThanks);
       return;
     }
@@ -142,6 +147,13 @@ export async function handleInbound(deps: Deps, msg: InboundMessage): Promise<vo
 
   if (cmd === "HULP" || cmd === "HELP" || cmd === "?" || cmd === "MENU") {
     await say(m.help(config.freeChecks));
+    return;
+  }
+  // "u" or "je": the buttons after the first yes, or typed later.
+  const form = msg.buttonId === BTN.formU || cmd === "ZEG U" || cmd === "ZEG MAAR U" ? "u" : msg.buttonId === BTN.formJe || cmd === "ZEG JE" || cmd === "ZEG MAAR JE" ? "je" : null;
+  if (form) {
+    await store.updateUser(user.id, { addressForm: form });
+    await say(t("nl", form).addressSet);
     return;
   }
   if (cmd === "STOP") {
@@ -215,7 +227,7 @@ export function verdictCard(kind: string, verdict: ScamVerdict): CardName {
 }
 
 async function sendWelcome(deps: Deps, user: User, prefix?: string) {
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   await deps.wa.send({
     type: "buttons",
     to: user.phone,
@@ -228,13 +240,27 @@ async function sendWelcome(deps: Deps, user: User, prefix?: string) {
   });
 }
 
+/** Right after the first yes: how would you like to be addressed? Whoever ignores it gets "u". */
+async function askAddress(deps: Deps, user: User) {
+  const m = t("nl");
+  await deps.wa.send({
+    type: "buttons",
+    to: user.phone,
+    body: m.askAddress,
+    buttons: [
+      { id: BTN.formU, title: m.addressU },
+      { id: BTN.formJe, title: m.addressJe },
+    ],
+  });
+}
+
 const GREETING = /^(hoi|hallo|hey|hi|hello|goedemorgen|goedemiddag|goedenavond|dag|hallo lettie|hoi lettie|hi lettie|hello lettie)[!. ]*$/i;
 const THANKS = /^(dank(je| je| u)?( wel)?|bedankt|thanks|thank you|ok(é|e|ay)?|top|fijn|super|duidelijk|👍|🙏)[!. ]*$/i;
 
 /** The ice breakers set by `npm run whatsapp:setup -- automations`, answered without the AI and for free. */
-function intentReply(text: string, lang: Lang): string | null {
+function intentReply(text: string, user: User): string | null {
   const s = text.trim().toLowerCase().replace(/[?!.]+$/, "");
-  const m = t(lang);
+  const m = t(user.lang, user.addressForm);
   if (/^(ik heb een brief die ik niet (begrijp|snap)|i have a letter i don'?t understand)$/.test(s)) return m.intentLetter;
   if (/^(is dit bericht te vertrouwen|can i trust this message)$/.test(s)) return m.intentScam;
   if (/^(hoe werkt lettie|how does lettie work)$/.test(s)) return m.help(config.freeChecks);
@@ -245,7 +271,7 @@ function intentReply(text: string, lang: Lang): string | null {
 /** A letter, screenshot, voice note or question. Checks entitlement, asks the AI, answers once. */
 async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: Date) {
   const { store, wa } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const say = (body: string) => wa.send({ type: "text", to: user.phone, body });
 
   // Greetings, thanks and the ice breakers don't use up a free check and don't need the AI.
@@ -253,7 +279,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     const text = (msg.text ?? "").trim();
     if (GREETING.test(text)) return void (await say(m.greeting));
     if (THANKS.test(text)) return void (await say(m.thanks));
-    const intent = intentReply(text, user.lang);
+    const intent = intentReply(text, user);
     if (intent) return void (await say(intent));
   }
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI.
@@ -265,7 +291,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   }
 
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
-  const paying = isPaying(family);
+  const paying = isPaying(family, deps.now?.());
   // Claim the free check up front (atomic), so a burst of photos can't all get through.
   let freeKeys: string[] | null = null;
   let freeCount = 0;
@@ -349,7 +375,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
     lang = analysis.user_language;
     user = await store.updateUser(user.id, { lang });
   }
-  const ml = t(lang);
+  const ml = t(lang, user.addressForm);
 
   const deadline =
     (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
@@ -431,7 +457,7 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
       out.push({
         type: "buttons",
         to: user.phone,
-        body: lang === "nl" ? `Zal ik u herinneren aan: ${deadline.what}?` : `Shall I remind you to: ${deadline.what}?`,
+        body: lang === "nl" ? `${forPerson(user.addressForm, "Zal ik u herinneren aan")}: ${deadline.what}?` : `Shall I remind you to: ${deadline.what}?`,
         buttons,
       });
     }
@@ -477,7 +503,7 @@ function cancelMessage(user: User): string {
   const token = signToken({ u: user.id, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 }, "cancel");
   const link = `${config.baseUrl}/opzeggen?t=${token}`;
   return user.lang === "nl"
-    ? `U kunt uw abonnement hier opzeggen: ${link}\nEr wordt daarna niets meer afgeschreven.`
+    ? `${forPerson(user.addressForm, "U kunt uw abonnement hier opzeggen")}: ${link}\nEr wordt daarna niets meer afgeschreven.`
     : `You can cancel your subscription here: ${link}\nNothing more will be charged after that.`;
 }
 
@@ -494,17 +520,17 @@ const UNPAID_FAMILY_SEATS = 2;
  */
 async function inviteFamily(deps: Deps, user: User) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   let family = user.familyId ? await store.getFamily(user.familyId) : null;
   // A cancelled family is kept while it still has bought questions (same rule as the web app).
-  if (!family || (family.status === "cancelled" && (await creditsLeft(store, family.id)) === 0)) {
+  if (!family || (hasEnded(family, deps.now?.()) && (await creditsLeft(store, family.id)) === 0)) {
     family = await createPendingFamily(store, { email: null, currency: "EUR" });
     user = await store.updateUser(user.id, { familyId: family.id });
   }
-  const members = await store.countFamilyMembers(family.id);
-  const seats = isPaying(family) ? config.familySeats : UNPAID_FAMILY_SEATS;
+  const members = await seatsTaken(store, family);
+  const seats = isPaying(family, deps.now?.()) ? seatsFor(family) : UNPAID_FAMILY_SEATS;
   if (members >= seats) {
-    await deps.wa.send({ type: "text", to: user.phone, body: isPaying(family) ? m.linkFull : m.familyInviteNeedsPlan(paymentLink(user, deps.now?.() ?? new Date())) });
+    await deps.wa.send({ type: "text", to: user.phone, body: isPaying(family, deps.now?.()) ? m.linkFull : m.familyInviteNeedsPlan(paymentLink(user, deps.now?.() ?? new Date())) });
     return;
   }
   await deps.wa.send({ type: "text", to: user.phone, body: m.familyInviteHow });
@@ -515,17 +541,17 @@ async function inviteFamily(deps: Deps, user: User) {
 
 async function linkFamily(deps: Deps, user: User, code: string) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const family = await store.getFamilyByStartCode(code);
-  if (!family || (family.status === "cancelled" && (await creditsLeft(store, family.id)) === 0)) {
+  if (!family || (hasEnded(family, deps.now?.()) && (await creditsLeft(store, family.id)) === 0)) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.linkUnknown });
     return;
   }
-  const paying = isPaying(family);
+  const paying = isPaying(family, deps.now?.());
   let joined = false;
   if (user.familyId !== family.id) {
-    const seats = paying ? config.familySeats : UNPAID_FAMILY_SEATS;
-    if ((await store.countFamilyMembers(family.id)) >= seats) {
+    const seats = paying ? seatsFor(family) : UNPAID_FAMILY_SEATS;
+    if ((await seatsTaken(store, family)) >= seats) {
       await deps.wa.send({ type: "text", to: user.phone, body: paying ? m.linkFull : m.linkNeedsPlan });
       return;
     }
@@ -549,14 +575,14 @@ async function tellPayerJoined(deps: Deps, family: Family, joiner: User) {
       await deps.email.send({
         to: family.payerEmail,
         subject: "Someone in your family started with Lettie",
-        text: `Good news: the WhatsApp number ending in ${tail} just started with Lettie in your family.\n\nWant to add someone else? Send the same link:\n${link}\n\nThe link doesn't expire. A family fits ${config.familySeats} numbers.\n\nLettie`,
+        text: `Good news: the WhatsApp number ending in ${tail} just started with Lettie in your family.\n\nWant to add someone else? Send the same link:\n${link}\n\nThe link doesn't expire. A family fits ${seatsFor(family)} numbers.\n\nLettie`,
       });
       return;
     }
     await deps.email.send({
       to: family.payerEmail,
       subject: "Er is iemand begonnen met Lettie",
-      text: `Goed nieuws: het WhatsApp-nummer dat eindigt op ${tail} is net begonnen met Lettie in uw gezin.\n\nNog iemand toevoegen? Stuur dezelfde link door:\n${startLink(config.whatsappNumber, family.startCode)}\n\nDe link verloopt niet. Er passen ${config.familySeats} nummers in één gezin.\n\nGroet,\nLettie`,
+      text: `Goed nieuws: het WhatsApp-nummer dat eindigt op ${tail} is net begonnen met Lettie in uw gezin.\n\nNog iemand toevoegen? Stuur dezelfde link door:\n${startLink(config.whatsappNumber, family.startCode)}\n\nDe link verloopt niet. Er passen ${seatsFor(family)} nummers in één gezin.\n\nGroet,\nLettie`,
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "family_joined", error: String(err).slice(0, 120) });
@@ -574,14 +600,14 @@ async function mailParentLink(deps: Deps, family: Family) {
       await deps.email.send({
         to: family.payerEmail,
         subject: "The Lettie link for your mom or dad",
-        text: `Thank you, the family plan is active.\n\nSend this link to your mom or dad:\n${link}\n\nWhen they tap it, a message is ready. Pressing send and saying "Yes, please" is all it takes. The link doesn't expire and works for the whole family (${config.familySeats} numbers).\n\nA printable card with a QR code is here:\n${page}\n\nWe'll email you as soon as someone has started.\n\nLettie`,
+        text: `Thank you, the family plan is active.\n\nSend this link to your mom or dad:\n${link}\n\nWhen they tap it, a message is ready. Pressing send and saying "Yes, please" is all it takes. The link doesn't expire and works for the whole family (${seatsFor(family)} numbers).\n\nA printable card with a QR code is here:\n${page}\n\nWe'll email you as soon as someone has started.\n\nLettie`,
       });
       return;
     }
     await deps.email.send({
       to: family.payerEmail,
       subject: "De Lettie-link voor uw vader of moeder",
-      text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${config.familySeats} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\nGroet,\nLettie`,
+      text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${seatsFor(family)} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\nGroet,\nLettie`,
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "parent_link", error: String(err).slice(0, 120) });
@@ -590,7 +616,7 @@ async function mailParentLink(deps: Deps, family: Family) {
 
 async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
   const { store } = deps;
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const check = await store.getCheck(checkId);
   if (!check || check.userId !== user.id || !check.deadline) {
     await deps.wa.send({ type: "text", to: user.phone, body: m.reminderTooLate });
@@ -602,13 +628,13 @@ async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
     return;
   }
   const family = user.familyId ? await store.getFamily(user.familyId) : null;
-  const use = await claimFeature(store, user, "reminder", isPaying(family));
+  const use = await claimFeature(store, user, "reminder", isPaying(family, deps.now?.()));
   if (use === "no") {
     await deps.wa.send({ type: "text", to: user.phone, body: m.reminderUpsell(formatDate(check.deadline, user.lang)) });
     deps.log?.("reminder_upsell");
     return;
   }
-  const what = check.deadlineWhat ?? (user.lang === "nl" ? "uw brief" : "your letter");
+  const what = check.deadlineWhat ?? (user.lang === "nl" ? forPerson(user.addressForm, "uw brief") : "your letter");
   await store.createReminder({
     id: newId(),
     userId: user.id,
@@ -694,7 +720,7 @@ async function keepReceipt(
   lang: Lang,
   now: Date,
 ): Promise<string> {
-  const ml = t(lang);
+  const ml = t(lang, user.addressForm);
   const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
   const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
   await deps.store.createVaultItem({
@@ -727,7 +753,7 @@ async function keepReceipt(
 }
 
 async function vaultMessage(deps: Deps, user: User): Promise<string> {
-  const m = t(user.lang);
+  const m = t(user.lang, user.addressForm);
   const items = await deps.store.listVaultItems(user.id);
   if (!items.length) return m.vaultEmpty;
   const lines = items.slice(0, 20).map((v) => {
@@ -770,6 +796,7 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
   const lastMonth = new Date(atLocalHour(today, 10).getTime() - DAY_MS);
   let sent = 0;
   for (const familyId of await deps.store.activeFamilyIds()) {
+    if (!isPaying(await deps.store.getFamily(familyId), now)) continue;
     for (const u of await deps.store.usersInFamily(familyId)) {
       if (!u.phone || !u.consentAt || u.remindersOff) continue;
       const done = await monthSummary(deps.store, u.id, lastMonth);
@@ -821,6 +848,10 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     }
     return;
   }
+  if (event.type === "credits_refunded") {
+    if (await store.removeCreditPurchase(event.paymentId)) deps.log?.("pack_refunded");
+    return;
+  }
   const family =
     (event.familyId ? await store.getFamily(event.familyId) : null) ??
     (await store.getFamilyByProviderRef({ customerId: event.customerId, subscriptionId: event.subscriptionId }));
@@ -828,24 +859,74 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     deps.log?.("payment_family_not_found", { type: event.type });
     return;
   }
+  const now = deps.now?.() ?? new Date();
   if (event.type === "activated") {
-    const wasActive = family.status === "active";
+    const wasPaying = isPaying(family, now);
+    const interval = event.interval ?? family.interval ?? "month";
+    const until = addMonths(event.paidAt ? new Date(event.paidAt) : now, INTERVAL_MONTHS[interval]);
+    // A repeated webhook about an older payment never shortens what was paid for.
+    const paidUntil = family.paidUntil && new Date(family.paidUntil) > until ? family.paidUntil : until.toISOString();
+    if (event.renewal && family.status === "cancelled") {
+      // A debit that was already on its way when they cancelled: that period is theirs, but the plan stays cancelled.
+      await store.updateFamily(family.id, { paidUntil });
+      return;
+    }
     await store.updateFamily(family.id, {
       status: "active",
       provider,
       providerCustomerId: event.customerId ?? family.providerCustomerId,
       providerSubscriptionId: event.subscriptionId ?? family.providerSubscriptionId,
+      interval,
+      extraSeats: event.extraSeats ?? family.extraSeats ?? 0,
+      pastDueSince: null,
+      paidUntil,
     });
-    if (!wasActive) {
+    if (!wasPaying) {
       await notifyFamily(deps, family.id);
       // Paid on the website for a parent who isn't on Lettie yet: mail the parent's link.
       if ((await store.countFamilyMembers(family.id)) === 0) await mailParentLink(deps, family);
     }
     deps.log?.("family_activated");
   } else if (event.type === "past_due") {
-    await store.updateFamily(family.id, { status: "past_due" });
+    // Only a running plan can fall behind; a repeat doesn't restart the grace period.
+    if (family.status !== "active") return;
+    const pastDueSince = now.toISOString();
+    await store.updateFamily(family.id, { status: "past_due", pastDueSince });
+    deps.log?.("family_past_due");
+    await mailPaymentFailed(deps, family, graceEnds(pastDueSince));
   } else if (event.type === "cancelled") {
     await store.updateFamily(family.id, { status: "cancelled" });
+  } else if (event.type === "refunded") {
+    await store.updateFamily(family.id, { status: "cancelled", paidUntil: null });
+    deps.log?.("family_refunded");
+  }
+}
+
+/** "The payment didn't go through": to whoever pays, once, with the date Lettie's extras stop. */
+async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
+  if (!deps.email || !family.payerEmail) return;
+  const usd = family.currency === "USD";
+  const date = formatDate(todayIn(until), usd ? "en" : "nl");
+  // Someone who uses the app pays there; a payer from WhatsApp or the website gets a link of their own.
+  const account = await deps.store.getUserByEmail(family.payerEmail);
+  const member = account ? null : (await deps.store.usersInFamily(family.id)).find((u) => u.phone);
+  const link = member ? paymentLink(member, deps.now?.() ?? new Date()) : `${config.baseUrl}/app/abonnement`;
+  try {
+    await deps.email.send(
+      usd
+        ? {
+            to: family.payerEmail,
+            subject: "Your payment for Lettie didn't go through",
+            text: `Hello,\n\nThe payment for your Lettie family plan didn't go through. Nothing changes for now: the plan keeps working until ${date}.\n\nPlease check your card, or reply to ${config.supportEmail} and we'll help.\n\nLettie`,
+          }
+        : {
+            to: family.payerEmail,
+            subject: "De betaling voor Lettie is niet gelukt",
+            text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\nOpnieuw betalen kan hier:\n${link}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+          },
+    );
+  } catch (err) {
+    deps.log?.("email_failed", { what: "payment_failed", error: String(err).slice(0, 120) });
   }
 }
 
@@ -854,7 +935,7 @@ async function notifyPack(deps: Deps, familyId: string, questions: number) {
   const now = deps.now?.() ?? new Date();
   for (const u of await deps.store.usersInFamily(familyId)) {
     if (!u.phone || !u.lastInboundAt || now.getTime() - new Date(u.lastInboundAt).getTime() >= WINDOW_MS) continue;
-    await deps.wa.send({ type: "text", to: u.phone, body: t(u.lang).packDone(questions) });
+    await deps.wa.send({ type: "text", to: u.phone, body: t(u.lang, u.addressForm).packDone(questions) });
   }
 }
 
@@ -867,7 +948,7 @@ async function notifyFamily(deps: Deps, familyId: string) {
     const inWindow = u.lastInboundAt && now.getTime() - new Date(u.lastInboundAt).getTime() < WINDOW_MS;
     await deps.wa.send(
       inWindow
-        ? { type: "text", to: u.phone, body: t(u.lang).paymentDone }
+        ? { type: "text", to: u.phone, body: t(u.lang, u.addressForm).paymentDone }
         : { type: "template", to: u.phone, name: u.lang === "nl" ? "lettie_betaling_gelukt_nl" : "lettie_payment_done_en", lang: u.lang, params: [] },
     );
   }

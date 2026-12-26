@@ -1,4 +1,5 @@
 import { ClaudeAnalyzer, MockAnalyzer, type Analyzer } from "./ai/analyzer";
+import { config } from "./config";
 import type { Deps } from "./engine";
 import { MockPaymentProvider, MollieProvider, StripeProvider, type PaymentProvider } from "./payments";
 import { InMemoryStore } from "./store/memory";
@@ -70,6 +71,11 @@ export function mockPaymentsAllowed(): boolean {
   return !process.env.SUPABASE_URL;
 }
 
+/** Can someone really pay now? False on the live site until Mollie (or Stripe) is connected. */
+export function paymentsReady(currency: "EUR" | "USD"): boolean {
+  return getPaymentProvider(currency).name !== "mock" || (config.simulatorEnabled && mockPaymentsAllowed());
+}
+
 /** Simulator wiring: always in-memory and mock WhatsApp, real Claude if a key is set. */
 export function getSimulator() {
   // Without Supabase, the simulator shares the app's memory store, so the paywall link,
@@ -104,5 +110,6 @@ export function serviceStatus() {
     voice: !!(e.STT_API_URL && e.STT_API_KEY),
     linkSecret: (e.LETTIE_LINK_SECRET ?? "").length >= 32 && e.LETTIE_LINK_SECRET !== "dev-only-secret-change-me",
     cronSecret: !!e.CRON_SECRET,
+    email: !!e.RESEND_API_KEY,
   };
 }

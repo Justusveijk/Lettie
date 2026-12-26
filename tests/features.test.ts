@@ -158,11 +158,12 @@ describe("family alerts", () => {
     expect(ctx.wa.drain().some((o) => o.to === KID)).toBe(false);
   });
 
-  it("stops when the family plan is cancelled", async () => {
+  it("stops when the cancelled plan has run out", async () => {
     const ctx = setup();
     const fam = await payingFamily(ctx, [NL, KID]);
     await handleInbound(ctx.deps, text(NL, "FAMILIE AAN"));
     await applyPaymentEvent(ctx.deps, { type: "cancelled", familyId: fam.id }, "mollie");
+    ctx.setNow("2027-02-11T09:00:00Z"); // a day after the paid month
     ctx.wa.drain();
     ctx.analyzer.next = { kind: "scam_check", verdict: "scam_signs", reply: "Oplichting." };
     await handleInbound(ctx.deps, text(NL, "klik hier"));

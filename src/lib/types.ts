@@ -1,3 +1,4 @@
+import type { AddressForm } from "./address";
 import type { Lang } from "./config";
 
 /** "welcome" is WhatsApp's request_welcome: someone opened the chat for the first time, before typing. */
@@ -43,8 +44,11 @@ export interface User {
   keepAnswers?: boolean;
   /** For managedByFamily accounts: family may make a new sign-in link (default on). */
   allowFamilyLink?: boolean;
+  /** How Lettie addresses this person in Dutch. Empty until they chose; then "u". */
+  addressForm?: AddressForm | null;
 }
 
+export type BillingInterval = "month" | "year";
 export type FamilyStatus = "pending" | "active" | "past_due" | "cancelled";
 
 export interface Family {
@@ -57,6 +61,14 @@ export interface Family {
   payerEmail: string | null;
   currency: "EUR" | "USD";
   createdAt: string;
+  /** Paid per month or per year. */
+  interval?: BillingInterval;
+  /** When the first payment failed (cleared by the next good payment); the grace period counts from here. */
+  pastDueSince?: string | null;
+  /** What is paid for runs until here. A cancelled plan keeps working until then. */
+  paidUntil?: string | null;
+  /** People paid for on top of the ones in the plan. */
+  extraSeats?: number;
 }
 
 /** A paid pack of separate questions, shared by the family. One row per payment, so a replayed webhook adds nothing. */

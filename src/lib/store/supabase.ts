@@ -24,6 +24,7 @@ const userFromRow = (r: Row): User => ({
   managedByFamily: (r.managed_by_family as boolean) ?? false,
   keepAnswers: (r.keep_answers as boolean) ?? true,
   allowFamilyLink: (r.allow_family_link as boolean) ?? true,
+  addressForm: (r.address_form as User["addressForm"]) ?? null,
 });
 
 const userToRow = (u: Partial<User>): Row => {
@@ -44,6 +45,7 @@ const userToRow = (u: Partial<User>): Row => {
     managedByFamily: "managed_by_family",
     keepAnswers: "keep_answers",
     allowFamilyLink: "allow_family_link",
+    addressForm: "address_form",
   };
   const row = remap(u, map);
   if (row.phone === "") row.phone = null;
@@ -60,6 +62,10 @@ const familyFromRow = (r: Row): Family => ({
   payerEmail: (r.payer_email as string) ?? null,
   currency: r.currency as Family["currency"],
   createdAt: r.created_at as string,
+  interval: (r.billing_interval as Family["interval"]) ?? "month",
+  pastDueSince: (r.past_due_since as string) ?? null,
+  paidUntil: (r.paid_until as string) ?? null,
+  extraSeats: (r.extra_seats as number) ?? 0,
 });
 
 const familyToRow = (f: Partial<Family>): Row =>
@@ -73,6 +79,10 @@ const familyToRow = (f: Partial<Family>): Row =>
     payerEmail: "payer_email",
     currency: "currency",
     createdAt: "created_at",
+    interval: "billing_interval",
+    pastDueSince: "past_due_since",
+    paidUntil: "paid_until",
+    extraSeats: "extra_seats",
   });
 
 const checkFromRow = (r: Row): Check => ({
@@ -303,6 +313,10 @@ export class SupabaseStore implements Store {
         )
         .select("payment_id"),
     ) as Row[] | null;
+    return (rows?.length ?? 0) > 0;
+  }
+  async removeCreditPurchase(paymentId: string) {
+    const rows = must(await this.db.from("credit_purchases").delete().eq("payment_id", paymentId).select("payment_id")) as Row[] | null;
     return (rows?.length ?? 0) > 0;
   }
   async creditsBought(familyId: string) {

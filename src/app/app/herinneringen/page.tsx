@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { getWebDeps } from "@/lib/web/deps";
@@ -17,7 +18,8 @@ export default async function Reminders() {
   const done = all.filter((r) => r.doneAt);
   const plan = await planView(user);
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <h1>Herinneringen</h1>
       <p className="lapp-lede">
@@ -36,7 +38,7 @@ export default async function Reminders() {
               <li key={r.id}>
                 <div className="row" style={{ flexWrap: "wrap" }}>
                   <span className="main">
-                    <span className="title">{r.what}</span>
+                    <span className="title" data-verbatim>{r.what}</span>
                     <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
                       {w.label}
                     </span>
@@ -101,7 +103,7 @@ export default async function Reminders() {
           </ul>
         </>
       )}
-    </>
+    </>,
   );
 }
 

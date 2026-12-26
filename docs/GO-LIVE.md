@@ -66,7 +66,7 @@ All four must pass, or everything moves a week, including the talks.
 1. **Display name approved.** Meta shows "Lettie" on the real number.
 2. **Letters:** `npm run eval` reports 95% or more on the letter set.
 3. **Scams:** the same run reports "scam called safe: no".
-4. **Payment:** a real €9,99 iDEAL payment on `/betalen` unlocks a test parent's number via its START link. Refund it in Mollie afterwards.
+4. **Payment:** a real €12,99 iDEAL payment on `/betalen` unlocks a test parent's number via its START link. Refund it in Mollie afterwards.
 
 Plus `npm run launch:check -- https://lettie.numinalabs.app` all green: real services, filled-in business details, simulator off, webhook handshake, unsigned posts rejected, schedules protected.
 

@@ -308,9 +308,12 @@ describe("family", () => {
       await ctx.store.updateFamily((await ctx.store.getUser(child.id))!.familyId!, { status: "active" });
       const a = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Mam");
       const b = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Pap");
-      if (!a.ok || !b.ok) throw new Error();
+      const c = await createInvite(ctx.deps, (await ctx.store.getUser(child.id))!, "Opa");
+      if (!a.ok || !b.ok || !c.ok) throw new Error();
+      // The child only pays and never asked anything, so both parents fit.
       expect((await redeemInvite(ctx.deps, a.secret, { consent: true, shareWithFamily: false })).ok).toBe(true);
-      expect(await redeemInvite(ctx.deps, b.secret, { consent: true, shareWithFamily: false })).toEqual({ ok: false, reason: "full" });
+      expect((await redeemInvite(ctx.deps, b.secret, { consent: true, shareWithFamily: false })).ok).toBe(true);
+      expect(await redeemInvite(ctx.deps, c.secret, { consent: true, shareWithFamily: false })).toEqual({ ok: false, reason: "full" });
     } finally {
       delete process.env.LETTIE_FAMILY_SEATS;
     }

@@ -1,5 +1,6 @@
 import { Footer, Header } from "@/components/chrome";
 import { config } from "@/lib/config";
+import { paymentsReady } from "@/lib/deps";
 import { site } from "@/lib/site";
 
 export const metadata = {
@@ -23,8 +24,8 @@ export default function English() {
                 email and she points out the scam signs.
               </p>
               <p className="small">
-                In the US, Lettie starts on the web and by text message in early 2027. In the Netherlands and Belgium she works
-                on WhatsApp today.
+                In the US, Lettie starts on the web and by text message in early 2027. In the Netherlands she starts
+                as a web app first.
               </p>
             </div>
             <div className="trust">
@@ -42,7 +43,7 @@ export default function English() {
             <div id="how">
               <h2>A family plan for your parents</h2>
               <p>
-                Pay once a month and up to six family members can ask Lettie about any letter, bill or suspicious message.
+                Pay once a month and {config.familySeats} family members can ask Lettie about any letter, bill or suspicious message.
                 Your parent&rsquo;s letters stay private: you only see the billing.
               </p>
             </div>
@@ -52,8 +53,10 @@ export default function English() {
               <ul>
                 <li>Unlimited letters and scam checks</li>
                 <li>Deadline reminders</li>
-                <li>Up to 6 family members</li>
+                <li>{config.familySeats} family members</li>
               </ul>
+              {paymentsReady("USD") ? (
+                <>
               <input type="hidden" name="currency" value="USD" />
               <label htmlFor="email">Your email</label>
               <input id="email" name="email" type="email" autoComplete="email" required />
@@ -65,6 +68,12 @@ export default function English() {
                 Start the family plan
               </button>
               <p className="small">First {config.freeChecks} questions are free once you join.</p>
+                </>
+              ) : (
+                <p>
+                  Not open in the US yet. Want to know when it is? Mail <a href={`mailto:${site.email}`}>{site.email}</a>.
+                </p>
+              )}
             </form>
           </div>
         </section>

@@ -1,31 +1,37 @@
+import { toJe, type AddressForm } from "./address";
 import { config, type Lang } from "./config";
 import type { MonthSummary } from "./plan";
 import type { ScamVerdict } from "./types";
 
 /**
- * Every sentence Lettie sends in the chat. Dutch uses "u": most users are 65+.
+ * Every sentence Lettie sends in the chat. Dutch is written with "u" (most users are 65+);
+ * people who chose "je" get the same sentences through address.ts.
  * Keep each message short: one WhatsApp message per check (cost and clarity).
  */
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie!\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
+    `Hallo, ik ben Lettie, een computerhulp met AI (kunstmatige intelligentie). Ik ben dus geen mens.\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen. Ik kan me vergissen: twijfelt u, bel dan zelf het bedrijf of de instantie.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
   consentYes: "Ja, graag",
   consentNo: "Nee, dank u",
   consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
+  askAddress: "Fijn! Nog één ding: zal ik u of je zeggen?\n\nDaarna kunt u meteen een foto van een brief of bericht sturen.",
+  addressU: "Zeg maar u",
+  addressJe: "Zeg maar je",
+  addressSet: "Goed, dat onthoud ik. Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
   welcomeBack: "Fijn dat u er weer bent! Stuur gerust een foto van een brief of een bericht waar u over twijfelt.",
   greeting: "Hallo! Waar kan ik u mee helpen? Stuur gerust een foto van een brief, of een bericht waar u niet zeker van bent.",
   thanks: "Graag gedaan! Ik ben er als u weer iets krijgt waar u over twijfelt.",
   intentLetter: "Stuur maar een foto van de brief. Zorg dat de hele pagina in beeld is en dat er genoeg licht is. Zijn het meer pagina's? Stuur ze dan na elkaar.",
   intentScam: "Stuur mij het bericht maar door, of maak een screenshot. Dan kijk ik met u mee. Klik intussen nergens op en betaal niets.",
   price: (free: number) =>
-    `De eerste ${free} vragen zijn gratis, voor uw hele gezin samen. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en tot 6 telefoonnummers in uw gezin. U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
+    `De eerste ${free} vragen zijn gratis, voor uw hele gezin samen. Wilt u meer? Het gezinsabonnement kost ${eur(config.priceEurCents)} per maand of ${eur(config.priceYearEurCents)} per jaar: onbeperkt vragen, herinneringen, winkels laten checken, brieven laten schrijven, vaste lasten nakijken, bonnen en garanties bewaren, een maandoverzicht, en ${config.familySeats} mensen in uw gezin (elke persoon extra kost ${eur(config.extraSeatEurCents)} per maand). U kunt elke maand opzeggen. Uw kind of kleinkind kan het ook voor u regelen via ${config.siteHost}.`,
   consentThanksPending: "Dank u. Ik kijk nu naar wat u stuurde…",
   consentDeclined:
     "Dat is goed. Ik heb niets gelezen en niets bewaard. Wilt u het later toch proberen? Stuur dan gewoon een bericht.",
   needConsent: "Ik lees uw bericht pas als u akkoord gaat. Tik op ‘Ja, graag’ hierboven, of stuur JA.",
   help: (free: number) =>
-    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE TOEVOEGEN – uw zoon, dochter of kleinkind erbij halen\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
+    `Zo werkt Lettie:\n• Stuur een foto van een brief: ik leg uit wat het is, wat u moet doen en wanneer.\n• Stuur een vreemd bericht of screenshot: ik zeg of ik oplichting zie.\n• Twijfelt u over een webwinkel of een aanbieding op Instagram of Facebook? Stuur een screenshot of de link: ik zoek uit of u er veilig kunt kopen.\n• Laat mij een antwoord, bezwaar of opzegbrief schrijven.\n• Stuur een bankafschrift of rekening: ik zet uw vaste lasten op een rij en zeg wat u kunt opzeggen.\n• Stuur een kassabon of garantiebewijs: ik bewaar de gegevens en waarschuw voordat de garantie afloopt.\n• Lukt iets niet op uw telefoon of computer? Stuur een foto van het scherm.\n• Spreek een vraag in.\n\nHandige woorden:\nBONNETJES – uw bonnen en garanties\nFAMILIE TOEVOEGEN – uw zoon, dochter of kleinkind erbij halen\nFAMILIE AAN – uw familie seintje geven bij oplichting\nWIS ALLES – al uw gegevens wissen\nSTOP – geen herinneringen meer\nZEG JE of ZEG U – hoe ik u aanspreek\nENGLISH – switch to English\n\nDe eerste ${free} vragen zijn gratis. Hulp nodig omdat u al bent opgelicht? Dat is altijd gratis. Vragen? Mail ${config.supportEmail}.`,
   deleted:
     "Klaar. Al uw gegevens bij Lettie zijn gewist: berichten, samenvattingen en herinneringen. Stuurt u weer een bericht, dan begint u opnieuw.",
   remindersOff: "Goed, u krijgt geen herinneringen meer. Stuur HERINNERINGEN AAN om ze weer aan te zetten.",
@@ -38,7 +44,7 @@ const nl = {
   readError:
     "Sorry, dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
   paywall: (link: string, free: number, done: MonthSummary) =>
-    `${helpedNl(done)}De ${free} gratis vragen zijn gebruikt (in een gezin deelt u ze samen).\n\nWilt u verder? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kan uw hele gezin meedoen, tot 6 nummers\n\nHet kost ${eur(config.priceEurCents)} per maand en is maandelijks opzegbaar. Betalen kan hier, met iDEAL: ${link}\n\nLiever los? Via dezelfde link koopt u ook ${config.packQuestions} losse vragen voor ${eur(config.packEurCents)}, zonder abonnement. Vraagt u vaker iets, dan is het abonnement voordeliger.\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
+    `${helpedNl(done)}De ${free} gratis vragen zijn gebruikt (in een gezin deelt u ze samen).\n\nWilt u verder? Met het gezinsabonnement:\n• stelt u onbeperkt vragen\n• herinnert Lettie u op tijd aan betaaldata\n• checkt Lettie webwinkels en aanbiedingen voor u\n• schrijft Lettie antwoorden, bezwaren en opzegbrieven\n• bewaart Lettie uw bonnen en garanties\n• kunnen ${config.familySeats} mensen in uw gezin meedoen\n\nHet kost ${eur(config.priceEurCents)} per maand of ${eur(config.priceYearEurCents)} per jaar. Betalen kan hier, met iDEAL: ${link}\n\nLiever los? Via dezelfde link koopt u ook ${config.packQuestions} losse vragen voor ${eur(config.packEurCents)}, zonder abonnement. Vraagt u vaker iets, dan is het abonnement voordeliger.\n\nUw kind of kleinkind kan ook voor u betalen via ${config.siteHost}. Bent u al opgelicht? Stuur het gerust, daar help ik altijd gratis mee.`,
   creditsLeft: (n: number) =>
     n === 0
       ? "Dit was uw laatste losse vraag. Met het gezinsabonnement vraagt u onbeperkt, met uw hele gezin."
@@ -82,10 +88,10 @@ const nl = {
   reminderTooLate:
     "Die datum is al bijna voorbij, dus een herinnering heeft geen zin meer. Regel het liefst vandaag nog.",
   linked: "Welkom! Iemand uit uw familie heeft Lettie voor u geregeld. U kunt onbeperkt vragen stellen.",
-  linkFull: "Dit gezinsabonnement is al vol (6 nummers). Vraag degene die betaalde om hulp.",
+  linkFull: "Dit gezinsabonnement is al vol. Vraag degene die betaalt om een plek erbij te nemen.",
   linkUnknown: "Die code ken ik niet. Controleer de code, of stuur gewoon uw vraag.",
   linkNeedsPlan:
-    "In dit gezin zitten al twee mensen. Met het gezinsabonnement passen er 6 in. Vraag degene die u de link stuurde om het te regelen, of stuur gewoon uw vraag.",
+    `In dit gezin zitten al twee mensen. Met het gezinsabonnement passen er ${config.familySeats} in. Vraag degene die u de link stuurde om het te regelen, of stuur gewoon uw vraag.`,
   linkedFree: (free: number) =>
     `Welkom! U zit nu in hetzelfde gezin als degene die u de link stuurde. Samen kunt u ${free} vragen gratis stellen.`,
   familyInviteHow:
@@ -93,7 +99,7 @@ const nl = {
   familyInviteForward: (link: string) =>
     `Ik gebruik Lettie om brieven en vreemde berichten te laten nakijken. Wil jij er ook bij, zodat we samen kunnen kijken? Tik op deze link en druk op verzenden:\n${link}`,
   familyInviteNeedsPlan: (link: string) =>
-    `In uw gezin zitten al twee mensen. Met het gezinsabonnement passen er 6 in. Regelen kan hier:\n${link}`,
+    `In uw gezin zitten al twee mensen. Met het gezinsabonnement passen er ${config.familySeats} in. Regelen kan hier:\n${link}`,
   paymentDone: "Gelukt! Uw abonnement is actief. U kunt nu onbeperkt vragen stellen.",
   notAllowedCountry: "",
   scamLabel: {
@@ -119,17 +125,22 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie!\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
+    `Hi, I'm Lettie, a computer helper that uses AI (artificial intelligence). So I'm not a person.\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do. I can make mistakes: if in doubt, call the company yourself.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
   consentYes: "Yes, please",
   consentNo: "No, thanks",
   consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",
+  // Only Dutch has two forms of "you"; these are never sent in English.
+  askAddress: "",
+  addressU: "",
+  addressJe: "",
+  addressSet: "",
   welcomeBack: "Good to see you again! Send a photo of a letter or a message you're unsure about any time.",
   greeting: "Hello! How can I help? Send a photo of a letter, or a message you're not sure about.",
   thanks: "You're welcome! I'm here whenever something else turns up.",
   intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
   intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
   price: (free) =>
-    `Your first ${free} questions are free, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents)} a month: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and up to 6 phone numbers in your family. Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
+    `Your first ${free} questions are free, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents)} a month or ${eur(config.priceYearEurCents)} a year: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and ${config.familySeats} people in your family (each extra person is ${eur(config.extraSeatEurCents)} a month). Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
@@ -145,7 +156,7 @@ const en: Messages = {
   voiceUnavailable: "I can't listen to voice notes right now. Could you type your question or send a photo?",
   readError: "Sorry, that didn't work. Could you try again? Take the photo in good light with the whole letter in view.",
   paywall: (link, free, done) =>
-    `${helpedEn(done)}The ${free} free questions have been used (a family shares them).\n\nWant to keep going? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• your whole family can join, up to 6 numbers\n\nIt's ${eur(config.priceEurCents)} a month, cancel any month. Pay here: ${link}\n\nRather pay as you go? The same link also sells ${config.packQuestions} single questions for ${eur(config.packEurCents)}, no subscription. If you ask more often, the plan is the better deal.\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
+    `${helpedEn(done)}The ${free} free questions have been used (a family shares them).\n\nWant to keep going? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• ${config.familySeats} people in your family can join\n\nIt's ${eur(config.priceEurCents)} a month or ${eur(config.priceYearEurCents)} a year. Pay here: ${link}\n\nRather pay as you go? The same link also sells ${config.packQuestions} single questions for ${eur(config.packEurCents)}, no subscription. If you ask more often, the plan is the better deal.\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
   creditsLeft: (n) =>
     n === 0 ? "That was your last single question. With the family plan you ask as much as you like, with your whole family." : `You have ${n} single ${n === 1 ? "question" : "questions"} left.`,
   packDone: (n) => `Done, your payment came through. You have ${n} more single ${n === 1 ? "question" : "questions"}. Go ahead and send your letter or message.`,
@@ -184,10 +195,10 @@ const en: Messages = {
   reminderSkipped: "Fine, no reminder.",
   reminderTooLate: "That date has almost passed, so a reminder won't help. Best to sort it out today.",
   linked: "Welcome! Someone in your family set up Lettie for you. You can ask as much as you like.",
-  linkFull: "This family plan is already full (6 numbers). Please ask the person who paid.",
+  linkFull: "This family plan is already full. Please ask the person who pays to add a place.",
   linkUnknown: "I don't recognise that code. Please check it, or just send your question.",
   linkNeedsPlan:
-    "This family already has two people. The family plan fits 6. Ask the person who sent you the link to set it up, or just send your question.",
+    `This family already has two people. The family plan fits ${config.familySeats}. Ask the person who sent you the link to set it up, or just send your question.`,
   linkedFree: (free) =>
     `Welcome! You're now in the same family as the person who sent you the link. Together you can ask ${free} questions for free.`,
   familyInviteHow:
@@ -195,7 +206,7 @@ const en: Messages = {
   familyInviteForward: (link) =>
     `I use Lettie to check letters and strange messages. Would you like to join, so we can look at things together? Tap this link and press send:\n${link}`,
   familyInviteNeedsPlan: (link) =>
-    `Your family already has two people. The family plan fits 6. You can set it up here:\n${link}`,
+    `Your family already has two people. The family plan fits ${config.familySeats}. You can set it up here:\n${link}`,
   paymentDone: "Done! Your subscription is active. You can now ask as much as you like.",
   notAllowedCountry:
     "Hi, I'm Lettie. On WhatsApp I can only help people with a Dutch or Belgian number for now. In the US, please use the Lettie website instead.",
@@ -220,12 +231,21 @@ const en: Messages = {
 
 export const messages: Record<Lang, Messages> = { nl, en };
 
-export function t(lang: Lang): Messages {
-  return messages[lang];
+/** The same messages for someone who chose "je". */
+function withJe<T>(messages: T): T {
+  if (typeof messages === "string") return toJe(messages) as T;
+  if (typeof messages === "function") return ((...args: unknown[]) => toJe(String(messages(...args)))) as T;
+  return Object.fromEntries(Object.entries(messages as object).map(([k, v]) => [k, withJe(v)])) as T;
+}
+const nlJe: Messages = withJe(nl);
+
+export function t(lang: Lang, form?: AddressForm | null): Messages {
+  if (lang === "en") return en;
+  return form === "je" ? nlJe : nl;
 }
 
 export function eur(cents: number): string {
-  return `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+  return `€${(cents / 100).toFixed(2).replace(".", ",").replace(",00", "")}`;
 }
 
 /** Long readable date, e.g. "vrijdag 15 januari". */
