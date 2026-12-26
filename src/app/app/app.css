@@ -613,28 +613,6 @@
   margin: 0.75rem 0 1rem;
 }
 
-/* coming soon */
-.soon {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-.soon > div,
-.soon > a {
-  background: var(--paper);
-  border-radius: var(--radius-lg);
-  padding: 1rem;
-  border: 2px solid var(--rule);
-  text-decoration: none;
-}
-.soon strong {
-  display: block;
-  color: var(--ink);
-}
-.soon span {
-  font-size: 0.95rem;
-  color: var(--muted);
-}
 .tag {
   display: inline-block;
   font-size: 0.85rem;
@@ -694,9 +672,6 @@
   margin: 0 0 1rem;
 }
 @media (min-width: 40rem) {
-  .soon {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 @media print {
   .lapp-nav,
@@ -820,6 +795,9 @@
 .lapp details.extras {
   padding: 0;
   margin-bottom: 0.75rem;
+}
+.lapp details.kan-ook {
+  margin-top: 1rem;
 }
 .kan-ook ul {
   padding-left: 1.2rem;
