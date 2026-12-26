@@ -8,7 +8,7 @@ export function PaidList() {
   return (
     <ul>
       <li>Zoveel vragen als u wilt</li>
-      <li>Voor {config.familySeats} mensen</li>
+      <li>Tot {config.familySeats} mensen</li>
       <li>Elke maand opzegbaar</li>
     </ul>
   );

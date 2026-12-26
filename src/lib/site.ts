@@ -18,6 +18,10 @@ export const site = {
   get waLink() {
     return `https://wa.me/${config.whatsappNumber}?text=${encodeURIComponent("Hallo Lettie")}`;
   },
+  /** Where "start now" buttons go: WhatsApp once it works, the web app until then. */
+  get startHref() {
+    return config.whatsappReady ? this.waLink : "/app/inloggen";
+  },
   get waDisplay() {
     const n = config.whatsappNumber;
     return n.startsWith("31") ? `+31 ${n.slice(2, 3)} ${n.slice(3, 7)} ${n.slice(7)}` : `+${n}`;

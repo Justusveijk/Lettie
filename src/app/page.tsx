@@ -17,7 +17,7 @@ export default function Home() {
               </h1>
               <p className="lede">Maak een foto. Lettie zegt in gewone taal wat u moet doen.</p>
               <div className="actions">
-                <a className="btn" href={site.waLink}>
+                <a className="btn" href={site.startHref}>
                   Probeer het gratis
                 </a>
                 <Link className="btn secondary" href="/betalen">
@@ -125,10 +125,10 @@ export default function Home() {
               <div>per maand</div>
               <ul>
                 <li>Zoveel vragen als u wilt</li>
-                <li>Voor {config.familySeats} mensen</li>
+                <li>Tot {config.familySeats} mensen</li>
                 <li>Elke maand opzegbaar</li>
               </ul>
-              <a className="btn" href={site.waLink}>
+              <a className="btn" href={site.startHref}>
                 Eerst {free} vragen gratis
               </a>
               <p className="after">
