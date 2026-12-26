@@ -22,7 +22,7 @@ export default function Privacy() {
           <h2>In het kort</h2>
           <ul>
             <li>Wij lezen uw bericht alleen om u te antwoorden, en pas nadat u akkoord heeft gegeven.</li>
-            <li>Foto’s, PDF’s en spraakberichten bewaren wij niet. Wij halen ze op bij WhatsApp, lezen ze en gooien ze weg.</li>
+            <li>Foto’s, PDF’s en spraakberichten bewaren wij niet. Wij lezen ze en gooien ze weg.</li>
             <li>Wij bewaren een korte samenvatting per vraag (zonder BSN), eventuele herinneringen en uw telefoonnummer.</li>
             <li>
               Stuurt u een kassabon of garantiebewijs om te bewaren, dan bewaren wij alleen de winkel, het product, de datum, het
@@ -37,7 +37,7 @@ export default function Privacy() {
               teruglezen. Uw foto bewaren wij ook daar niet. Wilt u dat niet, zet dan ‘Antwoorden bewaren’ uit: dan wissen wij
               het antwoord na een dag.
             </li>
-            <li>Uw gegevens worden niet gebruikt om AI te trainen.</li>
+            <li>Lettie is een computerhulp met AI (kunstmatige intelligentie), geen mens. Uw gegevens worden niet gebruikt om AI te trainen.</li>
             <li>Stuur WIS ALLES in WhatsApp, of kies ‘Alles wissen’ in de app, en wij wissen alles direct.</li>
           </ul>
 

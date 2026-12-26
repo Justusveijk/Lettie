@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { startLink } from "@/lib/families";
@@ -45,7 +46,8 @@ export default async function FamilyPage() {
     </>
   );
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <h1>Familie</h1>
       <p className="lapp-lede">
@@ -80,7 +82,7 @@ export default async function FamilyPage() {
                           <li key={r.id}>
                             <div className="row">
                               <span className="main">
-                                <span className="title">{r.what}</span>
+                                <span className="title" data-verbatim>{r.what}</span>
                                 <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
                                   {w.label}
                                 </span>
@@ -98,7 +100,7 @@ export default async function FamilyPage() {
                           <div className="row">
                             <KindBadge check={c} />
                             <span className="main">
-                              <span className="title">{verdictFor(c) ?? "Waarschuwing"}</span>
+                              <span className="title" data-verbatim>{verdictFor(c) ?? "Waarschuwing"}</span>
                               <span className="meta">
                                 {c.summary} · {shortDate(c.createdAt)}
                               </span>
@@ -178,7 +180,7 @@ export default async function FamilyPage() {
           </button>
         </form>
       )}
-    </>
+    </>,
   );
 }
 

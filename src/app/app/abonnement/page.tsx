@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { PlanChooser } from "@/components/plan-chooser";
 import { config } from "@/lib/config";
@@ -50,7 +51,8 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const helped = helpedText(plan.month);
   const left = plan.freeLeft;
 
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <h1>Abonnement</h1>
       {betaald && !active && <p className="notice">Bedankt! We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden.</p>}
@@ -153,7 +155,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           {!plan.paying && <PackForm action="/api/app/checkout" />}
         </>
       )}
-    </>
+    </>,
   );
 }
 

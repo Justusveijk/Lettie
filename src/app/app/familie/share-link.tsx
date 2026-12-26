@@ -1,9 +1,12 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useEffect, useState } from "react";
 
 /** Shows a link with a QR code, a copy button and a "send with WhatsApp" button. */
 export function ShareLink({ url, message, days = 14 }: { url: string; message: string; days?: number | null }) {
+  const form = useAddressForm();
   const [svg, setSvg] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
@@ -17,7 +20,8 @@ export function ShareLink({ url, message, days = 14 }: { url: string; message: s
     };
   }, [url]);
 
-  return (
+  return addressed(
+    form,
     <div>
       <p className="share-box">{url}</p>
       <div className="row-actions">
@@ -40,6 +44,6 @@ export function ShareLink({ url, message, days = 14 }: { url: string; message: s
         Of laat de QR-code scannen met de camera van de telefoon.{" "}
         {days === null ? "De link verloopt niet en werkt voor iedereen in uw gezin." : `De link werkt ${days} dagen en één keer.`}
       </p>
-    </div>
+    </div>,
   );
 }

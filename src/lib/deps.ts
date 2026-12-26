@@ -110,5 +110,6 @@ export function serviceStatus() {
     voice: !!(e.STT_API_URL && e.STT_API_KEY),
     linkSecret: (e.LETTIE_LINK_SECRET ?? "").length >= 32 && e.LETTIE_LINK_SECRET !== "dev-only-secret-change-me",
     cronSecret: !!e.CRON_SECRET,
+    email: !!e.RESEND_API_KEY,
   };
 }

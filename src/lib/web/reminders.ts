@@ -1,4 +1,5 @@
 import { config } from "../config";
+import { forPerson } from "../address";
 import { reminderTime } from "../engine";
 import { formatDate } from "../i18n";
 import { claimFeature, isPaying } from "../plan";
@@ -112,7 +113,7 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
         await deps.email.send({
           to: user.email,
           subject: `Herinnering: ${r.what}`,
-          text: `Hallo${user.name ? ` ${user.name}` : ""},\n\nU vroeg Lettie om u te herinneren: ${r.what}.\nDe datum is ${date}.\n\nU vindt het terug in de app onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
+          text: `Hallo${user.name ? ` ${user.name}` : ""},\n\n${forPerson(user.addressForm, "U vroeg Lettie om u te herinneren")}: ${r.what}.\nDe datum is ${date}.\n\n${forPerson(user.addressForm, "U vindt het terug in de app")} onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
         });
         sent++;
       }
@@ -122,8 +123,8 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
           if (helper.id === user.id || !helper.email || helper.remindersOff) continue;
           await deps.email.send({
             to: helper.email,
-            subject: `${user.name ?? "Uw familielid"}: ${r.what}`,
-            text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? "Uw familielid"} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+            subject: `${user.name ?? forPerson(helper.addressForm, "Uw familielid")}: ${r.what}`,
+            text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? forPerson(helper.addressForm, "Uw familielid")} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
           });
           sent++;
         }

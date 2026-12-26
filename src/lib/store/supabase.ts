@@ -24,6 +24,7 @@ const userFromRow = (r: Row): User => ({
   managedByFamily: (r.managed_by_family as boolean) ?? false,
   keepAnswers: (r.keep_answers as boolean) ?? true,
   allowFamilyLink: (r.allow_family_link as boolean) ?? true,
+  addressForm: (r.address_form as User["addressForm"]) ?? null,
 });
 
 const userToRow = (u: Partial<User>): Row => {
@@ -44,6 +45,7 @@ const userToRow = (u: Partial<User>): Row => {
     managedByFamily: "managed_by_family",
     keepAnswers: "keep_answers",
     allowFamilyLink: "allow_family_link",
+    addressForm: "address_form",
   };
   const row = remap(u, map);
   if (row.phone === "") row.phone = null;

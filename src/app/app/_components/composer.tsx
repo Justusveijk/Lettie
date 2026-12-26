@@ -1,5 +1,7 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconCamera, IconFile, IconMic, IconSend, IconStop } from "./icons";
@@ -80,6 +82,7 @@ function pickRecorderType(): string | undefined {
 }
 
 export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
+  const form = useAddressForm();
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState("");
@@ -279,7 +282,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       }
       stopWaiting();
       if (json.status === "paywall") {
-        setError("Uw gratis vragen van deze maand zijn op. Kijk hierboven wat u kunt doen.");
+        setError("Uw gratis vragen zijn op. Kijk hierboven wat u kunt doen.");
         router.refresh();
         setBusy(null);
         return;
@@ -314,7 +317,8 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
 
   const sending = busy === "sending";
 
-  return (
+  return addressed(
+    form,
     <div className="lcard ask">
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
       <input ref={chooser} type="file" accept="image/*,application/pdf" multiple hidden onChange={onPick} />
@@ -399,6 +403,6 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       </button>
 
       {waiting && <Waiting startedAt={waiting.at} sending={waiting.uploading} />}
-    </div>
+    </div>,
   );
 }

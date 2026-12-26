@@ -1,3 +1,4 @@
+import type { AddressForm } from "./address";
 import type { Lang } from "./config";
 
 /** "welcome" is WhatsApp's request_welcome: someone opened the chat for the first time, before typing. */
@@ -43,6 +44,8 @@ export interface User {
   keepAnswers?: boolean;
   /** For managedByFamily accounts: family may make a new sign-in link (default on). */
   allowFamilyLink?: boolean;
+  /** How Lettie addresses this person in Dutch. Empty until they chose; then "u". */
+  addressForm?: AddressForm | null;
 }
 
 export type BillingInterval = "month" | "year";

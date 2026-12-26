@@ -11,6 +11,8 @@ export async function GET() {
     freeChecks: config.freeChecks,
     model: config.model,
     services,
+    // The web app can go live without WhatsApp.
+    readyForWebLaunch: Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice" || k === "whatsapp"),
     readyForLaunch: Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice"),
   });
 }

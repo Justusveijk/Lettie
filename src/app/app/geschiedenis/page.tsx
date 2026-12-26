@@ -1,3 +1,4 @@
+import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { getWebDeps } from "@/lib/web/deps";
 import { requireUser } from "@/lib/web/session";
@@ -9,7 +10,8 @@ export const metadata = { title: "Eerder gevraagd" };
 export default async function History() {
   const user = await requireUser();
   const checks = await getWebDeps().store.listChecks(user.id, 200);
-  return (
+  return addressed(
+    user.addressForm,
     <>
       <h1>Eerder gevraagd</h1>
       <p className="lapp-lede">Alles wat u Lettie vroeg. Foto&apos;s bewaren we niet, de uitleg wel, zodat u die kunt teruglezen.</p>
@@ -27,7 +29,7 @@ export default async function History() {
               <Link className="row" href={`/app/vraag/${c.id}`}>
                 <KindBadge check={c} />
                 <span className="main">
-                  <span className="title">{c.summary}</span>
+                  <span className="title" data-verbatim>{c.summary}</span>
                   <span className="meta">
                     {kindLabel(c)} · {shortDate(c.createdAt)}
                     {c.channel === "whatsapp" ? " · via WhatsApp" : ""}
@@ -39,7 +41,7 @@ export default async function History() {
           ))}
         </ul>
       )}
-    </>
+    </>,
   );
 }
 

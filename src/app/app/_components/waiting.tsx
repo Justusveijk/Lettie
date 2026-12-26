@@ -1,5 +1,7 @@
 "use client";
 
+import { addressed } from "@/components/addressed";
+import { useAddressForm } from "@/components/address-context";
 import { useEffect, useState } from "react";
 import { IconCheck } from "./icons";
 
@@ -33,6 +35,7 @@ function progress(seconds: number): number {
 
 /** `startedAt`: when the question was sent (kept across a reload); without it, from when this screen opened. */
 export function Waiting({ startedAt: given, sending }: { startedAt?: number; sending: boolean }) {
+  const form = useAddressForm();
   const [opened] = useState(() => Date.now());
   const startedAt = given ?? opened;
   const [now, setNow] = useState(() => Date.now());
@@ -44,7 +47,8 @@ export function Waiting({ startedAt: given, sending }: { startedAt?: number; sen
   const reached = sending ? 0 : STEPS.filter((s) => seconds >= s.at).length;
   const pct = sending ? 4 : Math.max(8, progress(seconds));
 
-  return (
+  return addressed(
+    form,
     <div className="waiting" role="dialog" aria-modal="true" aria-labelledby="waiting-title">
       <div className="waiting-in">
         <h2 id="waiting-title">Lettie is bezig</h2>
@@ -70,6 +74,6 @@ export function Waiting({ startedAt: given, sending }: { startedAt?: number; sen
           {note(seconds, sending)}
         </p>
       </div>
-    </div>
+    </div>,
   );
 }

@@ -180,6 +180,15 @@ describe("analyzer flow", () => {
     return { client: client as never, sent };
   }
 
+  it("tells the AI how to address someone who chose je", async () => {
+    const { client, sent } = fakeClient([analysis({ kind: "question", verdict: null }), analysis({ kind: "question", verdict: null })]);
+    const lettie = new ClaudeAnalyzer(client, fakeNet().impl);
+    await lettie.analyze({ type: "text", text: "Wat is WOZ?" }, { lang: "nl", today: "2027-01-10", addressForm: "je" });
+    await lettie.analyze({ type: "text", text: "Wat is WOZ?" }, { lang: "nl", today: "2027-01-10" });
+    expect(sent[0]).toContain('Aanspreekvorm: "je"');
+    expect(sent[1]).not.toContain("Aanspreekvorm");
+  });
+
   it("asks again with the address facts when something is off, then applies the floor", async () => {
     const { client, sent } = fakeClient([
       analysis({ addresses: { sender_email: "service@rabo-beveiliging.net", claimed_sender: "Rabobank", urls: ["https://rabo-beveiliging.net/inlog"] } }),
