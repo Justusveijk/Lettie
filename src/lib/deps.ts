@@ -98,6 +98,12 @@ export function resetSimulator() {
   g.__lettieMemoryStore = undefined;
 }
 
+/** A Mollie test key shows pretend payments: fine to try, not to launch with. */
+export function mollieMode(): "live" | "test" | null {
+  const key = process.env.MOLLIE_API_KEY;
+  return !key ? null : key.startsWith("live_") ? "live" : "test";
+}
+
 /** Which services are real. Used by /api/health and the launch check script. */
 export function serviceStatus() {
   const e = process.env;

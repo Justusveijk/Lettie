@@ -63,7 +63,8 @@ export default function Voorwaarden() {
             </li>
             <li>
               U heeft 14 dagen bedenktijd. Door de dienst direct te gebruiken, stemt u ermee in dat wij meteen beginnen. Wilt u
-              binnen 14 dagen herroepen, mail ons dan.
+              binnen 14 dagen herroepen? Kies dan <a href="/app/abonnement/herroepen">Overeenkomst herroepen</a> in de app, of mail
+              ons. U krijgt een bevestiging per mail en binnen 14 dagen uw geld terug.
             </li>
           </ul>
 

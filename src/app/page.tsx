@@ -93,6 +93,7 @@ export default function Home() {
                 <li>Een brief voor u schrijven</li>
                 <li>Uw vaste lasten nakijken</li>
                 <li>Bonnen en garanties bewaren</li>
+                <li>Elke maand een kort overzicht</li>
                 <li>Helpen met uw telefoon</li>
                 <li>Uw familie een seintje geven, als u dat wilt</li>
               </ul>

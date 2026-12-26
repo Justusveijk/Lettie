@@ -2,6 +2,7 @@ import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type Analysis
 import { forPerson } from "../address";
 import { config } from "../config";
 import { safeReply } from "../ai/guard";
+import { alertFamily } from "../engine";
 import { claimAiBudget, claimFreeCheck, hashKey, refundFreeCheck, withinLimit } from "../limits";
 import { formatDate, t } from "../i18n";
 import { claimFeature, entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
@@ -177,7 +178,7 @@ export async function askLettie(
   }
 
   const deadline =
-    analysis.kind === "letter" && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
+    (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
       ? analysis.deadline
       : null;
 
@@ -240,6 +241,10 @@ export async function askLettie(
   // user.freeUsed only mirrors the monthly ledger.
   if (!paying && counts) await deps.store.updateUser(user.id, { freeUsed: freeCount });
   else await refundFree();
+  // Part of the plan, like on WhatsApp: a sign to the family, only for who chose to share.
+  if (check.verdict === "scam_signs" && paying && user.shareWithFamily && user.familyId) {
+    await alertFamily(deps, user, now).catch((err) => deps.log?.("family_alert_failed", { error: String(err).slice(0, 120) }));
+  }
   deps.log?.("web_check_answered", { kind: analysis.kind, verdict: check.verdict, deadline: !!deadline, pages: files.length, ms: Date.now() - started });
   return { status: "ok", check };
 }
@@ -314,11 +319,13 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
   const budget = await claimAiBudget(deps.store, user.id, deps.log);
   if (budget !== "ok") return { status: "busy", reason: budget === "service_day" ? "service_busy" : "too_many_today" };
 
+  const draft = thread.findLast((t) => t.role === "draft")?.text;
   const history = thread.filter((t) => t.role !== "draft").map((t) => `${t.role === "user" ? "Gebruiker" : "Lettie"}: ${t.text}`).join("\n");
   const text = [
     `Dit is een vervolgvraag over iets dat je eerder hebt uitgelegd. De foto of het bestand is niet bewaard; je eerdere uitleg wel.`,
     `Onderwerp: ${check.summary}${check.deadline ? ` (uiterste datum ${check.deadline})` : ""}`,
     `Je eerdere uitleg:\n"""\n${check.reply ?? "(niet bewaard)"}\n"""`,
+    draft ? `De tekst die je voor de gebruiker schreef:\n"""\n${draft}\n"""\nWil de gebruiker die anders, geef dan de hele nieuwe tekst in draft (kind "reply_writing").` : "",
     history ? `Eerdere vervolgvragen:\n${history}` : "",
     `De nieuwe vraag van de gebruiker: ${question}`,
     `Beantwoord alleen de nieuwe vraag, kort. Weet je iets niet zeker omdat je de brief niet meer ziet, zeg dat en vraag om de foto opnieuw.`,
@@ -334,8 +341,17 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
     deps.log?.("web_followup_failed", { error: String(err).slice(0, 200) });
     return { status: "error" };
   }
+  // "Schrijf een bezwaar" or "Kan het korter?": the text itself comes with the answer. Changing a text
+  // that is already there is part of that one; a new one is paid, with one free try.
+  const written = analysis.kind === "reply_writing" && analysis.draft ? redact(analysis.draft.trim()).slice(0, 6000) : "";
+  const use = written && !draft ? await claimFeature(deps.store, user, "reply", await isPaying(deps, user)) : "paid";
+  const ml = t(user.lang, user.addressForm);
+  if (use === "no") analysis.reply = ml.replyTeaser(`${config.baseUrl}/app/abonnement`);
+  if (use === "taste") analysis.reply += `\n\n${ml.replyTaste}`;
+  const newDraft = use === "no" ? "" : written;
   const turns: ThreadTurn[] = [
-    ...thread,
+    ...thread.filter((t) => !newDraft || t.role !== "draft"),
+    ...(newDraft ? [{ role: "draft" as const, text: newDraft, at: now.toISOString() }] : []),
     { role: "user", text: redact(question), at: now.toISOString() },
     // Defang if either the original answer or this follow-up is a warning.
     { role: "lettie", text: safeReply(analysis.reply, strictest(check.verdict, analysis.kind === "scam_check" || analysis.kind === "shop_check" ? (analysis.verdict ?? "be_careful") : null)), at: now.toISOString() },

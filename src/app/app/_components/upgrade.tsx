@@ -27,6 +27,7 @@ export function PaidExtras() {
         <li>Brieven laten schrijven</li>
         <li>Vaste lasten nakijken</li>
         <li>Bonnen en garanties bewaren</li>
+        <li>Elke maand een kort overzicht</li>
       </ul>
     </details>
   );

@@ -15,6 +15,7 @@ import type { Family, InboundMessage, Outbound, ScamVerdict, User } from "./type
 import type { WhatsAppClient } from "./whatsapp/client";
 import type { EmailSender } from "./web/email";
 import { createPendingFamily, startLink } from "./families";
+import { mailPackBought, mailPlanStarted, planTerms } from "./mails";
 
 export interface Deps {
   store: Store;
@@ -607,7 +608,7 @@ async function mailParentLink(deps: Deps, family: Family) {
     await deps.email.send({
       to: family.payerEmail,
       subject: "De Lettie-link voor uw vader of moeder",
-      text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${seatsFor(family)} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\nGroet,\nLettie`,
+      text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${seatsFor(family)} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\n${planTerms(family)}\n\nGroet,\nLettie`,
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "parent_link", error: String(err).slice(0, 120) });
@@ -764,16 +765,29 @@ async function vaultMessage(deps: Deps, user: User): Promise<string> {
 }
 
 /**
- * Family alert: someone who turned FAMILIE AAN got a message with clear scam signs. The other
- * members with WhatsApp get a short template ("maybe give them a call"), never the content.
- * At most one alert per person per day.
+ * Family alert: someone who shares with their family got a message with clear scam signs. The others
+ * get a short note ("maybe give them a call") on WhatsApp, or by email when they use the app. Never
+ * the content. At most one alert per person per day.
  */
-async function alertFamily(deps: Deps, user: User, now: Date) {
+export async function alertFamily(deps: Pick<Deps, "store" | "email" | "log"> & { wa?: WhatsAppClient }, user: User, now: Date) {
   if (!(await withinLimit(deps.store, `family-alert:${user.id}`, DAY_MS / 1000, 1))) return;
   const members = await deps.store.usersInFamily(user.familyId!);
   for (const u of members) {
-    if (u.id === user.id || !u.phone || !u.consentAt) continue;
-    const who = user.name?.trim() || (u.lang === "nl" ? "Uw familielid" : "Your family member");
+    if (u.id === user.id || !u.consentAt) continue;
+    const who = user.name?.trim() || (u.lang === "nl" ? forPerson(u.addressForm, "Uw familielid") : "Your family member");
+    if (!u.phone || !deps.wa) {
+      if (!u.email || !deps.email || u.remindersOff) continue;
+      try {
+        await deps.email.send({
+          to: u.email,
+          subject: `${who} kreeg een verdacht bericht`,
+          text: `Hallo${u.name ? ` ${u.name}` : ""},\n\n${who} kreeg een bericht dat op oplichting lijkt. Lettie heeft gewaarschuwd en gezegd wat nu het beste is.\n\n${forPerson(u.addressForm, "Misschien wilt u even bellen. Wat er in het bericht stond, ziet u niet.")}\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+        });
+      } catch (err) {
+        deps.log?.("email_failed", { what: "family_alert", error: String(err).slice(0, 120) });
+      }
+      continue;
+    }
     await deps.wa.send({
       type: "template",
       to: u.phone,
@@ -798,7 +812,7 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
   for (const familyId of await deps.store.activeFamilyIds()) {
     if (!isPaying(await deps.store.getFamily(familyId), now)) continue;
     for (const u of await deps.store.usersInFamily(familyId)) {
-      if (!u.phone || !u.consentAt || u.remindersOff) continue;
+      if ((!u.phone && !(u.email && deps.email)) || !u.consentAt || u.remindersOff) continue;
       const done = await monthSummary(deps.store, u.id, lastMonth);
       const total = done.letters + done.scams + done.shops + done.questions + done.replies + done.bills + done.receipts + done.tech;
       if (!total) continue;
@@ -809,6 +823,19 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
         : u.lang === "nl"
           ? "niets, alles is bijgewerkt"
           : "nothing, you're all caught up";
+      if (!u.phone) {
+        try {
+          await deps.email!.send({
+            to: u.email!,
+            subject: forPerson(u.addressForm, "Uw maand met Lettie"),
+            text: forPerson(u.addressForm, `Hallo${u.name ? ` ${u.name}` : ""},\n\nVorige maand heeft Lettie voor u ${helpedLine(done, "nl")}.\n\nNog te doen: ${todo}.\n\nU vindt alles terug in de app: ${config.baseUrl}/app\nGeen maandoverzicht meer? Zet de mails uit onder Instellingen.\n\nGroet,\nLettie`),
+          });
+          sent++;
+        } catch (err) {
+          deps.log?.("email_failed", { what: "monthly_overview", error: String(err).slice(0, 120) });
+        }
+        continue;
+      }
       await deps.wa.send({
         type: "template",
         to: u.phone,
@@ -844,6 +871,7 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     // Mollie and Stripe retry webhooks: only the first one adds questions and says thank you.
     if (added) {
       await notifyPack(deps, family.id, event.questions);
+      await mailPackBought(deps, family, event.questions, event.amountCents);
       deps.log?.("pack_bought", { questions: event.questions });
     }
     return;
@@ -862,6 +890,8 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
   const now = deps.now?.() ?? new Date();
   if (event.type === "activated") {
     const wasPaying = isPaying(family, now);
+    // A repeat about a payment from before the failed one: that one is still not paid.
+    if (family.status === "past_due" && event.paidAt && family.pastDueSince && event.paidAt < family.pastDueSince) return;
     const interval = event.interval ?? family.interval ?? "month";
     const until = addMonths(event.paidAt ? new Date(event.paidAt) : now, INTERVAL_MONTHS[interval]);
     // A repeated webhook about an older payment never shortens what was paid for.
@@ -871,7 +901,7 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
       await store.updateFamily(family.id, { paidUntil });
       return;
     }
-    await store.updateFamily(family.id, {
+    const active = await store.updateFamily(family.id, {
       status: "active",
       provider,
       providerCustomerId: event.customerId ?? family.providerCustomerId,
@@ -884,7 +914,8 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     if (!wasPaying) {
       await notifyFamily(deps, family.id);
       // Paid on the website for a parent who isn't on Lettie yet: mail the parent's link.
-      if ((await store.countFamilyMembers(family.id)) === 0) await mailParentLink(deps, family);
+      if ((await store.countFamilyMembers(family.id)) === 0) await mailParentLink(deps, active);
+      else if (!event.renewal) await mailPlanStarted(deps, active);
     }
     deps.log?.("family_activated");
   } else if (event.type === "past_due") {

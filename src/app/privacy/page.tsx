@@ -100,7 +100,7 @@ export default function Privacy() {
             <li>Anthropic (Claude): het lezen en uitleggen van uw bericht. Anthropic traint niet op deze gegevens.</li>
             <li>Supabase (database, servers in Frankfurt) en Vercel (website en server, regio Frankfurt).</li>
             <li>Een spraak-naar-tekstdienst, als u spraakberichten stuurt of een vraag inspreekt.</li>
-            <li>Een e-maildienst, voor inlogcodes en herinneringen in de app, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>
+            <li>Een e-maildienst, voor inlogcodes, herinneringen, het maandoverzicht, berichten over uw familie, bevestigingen van betalingen en herroepingen, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>
           </ul>
           <p>
             Meta en Anthropic kunnen gegevens in de Verenigde Staten verwerken. Dat gebeurt onder het EU-VS Data Privacy
@@ -115,8 +115,8 @@ export default function Privacy() {
           </p>
           <p>
             In de Lettie-app kunt u zelf kiezen of uw familie mag meekijken. Zet u dat aan, dan ziet uw familie uw
-            herinneringen en waarschuwingen voor oplichting of nepwinkels, en krijgt zij een mail bij een herinnering. Uw
-            brieven en antwoorden ziet uw familie ook dan niet. U kunt dit altijd weer uitzetten.
+            herinneringen en waarschuwingen voor oplichting of nepwinkels, en krijgt zij een mail bij een herinnering of een bericht dat op oplichting
+            lijkt (niet wat erin stond). Uw brieven en antwoorden ziet uw familie ook dan niet. U kunt dit altijd weer uitzetten.
           </p>
           <p>
             Heeft een familielid u uitgenodigd zonder e-mailadres, dan kan dat familielid een nieuwe inloglink voor u maken

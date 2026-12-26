@@ -168,7 +168,7 @@ export default async function FamilyPage() {
       <h2>Wat ziet uw familie van u?</h2>
       <p>
         {user.shareWithFamily
-          ? "Uw herinneringen en waarschuwingen voor oplichting. Bij een herinnering krijgt uw familie een mail. Uw brieven en antwoorden ziet niemand."
+          ? "Uw herinneringen en waarschuwingen voor oplichting. Uw familie krijgt daar een mail over. Uw brieven en antwoorden ziet niemand."
           : "Alleen uw naam."}{" "}
         <Link href="/app/instellingen">Wijzigen</Link>
       </p>

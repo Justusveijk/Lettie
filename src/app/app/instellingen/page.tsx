@@ -27,8 +27,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <input type="checkbox" name="share" value="1" defaultChecked={!!user.shareWithFamily} />
           <span>
             <strong>Mijn familie mag meekijken</strong>
-            Uw familie ziet uw herinneringen en waarschuwingen voor oplichting, en krijgt een mail bij een herinnering. Uw brieven
-            en antwoorden ziet niemand.
+            Uw familie ziet uw herinneringen en waarschuwingen voor oplichting, en krijgt een mail bij een herinnering of bij een
+            oplichtingsbericht. Uw brieven en antwoorden ziet niemand.
           </span>
         </label>
         <label className="toggle">
@@ -51,8 +51,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <label className="toggle">
           <input type="checkbox" name="reminders" value="1" defaultChecked={!user.remindersOff} />
           <span>
-            <strong>Herinneringen per mail</strong>
-            {user.email ? `Naar ${user.email}.` : "U heeft geen e-mailadres bij Lettie; u ziet herinneringen in de app."}
+            <strong>Mails van Lettie</strong>
+            {user.email ? `Herinneringen, uw maandoverzicht en berichten over uw familie, naar ${user.email}.` : "U heeft geen e-mailadres bij Lettie; u ziet herinneringen in de app."}
           </span>
         </label>
         <button className="lbtn wide" type="submit">

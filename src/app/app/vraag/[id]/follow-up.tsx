@@ -8,8 +8,9 @@ import { Waiting } from "../../_components/waiting";
 import { IconSend } from "../../_components/icons";
 
 const SUGGESTIONS: Record<string, string[]> = {
-  letter: ["Wat als ik niet op tijd kan betalen?", "Kunt u het nog eenvoudiger uitleggen?", "Wie kan ik hierover bellen?"],
+  letter: ["Schrijf een antwoord voor mij", "Wat als ik niet op tijd kan betalen?", "Kunt u het nog eenvoudiger uitleggen?", "Wie kan ik hierover bellen?"],
   reply_writing: ["Kan het korter?", "Kan het vriendelijker?", "Kan het strenger?"],
+  bill_check: ["Schrijf een opzegbrief voor mij", "Wat kan ik het beste opzeggen?"],
   default: ["Kunt u het nog eenvoudiger uitleggen?", "Wat moet ik nu doen?"],
 };
 

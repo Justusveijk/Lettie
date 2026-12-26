@@ -54,6 +54,10 @@ export interface PaymentProvider {
   cancel(family: Family): Promise<void>;
   /** Changes what the running subscription debits from the next payment on. */
   setExtraSeats(family: Family, extraSeats: number): Promise<void>;
+  /** What this family paid recently, looked up at the provider (safe to apply again). */
+  findPayments(family: Family): Promise<PaymentEvent[]>;
+  /** When the running plan was first paid, for the 14 days in which it can be undone. */
+  contractStart(family: Family): Promise<Date | null>;
 }
 
 const amount = (cents: number) => (cents / 100).toFixed(2);
@@ -168,7 +172,7 @@ export class MollieProvider implements PaymentProvider {
       const mine = existing.find((s) => (s.metadata as { paymentId?: string } | null)?.paymentId === payment.id);
       if (mine) return isLive(mine.status) ? { ...done, subscriptionId: mine.id } : { type: "ignored" };
       // Paying again (after a failed payment, or month to year) replaces the old subscription.
-      await this.cancelAll(payment.customerId);
+      await this.cancelAll(payment.customerId, payment.id);
       // The first payment created a mandate. The subscription takes over when that period ends.
       const start = addMonths(new Date(payment.paidAt ?? Date.now()), INTERVAL_MONTHS[interval]);
       const subscription = await this.mollie.customerSubscriptions.create({
@@ -204,8 +208,10 @@ export class MollieProvider implements PaymentProvider {
     );
   }
 
-  private async cancelAll(customerId: string) {
+  /** `keep`: the payment whose own subscription stays, when two messages about it arrive at once. */
+  private async cancelAll(customerId: string, keep?: string) {
     for (const s of [...(await this.mollie.customerSubscriptions.page({ customerId }))]) {
+      if (keep && (s.metadata as { paymentId?: string } | null)?.paymentId === keep) continue;
       if (isLive(s.status)) await this.mollie.customerSubscriptions.cancel(s.id, { customerId });
     }
   }
@@ -221,6 +227,26 @@ export class MollieProvider implements PaymentProvider {
       customerId: family.providerCustomerId,
       amount: { currency: "EUR", value: amount(planEurCents(family.interval ?? "month", extraSeats)) },
     });
+  }
+
+  async findPayments(family: Family): Promise<PaymentEvent[]> {
+    const mine = (p: { status: string; metadata: unknown }, kind: string) => {
+      const meta = p.metadata as { familyId?: string; kind?: string } | null;
+      return p.status === PaymentStatus.paid && meta?.familyId === family.id && meta.kind === kind;
+    };
+    // Newest first. Only the latest sign-up counts; older ones were replaced by it.
+    const plan = family.providerCustomerId ? [...(await this.mollie.customerPayments.page({ customerId: family.providerCustomerId, limit: 50 }))].find((p) => mine(p, "first")) : undefined;
+    const packs = [...(await this.mollie.payments.page({ limit: 50 }))].filter((p) => mine(p, "pack"));
+    const events: PaymentEvent[] = [];
+    for (const p of [...(plan ? [plan] : []), ...packs]) events.push(await this.handleWebhook(`id=${p.id}`));
+    return events;
+  }
+
+  async contractStart(family: Family): Promise<Date | null> {
+    if (!family.providerCustomerId) return null;
+    const payments = await this.mollie.customerPayments.page({ customerId: family.providerCustomerId, limit: 50 });
+    const first = [...payments].find((p) => p.sequenceType === SequenceType.first && p.status === PaymentStatus.paid);
+    return first ? new Date(first.paidAt ?? first.createdAt) : null;
   }
 }
 
@@ -319,6 +345,12 @@ export class StripeProvider implements PaymentProvider {
   async setExtraSeats(): Promise<void> {
     throw new Error("extra people are not sold in dollars yet");
   }
+  async findPayments() {
+    return [];
+  }
+  async contractStart() {
+    return null;
+  }
 }
 
 // ---------------- Mock (local demo and tests) ----------------
@@ -338,4 +370,11 @@ export class MockPaymentProvider implements PaymentProvider {
   }
   async cancel() {}
   async setExtraSeats() {}
+  async findPayments() {
+    return [];
+  }
+  /** The demo has no payment list: count back from what was paid for. */
+  async contractStart(family: Family) {
+    return family.paidUntil ? addMonths(new Date(family.paidUntil), -INTERVAL_MONTHS[family.interval ?? "month"]) : null;
+  }
 }
