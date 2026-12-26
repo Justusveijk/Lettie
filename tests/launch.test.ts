@@ -1,3 +1,4 @@
+import { goToPayment } from "@/lib/pay-redirect";
 import { setup } from "./helpers";
 import { afterEach, describe, expect, it } from "vitest";
 import { config } from "@/lib/config";
@@ -78,5 +79,13 @@ describe("deleting an account", () => {
     await closeAccount(f, () => f.provider, (await f.store.getUser("b@example.nl"))!);
     expect(f.cancelled).toEqual([]);
     expect((await f.store.getFamily(f.fam.id))?.status).toBe("active");
+  });
+});
+
+describe("on to the bank", () => {
+  it("opens the payment page from a page of our own, and only a secure address", async () => {
+    const html = await goToPayment("https://www.mollie.com/checkout?a=1&b=\"2\"").text();
+    expect(html).toContain('url=https://www.mollie.com/checkout?a=1&amp;b=%222%22"');
+    expect(() => goToPayment("javascript:alert(1)")).toThrow();
   });
 });

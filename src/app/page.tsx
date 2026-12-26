@@ -110,7 +110,7 @@ export default function Home() {
                 <h3>Op tijd herinnerd worden</h3>
                 <p>
                   Staat er een datum in de brief? Met één tik krijgt u een paar dagen van tevoren een herinnering
-                  {config.whatsappReady ? " via WhatsApp. Elke maand krijgt u een kort overzicht." : " per e-mail en in de app."}
+                  {config.whatsappReady ? " via WhatsApp. Elke maand krijgt u een kort overzicht." : " per e-mail en in de app. Elke maand krijgt u een kort overzicht."}
                 </p>
               </div>
               <div>

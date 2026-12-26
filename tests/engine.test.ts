@@ -287,7 +287,7 @@ describe("pay for a parent", () => {
     await handleInbound(ctx.deps, text(NL, `START-${fam.startCode}`));
     ctx.email.outbox.length = 0;
     await applyPaymentEvent(ctx.deps, { type: "activated", familyId: fam.id }, "mollie");
-    expect(ctx.email.outbox).toHaveLength(0);
+    expect(ctx.email.outbox.map((m) => m.text).join()).not.toContain("START-");
   });
 
   it("rejects unknown codes", async () => {

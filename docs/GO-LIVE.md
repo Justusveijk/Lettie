@@ -68,6 +68,16 @@ All four must pass, or everything moves a week, including the talks.
 3. **Scams:** the same run reports "scam called safe: no".
 4. **Payment:** a real €12,99 iDEAL payment on `/betalen` unlocks a test parent's number via its START link. Refund it in Mollie afterwards.
 
+### Web payment, step by step
+
+1. Put a Mollie **test** key in Vercel (`MOLLIE_API_KEY`, Production) and redeploy. This works while the site is still behind the Vercel login: Mollie's message can't get in then, but the app asks Mollie itself when you come back from the bank.
+2. `/app/abonnement`: pay per month, choose "Paid" on Mollie's test page. The page says it is done within seconds. Try "Failed" once too.
+3. Add a place, cancel, and with a second account try "Overeenkomst herroepen". With Resend connected each step sends a mail.
+4. Before the live key: the public domain is open (`NEXT_PUBLIC_BASE_URL`), because monthly debits reach Lettie only through Mollie's message. `/api/health` shows `mollieMode`: `test` or `live`.
+5. A withdrawal sends a mail to `NEXT_PUBLIC_SUPPORT_EMAIL`. Pay the money back by hand in Mollie, within 14 days.
+
+`LETTIE_SIMULATOR` must be off and Resend on before the site is public: in test mode the sign-in code is shown on the screen.
+
 Plus `npm run launch:check -- https://lettie.numinalabs.app` all green: real services, filled-in business details, simulator off, webhook handshake, unsigned posts rejected, schedules protected.
 
 ## Going live: settings on Vercel production

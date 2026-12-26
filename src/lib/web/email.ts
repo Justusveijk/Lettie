@@ -23,12 +23,17 @@ export class ResendEmailSender implements EmailSender {
   ) {}
 
   async send(msg: EmailMessage) {
-    const res = await this.fetchImpl("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
-    });
-    if (!res.ok) throw new Error(`email failed ${res.status}`);
+    for (let attempt = 1; ; attempt++) {
+      const res = await this.fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+      });
+      if (res.ok) return;
+      // Resend allows only a few mails a second; many reminders are due at the same hour.
+      if (res.status !== 429 || attempt === 4) throw new Error(`email failed ${res.status}`);
+      await new Promise((r) => setTimeout(r, attempt * 1000));
+    }
   }
 }
 
