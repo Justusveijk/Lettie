@@ -1,5 +1,7 @@
 "use server";
 
+import { appStoreOf } from "@/lib/app-stores";
+import { config } from "@/lib/config";
 import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -191,6 +193,18 @@ export async function seatsAction(form: FormData) {
   redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
 }
 
+/**
+ * Before buying in the phone app: which family pays. Null when `newPlan` and the family already has the
+ * plan, so nobody buys it twice. A family whose app store plan ended is used again, with everyone in it.
+ */
+export async function storeAccountAction(newPlan: boolean): Promise<string | null> {
+  const user = await requireUser();
+  const deps = getWebDeps();
+  const current = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  const family = current && appStoreOf(current) ? current : (await ensureFamily(deps, user)).family;
+  return newPlan && isPaying(family) && family.status !== "cancelled" ? null : family.id;
+}
+
 /** After the bank: has the payment come in? Asks the payment service itself, at most 60 times an hour per person. */
 export async function checkPaymentAction(kind: "plan" | "pack"): Promise<boolean> {
   const user = await requireUser();
@@ -281,4 +295,32 @@ export async function deleteAccountAction(form: FormData) {
   await closeAccount(getWebDeps(), getPaymentProvider, user);
   await signOut();
   redirect("/app/inloggen?gewist=1");
+}
+
+export interface ReportState {
+  sent?: boolean;
+  error?: string;
+}
+
+/** "Dit antwoord klopt niet": goes to the people behind Lettie, with only what was typed here and the kind of question. */
+export async function reportAnswerAction(_: ReportState, form: FormData): Promise<ReportState> {
+  const user = await requireUser();
+  const deps = getDeps();
+  const what = str(form, "what").trim().slice(0, 1000);
+  if (!what) return { error: "Schrijf kort wat er niet klopt." };
+  const check = await deps.store.getCheck(str(form, "checkId"));
+  if (!check || check.userId !== user.id) return { error: "Dit antwoord bestaat niet meer." };
+  const later = { error: "Versturen lukt nu niet. Probeer het later nog eens." };
+  if (!deps.email || !(await withinLimit(deps.store, `report:${user.id}`, 24 * 3600, 10))) return later;
+  try {
+    await deps.email.send({
+      to: config.supportEmail,
+      subject: "Melding over een antwoord",
+      text: `${what}\n\nSoort: ${check.kind}\nAntwoord: ${check.id} (${check.createdAt})\nVan: ${user.email ?? "geen e-mailadres"}`,
+    });
+  } catch (err) {
+    deps.log?.("email_failed", { what: "report", error: String(err).slice(0, 120) });
+    return later;
+  }
+  return { sent: true };
 }

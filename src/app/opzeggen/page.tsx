@@ -1,4 +1,5 @@
 import { Footer, Header } from "@/components/chrome";
+import { APP_STORES } from "@/lib/app-stores";
 import { verifyToken } from "@/lib/privacy";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
@@ -16,6 +17,11 @@ export default async function Opzeggen({ searchParams }: { searchParams: Promise
           <h1>Abonnement opzeggen</h1>
           {status === "done" ? (
             <p>Uw abonnement is opgezegd. Er wordt niets meer afgeschreven. Lettie werkt nog tot het einde van de periode die al betaald is.</p>
+          ) : status === "apple" || status === "google" ? (
+            <p>
+              Dit abonnement is gekocht in de app. Stoppen gaat via {APP_STORES[status].company}: {APP_STORES[status].howToStop}. Of{" "}
+              <a href={APP_STORES[status].subscriptionsUrl}>open uw abonnementen bij {APP_STORES[status].company}</a>.
+            </p>
           ) : status === "none" ? (
             <p>Er is geen actief abonnement gevonden.</p>
           ) : valid ? (

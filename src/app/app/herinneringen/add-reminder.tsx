@@ -48,7 +48,7 @@ export function AddReminder({ trial = false }: { trial?: boolean }) {
       </div>
       <div className="field">
         <label htmlFor="before">Wanneer wilt u het seintje?</label>
-        <select id="before" name="before" defaultValue="1">
+        <select id="before" name="before" defaultValue="3">
           <option value="0">Op de dag zelf</option>
           <option value="1">Een dag van tevoren</option>
           <option value="3">Drie dagen van tevoren</option>

@@ -1,3 +1,4 @@
+import { APP_STORES, appStoreOf } from "./app-stores";
 import { safeReply } from "./ai/guard";
 import { forPerson } from "./address";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
@@ -871,7 +872,7 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     // Mollie and Stripe retry webhooks: only the first one adds questions and says thank you.
     if (added) {
       await notifyPack(deps, family.id, event.questions);
-      await mailPackBought(deps, family, event.questions, event.amountCents);
+      await mailPackBought(deps, family, event.questions, event.amountCents, appStoreOf({ provider: provider ?? null }));
       deps.log?.("pack_bought", { questions: event.questions });
     }
     return;
@@ -888,12 +889,15 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
     return;
   }
   const now = deps.now?.() ?? new Date();
+  // The family has since moved to another way of paying (bank or App Store): news about the old one is old news.
+  if (provider && family.provider && family.provider !== provider && (event.type !== "activated" || event.renewal)) return;
   if (event.type === "activated") {
     const wasPaying = isPaying(family, now);
-    // A repeat about a payment from before the failed one: that one is still not paid.
-    if (family.status === "past_due" && event.paidAt && family.pastDueSince && event.paidAt < family.pastDueSince) return;
+    // A repeat about a payment from before the failed one: that one is still not paid. (Apple says exactly
+    // until when it is paid, and may date a payment that succeeded later back to the first try.)
+    if (!event.paidUntil && family.status === "past_due" && event.paidAt && family.pastDueSince && event.paidAt < family.pastDueSince) return;
     const interval = event.interval ?? family.interval ?? "month";
-    const until = addMonths(event.paidAt ? new Date(event.paidAt) : now, INTERVAL_MONTHS[interval]);
+    const until = event.paidUntil ? new Date(event.paidUntil) : addMonths(event.paidAt ? new Date(event.paidAt) : now, INTERVAL_MONTHS[interval]);
     // A repeated webhook about an older payment never shortens what was paid for.
     const paidUntil = family.paidUntil && new Date(family.paidUntil) > until ? family.paidUntil : until.toISOString();
     if (event.renewal && family.status === "cancelled") {
@@ -942,6 +946,7 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
   // Someone who uses the app pays there; a payer from WhatsApp or the website gets a link of their own.
   const account = await deps.store.getUserByEmail(family.payerEmail);
   const member = account ? null : (await deps.store.usersInFamily(family.id)).find((u) => u.phone);
+  const store = appStoreOf(family);
   const link = member ? paymentLink(member, deps.now?.() ?? new Date()) : `${config.baseUrl}/app/abonnement`;
   try {
     await deps.email.send(
@@ -954,7 +959,7 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
         : {
             to: family.payerEmail,
             subject: "De betaling voor Lettie is niet gelukt",
-            text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\nOpnieuw betalen kan hier:\n${link}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+            text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\n${store ? APP_STORES[store].howToFixPayment : `Opnieuw betalen kan hier:\n${link}`}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
           },
     );
   } catch (err) {

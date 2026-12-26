@@ -36,6 +36,8 @@ export type PaymentEvent =
       interval?: BillingInterval;
       extraSeats?: number;
       paidAt?: string;
+      /** The exact end of what was paid for, when the provider says so (Apple, Google). */
+      paidUntil?: string;
       /** Who made this first payment: from now on they are the payer. */
       payerEmail?: string;
     }

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
 import { planView } from "@/lib/web/plan-view";
+import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
 import { greeting, kindLabel, shortDate, whenText } from "./_components/format";
 import { KindBadge } from "./_components/kind-badge";
+import { ReminderSync } from "./_components/reminder-sync";
 import { OutOfFreeCard } from "./_components/upgrade";
 
 export const metadata = { title: "Vraag Lettie" };
@@ -15,6 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const user = await requireUser();
   if (!user.addressForm) redirect("/app/begin"); // asked once, also people who signed up before we asked
   const { nieuw } = await searchParams;
+  const app = await inPhoneApp();
   const deps = getWebDeps();
   const [plan, checks, reminders] = await Promise.all([
     planView(user),
@@ -29,10 +32,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   return addressed(
     user.addressForm,
     <>
+      <ReminderSync user={user} />
       {nieuw && (
         <p className="ok">
-          Welkom{user.name ? `, ${user.name}` : ""}! Tip: zet Lettie op uw beginscherm, dan vindt u haar altijd terug. Hoe dat
-          moet, staat onder <Link href="/app/instellingen#beginscherm">Instellingen</Link>.
+          Welkom{user.name ? `, ${user.name}` : ""}!{" "}
+          {app ? (
+            "Tip: een vreemd bericht op uw telefoon? Maak er een schermafbeelding van, tik op Deel en kies Lettie."
+          ) : (
+            <>
+              Tip: zet Lettie op uw beginscherm, dan vindt u haar altijd terug. Hoe dat moet, staat onder{" "}
+              <Link href="/app/instellingen#beginscherm">Instellingen</Link>.
+            </>
+          )}
         </p>
       )}
       <p className="home-hello">

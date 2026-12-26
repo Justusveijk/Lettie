@@ -150,6 +150,35 @@ export const config = {
   get freeWebChecksPerIpPerDay() {
     return num("LETTIE_FREE_WEB_CHECKS_PER_IP_PER_DAY", 10);
   },
+  /** The iPhone app: its id at Apple, its number in App Store Connect, and the developer team. */
+  get appleBundleId() {
+    return str("LETTIE_APPLE_BUNDLE_ID", "app.numinalabs.lettie");
+  },
+  get appleAppId() {
+    return num("LETTIE_APPLE_APP_ID", 0);
+  },
+  get appleTeamId() {
+    return str("LETTIE_APPLE_TEAM_ID", "");
+  },
+  /** The Android app: its id, the key file that may ask Google about purchases, and who signed the app. */
+  get googlePackage() {
+    return str("LETTIE_GOOGLE_PACKAGE", "app.numinalabs.lettie");
+  },
+  get googleServiceAccount() {
+    return str("LETTIE_GOOGLE_SERVICE_ACCOUNT", "");
+  },
+  get googleCertFingerprints(): string[] {
+    return str("LETTIE_GOOGLE_CERT_SHA256", "").split(",").map((f) => f.trim()).filter(Boolean);
+  },
+  /**
+   * Apple's and Google's reviewers must be able to sign in, but can't read our mail. This one address gets a
+   * fixed 6-digit code and no mail. Off unless both are set; the account holds only example data.
+   */
+  get reviewLogin(): { email: string; code: string } | null {
+    const email = str("LETTIE_REVIEW_EMAIL", "").trim().toLowerCase();
+    const code = str("LETTIE_REVIEW_CODE", "");
+    return email && /^\d{6}$/.test(code) ? { email, code } : null;
+  },
   get simulatorEnabled() {
     return process.env.LETTIE_SIMULATOR === "true" || process.env.NODE_ENV !== "production";
   },

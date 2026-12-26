@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/web/session";
+import { ReminderSync } from "../_components/reminder-sync";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Inloggen" };
@@ -14,6 +15,7 @@ export default async function Inloggen({ searchParams }: { searchParams: Promise
       <p className="lapp-lede">
         Stuur een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is en wat u moet doen.
       </p>
+      <ReminderSync user={null} />
       <LoginForm />
       <p className="hint">
         Heeft uw zoon, dochter of kleinkind Lettie voor u geregeld? Gebruik dan de link die u van hen kreeg.

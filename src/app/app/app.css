@@ -214,6 +214,17 @@ html:has(.lapp-top) {
   background: #fff;
   color: var(--text);
 }
+/* An iPhone gives its own date field a fixed width, wider than the card. */
+.lapp input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3.6rem;
+}
+.lapp input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
 .lapp textarea:focus,
 .lapp input:focus,
 .lapp select:focus {
@@ -801,6 +812,10 @@ html:has(.lapp-top) {
   line-height: 1.08;
   letter-spacing: -0.03em;
   margin-bottom: 0.75rem;
+}
+/* Lines sit close together here, so the highlight starts lower and leaves the tails of the line above visible. */
+.home-title mark {
+  background: linear-gradient(transparent 18%, var(--marker) 18%);
 }
 /* "Al geld overgemaakt?": calm peach, always visible, help after a scam is free */
 .help-after {

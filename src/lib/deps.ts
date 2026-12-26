@@ -113,6 +113,8 @@ export function serviceStatus() {
     database: !!(e.SUPABASE_URL && e.SUPABASE_SERVICE_ROLE_KEY),
     mollie: !!e.MOLLIE_API_KEY,
     stripe: !!(e.STRIPE_SECRET_KEY && e.STRIPE_PRICE_ID && e.STRIPE_WEBHOOK_SECRET),
+    apple: !!e.LETTIE_APPLE_APP_ID,
+    google: !!e.LETTIE_GOOGLE_SERVICE_ACCOUNT,
     voice: !!(e.STT_API_URL && e.STT_API_KEY),
     linkSecret: (e.LETTIE_LINK_SECRET ?? "").length >= 32 && e.LETTIE_LINK_SECRET !== "dev-only-secret-change-me",
     cronSecret: !!e.CRON_SECRET,

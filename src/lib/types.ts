@@ -57,7 +57,7 @@ export interface Family {
   id: string;
   startCode: string;
   status: FamilyStatus;
-  provider: "mollie" | "stripe" | "mock" | null;
+  provider: "mollie" | "stripe" | "apple" | "google" | "mock" | null;
   providerCustomerId: string | null;
   providerSubscriptionId: string | null;
   payerEmail: string | null;
