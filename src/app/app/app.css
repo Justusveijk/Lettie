@@ -8,6 +8,10 @@
   flex-direction: column;
   background: var(--desk);
 }
+/* The top bar sticks, so a new page must not start behind it. */
+html:has(.lapp-top) {
+  scroll-padding-top: 5rem;
+}
 .lapp-top {
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
