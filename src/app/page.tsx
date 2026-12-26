@@ -173,8 +173,9 @@ export default function Home() {
             <div className="trust">
               <h3>Uw post blijft van u</h3>
               <p>
-                Lettie leest uw bericht alleen om u te antwoorden. Foto’s worden niet bewaard. Uw gegevens blijven in Europa,
-                worden niet gebruikt om AI te trainen en zijn beschermd door de AVG.
+                Lettie leest uw bericht alleen om u te antwoorden. Foto’s worden niet bewaard. Wat Lettie wel bewaart,
+                staat in Europa. De AI die uw bericht leest, kan in de Verenigde Staten staan. Uw gegevens worden niet gebruikt
+                om AI te trainen en zijn beschermd door de AVG.
               </p>
               <p>
                 {config.whatsappReady ? (
