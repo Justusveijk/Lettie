@@ -7,7 +7,8 @@ const isPreview = process.env.VERCEL_ENV === "preview";
  * Content Security Policy. Without nonces, because the app uses Partial Prerendering
  * (nonces would force every page to render per request). React escapes all output and no
  * page renders user HTML, so 'unsafe-inline' for Next's own bootstrap scripts is the trade-off.
- * form-action lists the payment pages, because the checkout forms redirect there.
+ * form-action: the checkout forms go to our own route, whose small page moves on to the bank by itself
+ * (src/lib/pay-redirect.ts). A redirect would be checked at every hop, and banks can't all be listed.
  * Vercel's preview toolbar (vercel.live) is allowed on preview deployments only.
  */
 const csp = [

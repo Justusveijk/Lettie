@@ -3,12 +3,14 @@
 import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ipKey } from "@/lib/limits";
+import { creditsLeft, ipKey, withinLimit } from "@/lib/limits";
 import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
-import { getPaymentProvider } from "@/lib/deps";
+import { getDeps, getPaymentProvider } from "@/lib/deps";
+import { isPaying } from "@/lib/plan";
+import { checkPayments, withdraw, withdrawPack } from "@/lib/web/payments";
 import { changeExtraSeats } from "@/lib/seats";
 
 /* Every action reads the session itself: never trust ids from the browser without checking ownership. */
@@ -35,7 +37,12 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
       return {
         step: "email",
         email,
-        error: res.reason === "invalid" ? "Dit e-mailadres klopt niet. Kijkt u het nog even na?" : "U heeft al veel codes gevraagd. Probeer het over een uur opnieuw.",
+        error:
+          res.reason === "invalid"
+            ? "Dit e-mailadres klopt niet. Kijkt u het nog even na?"
+            : res.reason === "mail"
+              ? "De mail met de code kon niet worden verstuurd. Probeer het zo nog eens."
+              : "U heeft al veel codes gevraagd. Probeer het over een uur opnieuw.",
       };
     }
     return { step: "code", email: res.email, devCode: res.devCode };
@@ -178,6 +185,41 @@ export async function seatsAction(form: FormData) {
   const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
   const res = await changeExtraSeats(getWebDeps(), getPaymentProvider(family?.currency ?? "EUR"), user, form.get("delta") === "-1" ? -1 : 1);
   redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
+}
+
+/** After the bank: has the payment come in? Asks the payment service itself, at most 60 times an hour per person. */
+export async function checkPaymentAction(kind: "plan" | "pack"): Promise<boolean> {
+  const user = await requireUser();
+  const deps = getDeps();
+  const paid = async () => {
+    const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+    if (!family) return false;
+    return kind === "pack" ? (await creditsLeft(deps.store, family.id)) > 0 : family.status === "active" && isPaying(family);
+  };
+  if (await paid()) return true;
+  const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  if (!family || !(await withinLimit(deps.store, `payment-check:${user.id}`, 3600, 60))) return false;
+  await checkPayments(deps, getPaymentProvider(family.currency), family);
+  return paid();
+}
+
+/** "Overeenkomst herroepen", after the confirmation step. */
+export async function withdrawAction(form: FormData) {
+  const user = await requireUser();
+  const deps = getDeps();
+  const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  let done = false;
+  try {
+    if (family) {
+      done =
+        form.get("what") === "pack"
+          ? (await withinLimit(deps.store, `withdraw:${user.id}`, 24 * 3600, 3)) && (await withdrawPack(deps, family, user))
+          : await withdraw(deps, getPaymentProvider(family.currency), family, user);
+    }
+  } catch (err) {
+    deps.log?.("withdraw_failed", { error: String(err).slice(0, 120) });
+  }
+  redirect(`/app/abonnement/herroepen?${done ? "klaar" : "fout"}=1`);
 }
 
 // ---------------- settings ----------------

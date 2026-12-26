@@ -9,11 +9,14 @@ import { signToken } from "@/lib/privacy";
 import { isPayer, maxExtraSeats, seatsFor, seatsTaken } from "@/lib/seats";
 import { site } from "@/lib/site";
 import { todayIn } from "@/lib/time";
+import { getPaymentProvider } from "@/lib/deps";
 import { getWebDeps } from "@/lib/web/deps";
+import { mayWithdraw } from "@/lib/web/payments";
 import { helpedText, planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { seatsAction } from "../actions";
 import { PackForm, PaidList } from "../_components/upgrade";
+import { PaymentCheck } from "./payment-check";
 
 export const metadata = { title: "Abonnement" };
 
@@ -50,20 +53,24 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const plan = await planView(user);
   const helped = helpedText(plan.month);
   const left = plan.freeLeft;
+  // Asks the payment service, so only for the payer. When it doesn't answer, the button stays: the page behind it checks again.
+  const withdrawable =
+    !!family && isPayer(family, user) && plan.paying && (await mayWithdraw(deps, getPaymentProvider(family.currency), family, user).catch(() => true));
 
   return addressed(
     user.addressForm,
     <>
       <h1>Abonnement</h1>
-      {betaald && !active && <p className="notice">Bedankt! We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden.</p>}
+      {betaald && !active && <PaymentCheck kind="plan" />}
       {betaald && active && <p className="ok">Bedankt, het is geregeld. Iedereen in uw gezin kan nu onbeperkt vragen stellen.</p>}
-      {pakket && (
-        <p className={plan.creditsLeft > 0 ? "ok" : "notice"}>
-          {plan.creditsLeft > 0
-            ? `Bedankt! U heeft nu ${plan.creditsLeft} losse ${plan.creditsLeft === 1 ? "vraag" : "vragen"}.`
-            : "Bedankt! We wachten nog op de bevestiging van uw bank. Dat duurt meestal een paar seconden; ververs dan deze pagina."}
-        </p>
-      )}
+      {pakket &&
+        (plan.creditsLeft > 0 ? (
+          <p className="ok">
+            Bedankt! U heeft nu {plan.creditsLeft} losse {plan.creditsLeft === 1 ? "vraag" : "vragen"}.
+          </p>
+        ) : (
+          <PaymentCheck kind="pack" />
+        ))}
 
       {active ? (
         <div className="lcard">
@@ -138,7 +145,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             <PaidList />
             {fout && (
               <p className="error" role="alert">
-                {fout === "betalen" ? "Betalen kan nog niet. Dat komt er binnenkort aan." : "Zet eerst een vinkje bij de voorwaarden."}
+                {fout === "betalen" ? "Betalen kan nog niet. Dat komt er binnenkort aan." : fout === "storing" ? "Betalen lukt nu even niet. Er is niets afgeschreven. Probeer het later nog eens." : "Zet eerst een vinkje bij de voorwaarden."}
               </p>
             )}
             <label className="toggle">
@@ -156,6 +163,11 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           </form>
           {!plan.paying && <PackForm action="/api/app/checkout" />}
         </>
+      )}
+      {(withdrawable || plan.creditsLeft > 0) && (
+        <p className="hint">
+          Net betaald en toch niet? <Link href="/app/abonnement/herroepen">Overeenkomst herroepen</Link> kan binnen 14 dagen.
+        </p>
       )}
     </>,
   );

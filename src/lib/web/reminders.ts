@@ -7,6 +7,9 @@ import { newId, redact } from "../privacy";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
 import type { Reminder, User } from "../types";
 import type { WebDeps } from "./deps";
+import type { EmailMessage } from "./email";
+
+const DAY_MS = 24 * 3600 * 1000;
 
 /** Reminders made in the web app: from a letter's deadline, or typed in by the user. */
 
@@ -105,28 +108,38 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
   const now = deps.now?.() ?? new Date();
   const due = await deps.store.dueWebReminders(now, 200);
   let sent = 0;
+  const mail = async (msg: EmailMessage) => {
+    try {
+      await deps.email.send(msg);
+      sent++;
+      return true;
+    } catch (err) {
+      deps.log?.("email_failed", { what: "reminder", error: String(err).slice(0, 120) });
+      return false;
+    }
+  };
   for (const r of due) {
     const user = await deps.store.getUser(r.userId);
     if (user && !user.remindersOff) {
       const date = formatDate(r.deadline, "nl");
       if (user.email) {
-        await deps.email.send({
+        const ok = await mail({
           to: user.email,
           subject: `Herinnering: ${r.what}`,
           text: `Hallo${user.name ? ` ${user.name}` : ""},\n\n${forPerson(user.addressForm, "U vroeg Lettie om u te herinneren")}: ${r.what}.\nDe datum is ${date}.\n\n${forPerson(user.addressForm, "U vindt het terug in de app")} onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
         });
-        sent++;
+        // Not marked as sent, so the next run tries again. After a day that has no use any more.
+        if (!ok && now.getTime() - new Date(r.dueAt).getTime() < DAY_MS) continue;
       }
       if (user.shareWithFamily && user.familyId) {
         const family = await deps.store.usersInFamily(user.familyId);
         for (const helper of family) {
           if (helper.id === user.id || !helper.email || helper.remindersOff) continue;
-          await deps.email.send({
+          await mail({
             to: helper.email,
             subject: `${user.name ?? forPerson(helper.addressForm, "Uw familielid")}: ${r.what}`,
             text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? forPerson(helper.addressForm, "Uw familielid")} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
           });
-          sent++;
         }
       }
     }

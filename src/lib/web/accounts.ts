@@ -49,7 +49,7 @@ const now = (deps: WebDeps) => deps.now?.() ?? new Date();
 
 // ---------------- email codes ----------------
 
-export type RequestCodeResult = { ok: true; email: string; devCode?: string } | { ok: false; reason: "invalid" | "rate" };
+export type RequestCodeResult = { ok: true; email: string; devCode?: string } | { ok: false; reason: "invalid" | "rate" | "mail" };
 
 export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { ipKey?: string } = {}): Promise<RequestCodeResult> {
   const email = normalizeEmail(rawEmail);
@@ -83,11 +83,19 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     usedAt: null,
     createdAt: t.toISOString(),
   });
-  await deps.email.send({
+  const msg = {
     to: email,
     subject: `Uw code voor Lettie: ${code}`,
     text: `Hallo,\n\nUw code om in te loggen bij Lettie is:\n\n${code}\n\nDe code werkt ${CODE_MINUTES} minuten. Heeft u dit niet zelf gevraagd? Dan kunt u deze mail negeren.\n\nGroet,\nLettie`,
-  });
+  };
+  try {
+    // The stand-in only keeps mail in memory: outside test mode nobody would ever get the code.
+    if (!deps.email.real && !config.simulatorEnabled) throw new Error("no email service");
+    await deps.email.send(msg);
+  } catch (err) {
+    deps.log?.("email_failed", { what: "code", error: String(err).slice(0, 120) });
+    return { ok: false, reason: "mail" };
+  }
   deps.log?.("web_code_sent");
   // Test mode only: without a real email service, show the code on screen.
   return { ok: true, email, devCode: !deps.email.real && config.simulatorEnabled ? code : undefined };

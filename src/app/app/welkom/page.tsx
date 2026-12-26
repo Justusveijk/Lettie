@@ -43,7 +43,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             <input type="checkbox" name="share" value="1" />
             <span>
               <strong>Mijn familie mag meekijken</strong>
-              Dan ziet uw familie uw herinneringen en waarschuwingen voor oplichting. Uw brieven en antwoorden ziet niemand. U kunt dit
+              Dan ziet uw familie uw herinneringen en waarschuwingen voor oplichting, en krijgt daar mail over. Uw brieven en antwoorden ziet niemand. U kunt dit
               later altijd uitzetten.
             </span>
           </label>
