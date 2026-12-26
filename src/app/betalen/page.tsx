@@ -134,7 +134,7 @@ export default async function Betalen({
               action="/api/checkout"
               style={{
                 background: "transparent",
-                border: "2px dashed #cfd8e3",
+                border: "2px dashed var(--rule)",
                 boxShadow: "none",
               }}
             >

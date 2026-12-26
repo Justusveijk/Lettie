@@ -225,7 +225,7 @@ export function t(lang: Lang): Messages {
 }
 
 export function eur(cents: number): string {
-  return `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+  return `€${(cents / 100).toFixed(2).replace(".", ",").replace(",00", "")}`;
 }
 
 /** Long readable date, e.g. "vrijdag 15 januari". */

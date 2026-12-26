@@ -41,9 +41,9 @@
   height: min(80vh, 760px);
   border-radius: 28px;
   overflow: hidden;
-  background: #e9e3da;
-  box-shadow: 0 30px 60px -30px rgba(23, 32, 43, 0.5);
-  border: 8px solid #17202b;
+  background: var(--desk);
+  box-shadow: 0 30px 60px -30px rgba(22, 33, 79, 0.45);
+  border: 8px solid var(--ink);
 }
 .bar {
   background: var(--ink);
@@ -71,11 +71,12 @@
 }
 .me {
   align-self: flex-end;
-  background: #d9fdd3;
+  background: var(--soft);
 }
 .them {
   align-self: flex-start;
   background: #fff;
+  border: 1px solid var(--rule);
 }
 .note {
   font-size: 0.8rem;
@@ -94,14 +95,19 @@
   margin-top: 0.6rem;
 }
 .btns button {
-  color: #027eb5;
+  color: var(--ink);
+  background: var(--soft);
+  border-color: var(--soft);
   font-weight: 700;
+}
+.compose button {
+  color: var(--ink);
 }
 .compose {
   display: flex;
   gap: 0.4rem;
   padding: 0.6rem;
-  background: #f0f2f5;
+  background: #fff;
 }
 .compose input {
   flex: 1;
@@ -113,15 +119,23 @@
 }
 @media (max-width: 820px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 1rem;
+  }
+  /* On a phone the chat comes first; the settings are below it. */
+  .phone {
+    order: -1;
+    height: min(82svh, 760px);
   }
 }
 .bar {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
   line-height: 1.2;
 }
 .sub {
+  display: block;
   font-weight: 400;
   font-size: 0.8rem;
   opacity: 0.8;
@@ -129,8 +143,8 @@
 .system {
   align-self: center;
   font-size: 0.8rem;
-  color: #54656f;
-  background: #fff8c5;
+  color: var(--muted);
+  background: var(--soft);
   padding: 0.3rem 0.7rem;
   border-radius: 8px;
   text-align: center;
@@ -149,7 +163,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.7rem;
-  background: #f0f2f5;
+  background: #fff;
   border-top: 1px solid var(--rule);
 }
 .preview img {
@@ -181,7 +195,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #d93025;
+  background: var(--alert);
   flex: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -202,9 +216,9 @@
   white-space: nowrap;
 }
 .compose .primary {
-  background: #00a884;
-  color: #fff;
-  border-color: #00a884;
+  background: var(--marker);
+  color: var(--ink);
+  border-color: var(--marker);
   font-weight: 700;
 }
 
