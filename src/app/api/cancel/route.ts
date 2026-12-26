@@ -13,6 +13,8 @@ export async function POST(request: Request) {
   const user = await store.getUser(token.u);
   const family = user?.familyId ? await store.getFamily(user.familyId) : null;
   if (!family || family.status === "cancelled") return Response.redirect(`${config.baseUrl}/opzeggen?status=none`, 303);
+  // Bought in the iPhone app: only the person themselves can stop that, at Apple.
+  if (family.provider === "apple") return Response.redirect(`${config.baseUrl}/opzeggen?status=apple`, 303);
   await getPaymentProvider(family.currency).cancel(family);
   await mailPlanCancelled(deps, await store.updateFamily(family.id, { status: "cancelled" }));
   return Response.redirect(`${config.baseUrl}/opzeggen?status=done`, 303);

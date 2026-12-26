@@ -68,7 +68,8 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     deps.log?.("security_rate_limited", { gate: "email_code" });
     return { ok: false, reason: "rate" };
   }
-  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const review = config.reviewLogin?.email === email ? config.reviewLogin : null;
+  const code = review?.code ?? String(randomInt(0, 1_000_000)).padStart(6, "0");
   await deps.store.createLoginToken({
     id: newId(),
     secretHash: hashSecret(`${email}:${code}`),
@@ -83,6 +84,10 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     usedAt: null,
     createdAt: t.toISOString(),
   });
+  if (review) {
+    deps.log?.("review_login_requested");
+    return { ok: true, email };
+  }
   const msg = {
     to: email,
     subject: `Uw code voor Lettie: ${code}`,

@@ -16,6 +16,9 @@ interface MailDeps {
   log?: (event: string, data?: Record<string, unknown>) => void;
 }
 
+export const APPLE_REFUND_URL = "https://reportaproblem.apple.com";
+export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
+
 const day = (iso: string) => formatDate(todayIn(new Date(iso)), "nl", { year: true });
 
 /** Sends one mail to the payer, in "u" or "je". A mail that fails never undoes the payment itself. */
@@ -31,6 +34,16 @@ async function toPayer(deps: MailDeps, family: Family, what: string, subject: st
 
 /** What someone agreed to: the law asks that they get this in writing. */
 export function planTerms(family: Family): string {
+  // Bought in the iPhone app: Apple sends the receipt, and stopping or money back goes through Apple.
+  if (family.provider === "apple") {
+    return `Gezinsabonnement op Lettie, voor ${seatsFor(family)} mensen, per ${family.interval === "year" ? "jaar" : "maand"}.
+Betaald via de App Store. De bon krijgt u van Apple.${family.paidUntil ? `\nVolgende afschrijving: ${day(family.paidUntil)}. Dat gaat automatisch.` : ""}
+
+Stoppen kan altijd: open op uw iPhone de app Instellingen, tik bovenaan op uw naam, dan op Abonnementen.
+Geld terug vraagt u bij Apple: ${APPLE_REFUND_URL}
+De voorwaarden: ${config.baseUrl}/voorwaarden
+Vragen? Mail ${config.supportEmail}.`;
+  }
   const year = family.interval === "year";
   const price = eur(planEurCents(family.interval ?? "month", family.extraSeats ?? 0));
   const next = family.paidUntil ? `\nVolgende afschrijving: ${day(family.paidUntil)}, daarna elk${year ? " jaar" : "e maand"}. Dat gaat automatisch.` : "";
@@ -46,13 +59,13 @@ Vragen? Mail ${config.supportEmail}.`;
 export const mailPlanStarted = (deps: MailDeps, family: Family) =>
   toPayer(deps, family, "plan_started", "Uw abonnement op Lettie is actief", `Hallo,\n\nBedankt, uw betaling is binnen. Uw hele gezin kan nu onbeperkt vragen stellen.\n\n${planTerms(family)}\n\nGroet,\nLettie`);
 
-export const mailPackBought = (deps: MailDeps, family: Family, questions: number, amountCents: number) =>
+export const mailPackBought = (deps: MailDeps, family: Family, questions: number, amountCents: number, viaApple = false) =>
   toPayer(
     deps,
     family,
     "pack_bought",
     "Uw losse vragen voor Lettie",
-    `Hallo,\n\nBedankt, uw betaling is binnen: ${questions} losse vragen voor ${eur(amountCents)} (inclusief btw). Dit is één betaling, geen abonnement. De vragen vervallen niet.\n\nBedenkt u zich binnen 14 dagen? Vragen die nog niet gebruikt zijn, betalen wij terug. Dat regelt u in de app, onder Abonnement: ${config.baseUrl}/app/abonnement\nDe voorwaarden: ${config.baseUrl}/voorwaarden\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+    `Hallo,\n\nBedankt, uw betaling is binnen: ${questions} losse vragen voor ${eur(amountCents)} (inclusief btw). Dit is één betaling, geen abonnement. De vragen vervallen niet.\n\n${viaApple ? `Geld terug vraagt u bij Apple: ${APPLE_REFUND_URL}` : `Bedenkt u zich binnen 14 dagen? Vragen die nog niet gebruikt zijn, betalen wij terug. Dat regelt u in de app, onder Abonnement: ${config.baseUrl}/app/abonnement`}\nDe voorwaarden: ${config.baseUrl}/voorwaarden\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
   );
 
 export const mailPlanCancelled = (deps: MailDeps, family: Family) =>

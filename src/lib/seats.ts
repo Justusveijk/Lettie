@@ -47,7 +47,8 @@ export async function changeExtraSeats(
 ): Promise<SeatResult> {
   const family = user.familyId ? await deps.store.getFamily(user.familyId) : null;
   if (!family || family.status !== "active" || !isPaying(family)) return { ok: false, reason: "not_active" };
-  if (!isPayer(family, user)) return { ok: false, reason: "not_payer" };
+  // The App Store sells the plan for four only.
+  if (!isPayer(family, user) || family.provider === "apple") return { ok: false, reason: "not_payer" };
   const next = (family.extraSeats ?? 0) + delta;
   if (next > maxExtraSeats() || next < 0) return { ok: false, reason: "max" };
   if (delta < 0 && (await seatsTaken(deps.store, family)) > config.familySeats + next) return { ok: false, reason: "in_use" };

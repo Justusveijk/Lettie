@@ -5,6 +5,7 @@ import { LettieLogo } from "@/components/logo";
 import { LettieSplash } from "@/components/logo-fold";
 import { currentUser } from "@/lib/web/session";
 import { BottomNav, TopLinks } from "./_components/nav";
+import { PendingPurchases } from "./_components/pending-purchases";
 import { RegisterServiceWorker } from "./_components/sw";
 import "./app.css";
 
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {user && <BottomNav />}
       <LettieSplash />
       <RegisterServiceWorker />
+      {user && <PendingPurchases />}
     </div>
   );
 }

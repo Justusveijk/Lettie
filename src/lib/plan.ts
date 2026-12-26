@@ -48,8 +48,10 @@ type Who = Pick<User, "id" | "phone" | "familyId"> & { email?: string | null };
  * Does this family have the plan right now? Active: yes. After a failed payment: for the grace
  * period only. Cancelled: until the end of what was paid for.
  */
-export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil"> | null | undefined, now = new Date()): boolean {
+export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider"> | null | undefined, now = new Date()): boolean {
   if (!family) return false;
+  // Apple tells us when a plan ends. If that message ever gets lost, the plan still stops by itself.
+  if (family.status === "active" && family.provider === "apple" && family.paidUntil) return now.getTime() <= graceEnds(family.paidUntil).getTime();
   if (family.status === "active") return true;
   if (family.status === "past_due") return !!family.pastDueSince && now.getTime() <= graceEnds(family.pastDueSince).getTime();
   if (family.status === "cancelled") return !!family.paidUntil && now.getTime() <= new Date(family.paidUntil).getTime();
@@ -61,7 +63,7 @@ export function graceEnds(pastDueSince: string): Date {
 }
 
 /** A cancelled plan whose paid time is over: people in it start fresh. */
-export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil">, now = new Date()): boolean {
+export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider">, now = new Date()): boolean {
   return family.status === "cancelled" && !isPaying(family, now);
 }
 

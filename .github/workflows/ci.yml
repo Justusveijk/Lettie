@@ -20,6 +20,22 @@ jobs:
       - run: npm run eval -- --mock
       - run: npm run build
 
+  iphone-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo export -p ios
+
   # The real launch gate. Runs only when the ANTHROPIC_API_KEY repository secret is set,
   # and only on changes to the prompt, the analyzer or the eval set.
   eval:

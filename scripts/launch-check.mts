@@ -15,7 +15,7 @@ const results: [string, boolean, string?][] = [];
 const check = (name: string, ok: boolean, detail?: string) => results.push([name, ok, detail]);
 
 const health = (await (await fetch(`${base}/api/health`)).json()) as { services: Record<string, boolean>; freeChecks: number; mollieMode: string | null };
-for (const [k, v] of Object.entries(health.services)) check(`service: ${k}`, v || k === "stripe" || k === "voice" || (web && k === "whatsapp"), v ? "live" : "missing");
+for (const [k, v] of Object.entries(health.services)) check(`service: ${k}`, v || k === "stripe" || k === "voice" || k === "apple" || (web && k === "whatsapp"), v ? "live" : "missing");
 check("Mollie takes real money", health.mollieMode === "live", String(health.mollieMode));
 check("free checks setting", [3, 5].includes(health.freeChecks), String(health.freeChecks));
 

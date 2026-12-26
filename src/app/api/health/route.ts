@@ -13,7 +13,7 @@ export async function GET() {
     services,
     mollieMode: mollieMode(),
     // The web app can go live without WhatsApp.
-    readyForWebLaunch: mollieMode() === "live" && Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice" || k === "whatsapp"),
-    readyForLaunch: mollieMode() === "live" && Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice"),
+    readyForWebLaunch: mollieMode() === "live" && Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice" || k === "whatsapp" || k === "apple"),
+    readyForLaunch: mollieMode() === "live" && Object.entries(services).every(([k, v]) => v || k === "stripe" || k === "voice" || k === "apple"),
   });
 }

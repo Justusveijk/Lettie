@@ -1,5 +1,9 @@
 import { addressed } from "@/components/addressed";
 import { AddressChoice } from "../_components/address-choice";
+import { APPLE_SUBSCRIPTIONS_URL } from "@/lib/mails";
+import { inIphoneApp } from "@/lib/web/native";
+import { getWebDeps } from "@/lib/web/deps";
+import { isPayer } from "@/lib/seats";
 import { requireUser } from "@/lib/web/session";
 import { site } from "@/lib/site";
 import { deleteAccountAction, logoutAction, settingsAction } from "../actions";
@@ -9,6 +13,9 @@ export const metadata = { title: "Instellingen" };
 export default async function Settings({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; wis?: string }> }) {
   const user = await requireUser();
   const { opgeslagen, wis } = await searchParams;
+  const iphone = await inIphoneApp();
+  const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
+  const paysApple = family?.provider === "apple" && family.status !== "cancelled" && isPayer(family, user);
 
   return addressed(
     user.addressForm,
@@ -60,6 +67,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </button>
       </form>
 
+      {!iphone && (
+        <>
       <h2 id="beginscherm">Lettie op uw beginscherm</h2>
       <div className="lcard">
         <p>
@@ -71,6 +80,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           installeren’.
         </p>
       </div>
+        </>
+      )}
 
       <h2>Uitloggen</h2>
       <form action={logoutAction}>
@@ -82,8 +93,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <h2 id="wissen">Alles wissen</h2>
       <form action={deleteAccountAction} className="lcard">
         <p>
-          Hiermee wist u uw account, alles wat u vroeg en uw herinneringen. Dit kan niet ongedaan worden. Betaalt u het
-          gezinsabonnement? Zeg dat dan eerst op.
+          Hiermee wist u uw account, alles wat u vroeg en uw herinneringen. Dit kan niet ongedaan worden. {paysApple ? (
+            <>
+              <strong>Uw abonnement loopt via Apple en stopt hiermee niet.</strong>{" "}
+              <a href={APPLE_SUBSCRIPTIONS_URL}>Stop het eerst bij Apple</a>.
+            </>
+          ) : (
+            "Betaalt u het gezinsabonnement? Zeg dat dan eerst op."
+          )}
         </p>
         {wis && <p className="error">Typ WIS ALLES om te bevestigen.</p>}
         <div className="field">

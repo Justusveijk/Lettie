@@ -4,6 +4,8 @@ Pilot launch: **Monday 11 January 2027**, Netherlands. Closed beta 5–8 January
 
 **Who does what.** Justus does everything that needs his ID, KvK, money or signature. Claude does the code, config and checks, but pushes, deploys, submits and sends nothing without Justus's OK.
 
+The iPhone app comes before the public launch (decided 26 December): see [APP-STORE.md](APP-STORE.md).
+
 ## Status today (14 December)
 
 Built and tested locally, no accounts used:

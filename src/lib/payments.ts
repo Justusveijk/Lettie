@@ -36,6 +36,8 @@ export type PaymentEvent =
       interval?: BillingInterval;
       extraSeats?: number;
       paidAt?: string;
+      /** The exact end of what was paid for, when the provider says so (Apple). */
+      paidUntil?: string;
     }
   | { type: "past_due"; familyId?: string; customerId?: string; subscriptionId?: string }
   | { type: "cancelled"; familyId?: string; customerId?: string; subscriptionId?: string }

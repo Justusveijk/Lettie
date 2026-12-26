@@ -29,7 +29,8 @@ const WITHDRAW_MS = 15 * DAY;
  */
 export async function mayWithdraw(deps: Pick<Deps, "now">, provider: PaymentProvider, family: Family, user: Pick<User, "email">): Promise<boolean> {
   const now = deps.now?.() ?? new Date();
-  if (!isPayer(family, user) || !isPaying(family, now)) return false;
+  // Bought in the iPhone app: the money is at Apple, so Apple pays it back.
+  if (family.provider === "apple" || !isPayer(family, user) || !isPaying(family, now)) return false;
   const start = await provider.contractStart(family);
   return !!start && now.getTime() - start.getTime() < WITHDRAW_MS;
 }

@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/web/session";
 import { deleteReminderAction, toggleReminderAction } from "../actions";
 import { whenText } from "../_components/format";
 import { FeatureUpsell } from "../_components/upgrade";
+import { ReminderSync } from "../_components/reminder-sync";
 import { AddReminder } from "./add-reminder";
 
 export const metadata = { title: "Herinneringen" };
@@ -22,6 +23,7 @@ export default async function Reminders() {
     user.addressForm,
     <>
       <h1>Herinneringen</h1>
+      <ReminderSync user={user} />
       <p className="lapp-lede">
         {user.email && !user.remindersOff
           ? `Lettie mailt u ${config.reminderDaysBefore} dagen van tevoren, om ${config.reminderHour} uur.`

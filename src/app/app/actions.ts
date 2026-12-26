@@ -187,6 +187,18 @@ export async function seatsAction(form: FormData) {
   redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
 }
 
+/**
+ * Before buying in the iPhone app: which family pays. Null when `newPlan` and the family already has the
+ * plan, so nobody buys it twice. A family whose Apple plan ended is used again, with everyone in it.
+ */
+export async function appleAccountAction(newPlan: boolean): Promise<string | null> {
+  const user = await requireUser();
+  const deps = getWebDeps();
+  const current = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  const family = current?.provider === "apple" ? current : (await ensureFamily(deps, user)).family;
+  return newPlan && isPaying(family) && family.status !== "cancelled" ? null : family.id;
+}
+
 /** After the bank: has the payment come in? Asks the payment service itself, at most 60 times an hour per person. */
 export async function checkPaymentAction(kind: "plan" | "pack"): Promise<boolean> {
   const user = await requireUser();
