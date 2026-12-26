@@ -47,7 +47,7 @@ export default async function Betalen({
             className="card"
             method="post"
             action="/api/checkout"
-            style={{ border: "3px solid #1f3a5f" }}
+            style={{ border: "3px solid #16214f" }}
           >
             <input type="hidden" name="currency" value="EUR" />
             {t && <input type="hidden" name="t" value={t} />}
@@ -55,7 +55,7 @@ export default async function Betalen({
               <p>
                 <span
                   style={{
-                    background: "#ffe45c",
+                    background: "#e4ff3a",
                     borderRadius: 999,
                     padding: "0.2rem 0.7rem",
                     fontWeight: 800,

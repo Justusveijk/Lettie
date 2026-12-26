@@ -31,11 +31,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
           moet, staat onder <Link href="/app/instellingen#beginscherm">Instellingen</Link>.
         </p>
       )}
-      <h1>
+      <p className="home-hello">
         {greeting()}
         {user.name ? `, ${user.name}` : ""}
+      </p>
+      <h1 className="home-title">
+        Twijfelt u? Laat het Lettie <mark>even zien.</mark>
       </h1>
-      <p className="lapp-lede">Waar kan Lettie u mee helpen?</p>
+      <p className="lapp-lede">Een brief, een vreemd bericht of een webshop? Lettie kijkt mee en zegt rustig wat u kunt doen.</p>
 
       {blocked && <OutOfFreeCard plan={plan} />}
       {/* Help after a scam is always free, so the composer stays, also when the free questions are used. */}
@@ -49,6 +52,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
               : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
         </p>
       )}
+
+      <div className="help-after">
+        <strong>Al geld overgemaakt?</strong>
+        <span>Bel direct uw bank. Vertel Lettie daarna wat er gebeurde, dan helpt ze u met melden. Dat is altijd gratis.</span>
+      </div>
 
       {upcoming.length > 0 && (
         <>

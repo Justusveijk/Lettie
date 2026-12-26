@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Vraag Lettie", description: "Snap uw post. Herken oplichting. Via WhatsApp.", locale: "nl_NL" },
 };
 
-export const viewport: Viewport = { themeColor: "#1F3A5F" };
+export const viewport: Viewport = { themeColor: "#16214F" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

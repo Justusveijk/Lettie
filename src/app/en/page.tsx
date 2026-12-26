@@ -15,7 +15,9 @@ export default function English() {
         <section className="hero">
           <div className="wrap">
             <div>
-              <h1>Confusing letter? Ask Lettie.</h1>
+              <h1>
+                Not sure about a letter or message? Let Lettie <mark>take a look.</mark>
+              </h1>
               <p className="lede">
                 Lettie explains official letters in plain English: what it is, what to do, and by when. Send a strange text or
                 email and she points out the scam signs.

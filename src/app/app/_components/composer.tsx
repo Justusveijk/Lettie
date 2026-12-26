@@ -393,7 +393,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
         </p>
       )}
 
-      <button type="button" className="lbtn wide" onClick={send} disabled={!!busy || recording} style={{ marginTop: "0.5rem" }}>
+      <button type="button" className="lbtn wide dark" onClick={send} disabled={!!busy || recording} style={{ marginTop: "0.5rem" }}>
         <IconSend />
         Vraag het Lettie
       </button>

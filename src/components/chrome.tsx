@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { site } from "@/lib/site";
+import { LettieLogo } from "./logo";
 
 export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
   const nl = lang === "nl";
@@ -7,8 +8,7 @@ export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
     <header className="top">
       <div className="wrap">
         <Link href={nl ? "/" : "/en"} className="logo">
-          {nl ? "Vraag " : "Ask "}
-          <span>Lettie</span>
+          <LettieLogo pre={nl ? "Vraag " : "Ask "} />
         </Link>
         <nav aria-label={nl ? "Hoofdmenu" : "Main menu"}>
           {nl ? (

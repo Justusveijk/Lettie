@@ -4,15 +4,23 @@
   which is exactly what Lettie does. Everything else stays quiet.
 */
 :root {
-  --ink: #1f3a5f; /* the blue-black of official letterheads */
-  --text: #17202b;
-  --muted: #4d5a6a;
+  /* 2026-12 brand refresh: deep navy ink, warm paper, one lime highlighter. */
+  --ink: #16214f; /* deep navy: headings, logo, dark panels */
+  --text: #121a3a;
+  --muted: #4a5373;
   --paper: #ffffff;
-  --desk: #eef2f6; /* cool grey-blue, like an envelope's inside print */
-  --rule: #cfd8e3;
-  --marker: #ffe45c; /* highlighter */
-  --go: #1d6b4b; /* deep green: the action colour, close to "send" without copying WhatsApp */
-  --go-hover: #155238;
+  --desk: #f8f7f2; /* warm off-white page */
+  --rule: #dadeea;
+  --marker: #e4ff3a; /* lime highlighter: the brand's one bold move */
+  --marker-hover: #d3f01c;
+  --soft: #dee4f5; /* pale blue: second choice buttons, user bubbles */
+  --soft-hover: #ccd5ee;
+  --peach: #fde4d6; /* calm "already happened" help */
+  --salmon: #ffb49c; /* numbers on navy */
+  --navy-2: #2a3662; /* cards on a navy panel */
+  --go: var(--ink); /* main action colour when lime can't be used (on lime or busy screens) */
+  --go-hover: #0c1538;
+  --safe: #1d6b4b;
   --alert: #b3261e;
 
   --step--1: 1rem;
@@ -66,6 +74,7 @@ h3 {
 h1 {
   font-size: var(--step-4);
   font-weight: 800;
+  letter-spacing: -0.025em;
 }
 h2 {
   font-size: var(--step-3);
@@ -101,8 +110,86 @@ p {
   color: var(--ink);
   text-decoration: none;
 }
-.logo span {
-  background: linear-gradient(transparent 55%, var(--marker) 55%);
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  letter-spacing: -0.02em;
+}
+.logo-pre {
+  font-weight: 700;
+}
+
+/* ---------- stat cards (sister's brand sheet: big number, one highlighted line, always a source) ---------- */
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+.figure {
+  border-radius: 28px;
+  padding: 2.25rem 2rem 2rem;
+  background: var(--paper);
+  color: var(--text);
+}
+.figure .big {
+  display: block;
+  font-size: clamp(3.5rem, 11vw, 5.5rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin-bottom: 1.25rem;
+}
+.figure .line {
+  font-size: var(--step-1);
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text);
+  max-width: 18em;
+}
+.figure .src {
+  font-size: 1rem;
+  color: var(--muted);
+  margin: 1.25rem 0 0;
+}
+.figure.navy {
+  background: var(--ink);
+  color: #fff;
+}
+.figure.navy .big {
+  color: var(--marker);
+}
+.figure.navy .line {
+  color: #fff;
+  font-weight: 400;
+}
+.figure.navy .src {
+  color: #c7cde4;
+}
+.figure .inner {
+  background: var(--navy-2);
+  border-radius: 20px;
+  padding: 1.25rem 1.5rem;
+  margin-top: 1.5rem;
+}
+.figure .inner strong {
+  display: block;
+  font-size: 2.6rem;
+  line-height: 1.1;
+  color: var(--salmon);
+}
+.people {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.6rem 0.9rem;
+  max-width: 19rem;
+  margin-bottom: 1.75rem;
+}
+.people svg {
+  width: 100%;
+  height: auto;
 }
 .top nav a {
   font-size: var(--step--1);
@@ -116,25 +203,31 @@ p {
   gap: 0.6rem;
   min-height: 3.5rem;
   padding: 0.85rem 1.6rem;
-  border-radius: 999px;
+  border-radius: 18px;
   border: 0;
-  background: var(--go);
-  color: #fff;
+  background: var(--marker);
+  color: var(--ink);
   font: inherit;
-  font-weight: 700;
+  font-weight: 800;
   text-decoration: none;
   cursor: pointer;
 }
 .btn:hover {
-  background: var(--go-hover);
+  background: var(--marker-hover);
 }
 .btn.secondary {
-  background: transparent;
+  background: var(--soft);
   color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .btn.secondary:hover {
-  background: var(--paper);
+  background: var(--soft-hover);
+}
+.btn.dark {
+  background: var(--ink);
+  color: #fff;
+}
+.btn.dark:hover {
+  background: var(--go-hover);
 }
 
 /* ---------- hero ---------- */
@@ -188,23 +281,30 @@ p {
 .letter p {
   margin: 0 0 0.6rem;
 }
-mark {
-  background: linear-gradient(100deg, transparent 0.5%, var(--marker) 2%, var(--marker) 97%, transparent 99%);
-  color: inherit;
-  padding: 0 0.15em;
+/* Flat highlighter block, as in the brand sheet. Wraps cleanly over two lines. */
+mark,
+.hl {
+  background: var(--marker);
+  color: var(--ink);
+  padding: 0 0.18em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .bubble {
   position: relative;
   margin: -1.5rem 0 0 auto;
   width: min(92%, 25rem);
-  background: #e7f6ec;
+  background: var(--paper);
+  border: 2px solid var(--ink);
   border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);
   padding: 1.1rem 1.25rem;
   font-size: 1.05rem;
   box-shadow: 0 14px 30px -20px rgba(23, 32, 43, 0.5);
 }
 .bubble strong {
-  color: var(--go);
+  color: var(--ink);
+  background: var(--marker);
+  padding: 0 0.12em;
 }
 .bubble .who {
   display: block;
@@ -240,7 +340,7 @@ mark {
   margin-top: 2rem;
 }
 .uses h3 {
-  border-top: 4px solid var(--ink);
+  border-top: 6px solid var(--marker);
   padding-top: 0.9rem;
 }
 .uses p {
@@ -270,8 +370,8 @@ mark {
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: var(--ink);
-  color: #fff;
+  background: var(--marker);
+  color: var(--ink);
   font-weight: 800;
 }
 
@@ -303,7 +403,7 @@ mark {
 }
 
 .trust {
-  border-left: 6px solid var(--marker);
+  border-left: 8px solid var(--marker);
   padding: 0.25rem 0 0.25rem 1.25rem;
 }
 
@@ -351,7 +451,7 @@ footer a {
   margin-bottom: 0.4rem;
 }
 .notice {
-  background: #fff7cc;
+  background: #f4ffc2;
   border-radius: var(--radius-sm);
   padding: 0.9rem 1.1rem;
   font-size: var(--step--1);
@@ -413,6 +513,9 @@ input[type="email"]:focus {
   .split {
     grid-template-columns: 1fr;
     gap: 2.5rem;
+  }
+  .figures {
+    grid-template-columns: 1fr;
   }
   .uses {
     grid-template-columns: 1fr;

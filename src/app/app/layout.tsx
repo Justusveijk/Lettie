@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LettieLogo } from "@/components/logo";
 import { currentUser } from "@/lib/web/session";
 import { BottomNav, TopLinks } from "./_components/nav";
 import { RegisterServiceWorker } from "./_components/sw";
@@ -19,8 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="lapp-top">
         <div className="in">
           <Link href="/app" className="lapp-logo">
-            <span className="lapp-logo-pre">Vraag </span>
-            <span>Lettie</span>
+            <LettieLogo size={36} />
           </Link>
           {user && <TopLinks />}
         </div>
