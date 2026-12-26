@@ -3,6 +3,7 @@
  * environment variable, so nothing here needs a code change before launch.
  */
 
+const WHATSAPP_PLACEHOLDER = "31600000000";
 const DEV_SECRET = "dev-only-secret-change-me";
 
 function num(name: string, fallback: number): number {
@@ -35,7 +36,14 @@ export const config = {
   },
   /** The WhatsApp number people message, digits only (e.g. 31612345678). */
   get whatsappNumber() {
-    return str("NEXT_PUBLIC_WHATSAPP_NUMBER", "31600000000");
+    return str("NEXT_PUBLIC_WHATSAPP_NUMBER", WHATSAPP_PLACEHOLDER);
+  },
+  /**
+   * False until the real Lettie number is filled in. The web app goes live before WhatsApp, so
+   * until then every button and link goes to the app instead of to a number nobody answers.
+   */
+  get whatsappReady() {
+    return this.whatsappNumber !== WHATSAPP_PLACEHOLDER;
   },
   /**
    * Country calling codes that may use WhatsApp. WhatsApp's Business Solution Terms allow

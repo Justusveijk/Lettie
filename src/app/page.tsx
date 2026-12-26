@@ -20,7 +20,7 @@ export default function Home() {
                 wat u moet doen en wanneer. En ze zegt het eerlijk als iets op oplichting lijkt.
               </p>
               <div className="actions">
-                <a className="btn" href={site.waLink}>
+                <a className="btn" href={site.startHref}>
                   Stuur Lettie een bericht
                 </a>
                 <Link className="btn secondary" href="/betalen">
@@ -204,7 +204,7 @@ export default function Home() {
                 <li>Tot 6 telefoonnummers in één gezin</li>
                 <li>Betalen met iDEAL, daarna automatische incasso</li>
               </ul>
-              <a className="btn" href={site.waLink}>
+              <a className="btn" href={site.startHref}>
                 Probeer het gratis
               </a>
             </div>
