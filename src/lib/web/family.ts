@@ -1,6 +1,7 @@
 import { config } from "../config";
 import { hasEnded } from "../plan";
 import { seatsFor } from "../seats";
+import { maySignInFor } from "./accounts";
 import type { Check, Family, Reminder, User } from "../types";
 import type { WebDeps } from "./deps";
 
@@ -14,7 +15,7 @@ export interface MemberView {
   isMe: boolean;
   viaWhatsApp: boolean;
   managedByFamily: boolean;
-  /** Family may make a new sign-in link for this member. */
+  /** I may make a new sign-in link for this member. */
   canRelink: boolean;
   sharing: boolean;
   reminders: Reminder[];
@@ -52,7 +53,7 @@ export async function familyOverview(deps: WebDeps, me: User): Promise<{ family:
       isMe,
       viaWhatsApp: !!u.phone,
       managedByFamily: !!u.managedByFamily,
-      canRelink: !!u.managedByFamily && u.allowFamilyLink !== false,
+      canRelink: maySignInFor(me, u),
       sharing: !!u.shareWithFamily,
       reminders,
       warnings: warnings.slice(0, 5),

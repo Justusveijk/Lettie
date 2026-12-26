@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const event =
     url.searchParams.get("kind") === "pack"
       ? { type: "credits" as const, familyId, paymentId: `mock_pay_${crypto.randomUUID()}`, questions: config.packQuestions, amountCents: config.packEurCents }
-      : { type: "activated" as const, familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}`, interval: url.searchParams.get("interval") === "year" ? ("year" as const) : ("month" as const), extraSeats: clampExtra(url.searchParams.get("extra")) };
+      : { type: "activated" as const, familyId, customerId: `mock_cus_${familyId}`, subscriptionId: `mock_sub_${familyId}`, interval: url.searchParams.get("interval") === "year" ? ("year" as const) : ("month" as const), extraSeats: clampExtra(url.searchParams.get("extra")), payerEmail: url.searchParams.get("payer") ?? undefined };
   // Use the simulator's WhatsApp so the "payment done" message shows up in the simulator chat.
   const sim = getSimulator();
   await applyPaymentEvent({ ...getDeps(), wa: sim.wa }, event, "mock");

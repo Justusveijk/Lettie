@@ -99,7 +99,7 @@ export default async function Betalen({
             </p>
             {fout && (
               <p className="notice" role="alert">
-                Betalen lukt nu even niet. Probeer het later nog eens.
+                {fout === "actief" ? "Uw gezin heeft al een abonnement. U hoeft niets te betalen." : "Betalen lukt nu even niet. Probeer het later nog eens."}
               </p>
             )}
             <label htmlFor="email">

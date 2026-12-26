@@ -153,6 +153,14 @@ export const config = {
   get simulatorEnabled() {
     return process.env.LETTIE_SIMULATOR === "true" || process.env.NODE_ENV !== "production";
   },
+  /**
+   * May the sign-in page show the code instead of mailing it? Handy in a demo, but next to the real
+   * database anyone could then sign in as anyone, so never there, whatever the settings say.
+   */
+  get codeOnScreen() {
+    if (process.env.NODE_ENV === "production" && process.env.SUPABASE_URL) return false;
+    return this.simulatorEnabled;
+  },
   /** Kill switch: when true, Lettie answers every message with a short "back soon" note. */
   get paused() {
     return process.env.LETTIE_PAUSED === "true";
