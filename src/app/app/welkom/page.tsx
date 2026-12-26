@@ -32,6 +32,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
       <div className="lcard">
         <p>
           Maak een foto van een brief of vreemd bericht. Lettie zegt in gewone taal wat u moet doen. Foto’s bewaren we niet.
+          De AI die uw bericht leest, kan in de Verenigde Staten staan.
         </p>
         <form action={acceptInviteAction}>
           <input type="hidden" name="t" value={t} />
