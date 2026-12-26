@@ -94,6 +94,16 @@ describe("buying the plan in the iPhone app", () => {
     expect(await f.family()).toMatchObject({ status: "active", provider: "apple" });
   });
 
+  it("a message from Apple alone never replaces a plan that runs through the bank", async () => {
+    const f = await start();
+    await f.store.updateFamily(f.kim.familyId!, { provider: "mollie", status: "active", providerCustomerId: "cst_1" });
+    await f.apple("SUBSCRIBED", f.tx());
+    expect(f.bank.cancelled).toEqual([]);
+    expect(await f.family()).toMatchObject({ status: "active", provider: "mollie" });
+    await f.claim(f.kim, f.tx());
+    expect(await f.family()).toMatchObject({ status: "active", provider: "apple" });
+  });
+
   it("gives the plan to a new account after the old one was wiped", async () => {
     const f = await start();
     const again = await f.person("again");
@@ -218,5 +228,11 @@ describe("the sign-in for Apple's reviewers", () => {
     await requestEmailCode(web, "someone@example.nl");
     expect(f.email.outbox).toHaveLength(1);
     expect((await verifyEmailCode(web, "someone@example.nl", "314159")).ok).toBe(false);
+    // Once real people share the reviewer's family, the fixed code stops working.
+    const account = (await f.store.getUserByEmail("review@numinalabs.app"))!;
+    await f.store.updateUser(account.id, { familyId: f.kim.familyId });
+    await requestEmailCode(web, "review@numinalabs.app");
+    expect(f.email.outbox).toHaveLength(2);
+    expect((await verifyEmailCode(web, "review@numinalabs.app", "314159")).ok).toBe(false);
   });
 });

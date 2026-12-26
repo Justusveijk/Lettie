@@ -27,7 +27,12 @@ export function planReminders(items: Reminder[]): Promise<void> {
     const coming = items.filter((r) => new Date(r.at).getTime() > Date.now());
     if (!coming.length) return;
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Herinneringen', importance: Notifications.AndroidImportance.HIGH });
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Herinneringen',
+        importance: Notifications.AndroidImportance.HIGH,
+        // On a locked phone only that there is a reminder: it can be about a debt or a hospital. (An iPhone hides it by itself.)
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      });
     }
     // Asked only now, when there is something to remind of. "No" is fine: Lettie also sends a mail.
     if (!(await Notifications.requestPermissionsAsync()).granted) return;

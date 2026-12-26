@@ -3,7 +3,7 @@ import { config } from "./config";
 import { applyPaymentEvent, type Deps } from "./engine";
 import type { GooglePlay, GoogleProduct, GoogleSubscription } from "./google-play";
 import type { PaymentProvider } from "./payments";
-import { hasEnded } from "./plan";
+import { hasEnded, runsElsewhere } from "./plan";
 import type { Family, User } from "./types";
 
 /**
@@ -118,6 +118,8 @@ export async function claimGooglePurchase(deps: Deps, play: GooglePlay, web: Pay
     if (owner && owner.id !== mine.id && !hasEnded(owner, now)) return { ok: false, reason: "other_account" };
   }
   const known = mine.provider === "google" && mine.providerSubscriptionId === token;
+  // The last payment failed, so there is nothing yet to start a plan with.
+  if (!known && s.state === "IN_GRACE_PERIOD") return { ok: false, reason: "waiting" };
   // Whoever starts the plan on their phone is the payer from now on.
   if (!known && user.email && user.email !== mine.payerEmail) await deps.store.updateFamily(mine.id, { payerEmail: user.email });
   await sync(deps, play, web, token, s, known ? mine : { ...mine, payerEmail: user.email ?? mine.payerEmail });
@@ -162,6 +164,10 @@ export async function handleGoogleMessage(deps: Deps, play: GooglePlay, web: Pay
   const family = linked && !hasEnded(linked, now) ? linked : ((await familyOf(deps, s.account)) ?? linked);
   if (!family) {
     deps.log?.("payment_family_not_found", { type: s.state });
+    return;
+  }
+  if (runsElsewhere(family, "google", now)) {
+    deps.log?.("store_purchase_waits_for_phone", { store: "google" });
     return;
   }
   await sync(deps, play, web, token, s, family);

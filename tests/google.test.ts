@@ -95,6 +95,19 @@ describe("buying the plan in the Android app", () => {
     expect(bank.cancelled).toEqual([kim.familyId]);
   });
 
+  it("an unpaid purchase or a message alone never touches a plan that runs through the bank", async () => {
+    const { store, claim, sub, kim, bank, changed, family } = await start();
+    await store.updateFamily(kim.familyId!, { status: "active", provider: "mollie", payerEmail: "son@example.nl", providerCustomerId: "cst_1" });
+    sub({ state: "IN_GRACE_PERIOD" });
+    expect(await claim()).toMatchObject({ reason: "waiting" });
+    sub();
+    await changed();
+    expect(bank.cancelled).toEqual([]);
+    expect(await family()).toMatchObject({ status: "active", provider: "mollie", payerEmail: "son@example.nl" });
+    await claim();
+    expect(await family()).toMatchObject({ provider: "google", payerEmail: "kim@example.nl" });
+  });
+
   it("renews; cancelling keeps what was paid for; a refund stops it", async () => {
     const { claim, sub, changed, family } = await start();
     sub();

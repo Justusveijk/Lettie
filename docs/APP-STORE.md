@@ -47,7 +47,7 @@ For a simulator: `npx expo run:ios`. `EXPO_PUBLIC_LETTIE_URL=http://localhost:30
 
 ## Review sign-in
 
-Reviewers cannot read a mailbox, so `LETTIE_REVIEW_EMAIL` signs in with the fixed `LETTIE_REVIEW_CODE` and gets no mail. Use an address nobody else has. Normal attempt limits apply. Remove both settings when no review is running.
+Reviewers cannot read a mailbox, so `LETTIE_REVIEW_EMAIL` signs in with the fixed `LETTIE_REVIEW_CODE` and gets no mail. Use an address made only for this, never one of Justus or of a family. The code stops working as soon as that account shares a family with someone. Normal attempt limits apply. Remove both settings when no review is running.
 
 ## How App Store payments work
 

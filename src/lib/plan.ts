@@ -63,6 +63,14 @@ export function graceEnds(pastDueSince: string): Date {
   return new Date(new Date(pastDueSince).getTime() + config.graceDays * 24 * 3600 * 1000);
 }
 
+/**
+ * Is this family's plan running through another way of paying? A message from a store may not replace
+ * it: the buyer may have left the family since. Only the phone of a signed-in member may (the claim).
+ */
+export function runsElsewhere(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider">, store: "apple" | "google", now = new Date()): boolean {
+  return !!family.provider && family.provider !== store && family.status !== "cancelled" && isPaying(family, now);
+}
+
 /** A cancelled plan whose paid time is over: people in it start fresh. */
 export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider">, now = new Date()): boolean {
   return family.status === "cancelled" && !isPaying(family, now);

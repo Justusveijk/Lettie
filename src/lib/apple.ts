@@ -4,7 +4,7 @@ import { APPLE_ROOT_CA_G3 } from "./apple-root";
 import { config } from "./config";
 import { applyPaymentEvent, type Deps } from "./engine";
 import type { PaymentEvent, PaymentProvider } from "./payments";
-import { hasEnded } from "./plan";
+import { hasEnded, runsElsewhere } from "./plan";
 import type { BillingInterval, Family, User } from "./types";
 
 /**
@@ -192,6 +192,10 @@ export async function handleAppleNotification(deps: Deps, verifier: AppleVerifie
     // A late repeat about a period that is already over starts nothing.
     if (!t.expiresDate || t.expiresDate <= now.getTime()) return;
     if ((await deps.store.peekLimit(revokedKey(t))) > 0) return;
+    if (runsElsewhere(family, "apple", now)) {
+      deps.log?.("store_purchase_waits_for_phone", { store: "apple" });
+      return;
+    }
     await apply(deps, web, t, family);
     return;
   }

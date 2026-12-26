@@ -68,7 +68,15 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     deps.log?.("security_rate_limited", { gate: "email_code" });
     return { ok: false, reason: "rate" };
   }
-  const review = config.reviewLogin?.email === email ? config.reviewLogin : null;
+  let review = config.reviewLogin?.email === email ? config.reviewLogin : null;
+  if (review) {
+    // The code never changes, so it must never open an account that shares a family with real people.
+    const account = await deps.store.getUserByEmail(email);
+    if (account?.familyId && (await deps.store.countFamilyMembers(account.familyId)) > 1) {
+      deps.log?.("security_review_login_refused");
+      review = null;
+    }
+  }
   const code = review?.code ?? String(randomInt(0, 1_000_000)).padStart(6, "0");
   await deps.store.createLoginToken({
     id: newId(),
