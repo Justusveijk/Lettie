@@ -11,7 +11,7 @@ import type { ScamVerdict } from "./types";
 
 const nl = {
   welcome: (free: number) =>
-    `Hallo, ik ben Lettie, een computerhulp met AI (kunstmatige intelligentie). Ik ben dus geen mens.\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen. Ik kan me vergissen: twijfelt u, bel dan zelf het bedrijf of de instantie.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden, bewaar geen foto's en uw gegevens blijven in Europa. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
+    `Hallo, ik ben Lettie, een computerhulp met AI (kunstmatige intelligentie). Ik ben dus geen mens.\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen. Ik kan me vergissen: twijfelt u, bel dan zelf het bedrijf of de instantie.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden en bewaar geen foto's. Wat ik wel bewaar, staat in Europa. De AI die uw bericht leest, kan in de Verenigde Staten staan. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
   consentYes: "Ja, graag",
   consentNo: "Nee, dank u",
   consentThanks: "Fijn! Stuur maar een foto van de brief of het bericht. Het werkt het best met de hele pagina in beeld, bij goed licht.",
@@ -125,7 +125,7 @@ type Messages = typeof nl;
 
 const en: Messages = {
   welcome: (free) =>
-    `Hi, I'm Lettie, a computer helper that uses AI (artificial intelligence). So I'm not a person.\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do. I can make mistakes: if in doubt, call the company yourself.\n\nYour mail stays yours: I only read it to answer you, I don't keep photos and your data stays in Europe. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
+    `Hi, I'm Lettie, a computer helper that uses AI (artificial intelligence). So I'm not a person.\n\nGot a letter you don't understand, or a message that doesn't feel right? Send me a photo, a screenshot or a voice note. I'll tell you in plain words what it is and what to do. I can make mistakes: if in doubt, call the company yourself.\n\nYour mail stays yours: I only read it to answer you and I don't keep photos. What I do keep is stored in Europe. The AI that reads your message may run in the United States. Send DELETE ALL and everything is gone.\n\nYour first ${free} questions are free. Shall we start?`,
   consentYes: "Yes, please",
   consentNo: "No, thanks",
   consentThanks: "Great! Send me a photo of the letter or message. It works best with the whole page in view, in good light.",

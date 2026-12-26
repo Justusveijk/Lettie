@@ -32,7 +32,8 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
       <div className="lcard">
         <p>
           Met Lettie maakt u een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is en wat u moet
-          doen. Foto&apos;s bewaren we niet. Uw gegevens blijven in Europa en worden niet gebruikt om AI te trainen.
+          doen. Foto&apos;s bewaren we niet. Wat Lettie wel bewaart, staat in Europa. De AI die uw
+          bericht leest, kan in de Verenigde Staten staan. Uw gegevens worden niet gebruikt om AI te trainen.
         </p>
         <form action={acceptInviteAction}>
           <input type="hidden" name="t" value={t} />
