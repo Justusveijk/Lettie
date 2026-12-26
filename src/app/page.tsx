@@ -150,7 +150,7 @@ export default function Home() {
               <h2>Uw post blijft van u</h2>
               <ul>
                 <li>Foto’s bewaren we niet.</li>
-                <li>Uw gegevens blijven in Europa.</li>
+                <li>Wat Lettie bewaart, staat in Europa. De AI die uw bericht leest, kan in de Verenigde Staten staan.</li>
                 <li>We trainen er geen AI mee.</li>
               </ul>
             </div>
