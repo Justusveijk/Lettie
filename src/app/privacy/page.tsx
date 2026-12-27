@@ -75,8 +75,8 @@ export default function Privacy() {
               verbeteren en u te kunnen antwoorden. Uw brief en het antwoord zitten er niet bij. Grondslag: gerechtvaardigd belang.
             </li>
             <li>
-              <strong>De wachtlijst</strong>: uw e-mailadres, de taal en, als u die invult, uw voornaam. Alleen om u één keer te
-              mailen als Lettie er is. Grondslag: uw toestemming. Wilt u eerder van de lijst af? Mail ons, dan wissen wij uw
+              <strong>De wachtlijst</strong>: uw e-mailadres, de taal en, als u die invult, uw voornaam. Alleen om uw
+              aanmelding per mail te bevestigen en u één keer te mailen als Lettie er is. Grondslag: uw toestemming. Wilt u eerder van de lijst af? Mail ons, dan wissen wij uw
               gegevens.
             </li>
             <li>
