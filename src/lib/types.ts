@@ -82,6 +82,14 @@ export interface CreditPurchase {
   createdAt: string;
 }
 
+/** Someone who wants one mail on the day Lettie launches. */
+export interface WaitlistEntry {
+  email: string;
+  name: string | null;
+  lang: "nl" | "en";
+  createdAt: string;
+}
+
 /** "Dit antwoord klopt niet": what someone typed about an answer. The letter and the answer are not in it. */
 export interface AnswerReport {
   id: string;

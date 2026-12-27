@@ -160,6 +160,8 @@ export const LIMITS = {
   startCodesPerUserPerDay: { window: DAY, limit: 5 },
   /** Checkouts started from one network address per hour. */
   checkoutsPerIpPerHour: { window: HOUR, limit: 10 },
+  /** Waiting list sign-ups from one network address per hour. Roomy: phones on mobile data share addresses. */
+  waitlistPerIpPerHour: { window: HOUR, limit: 30 },
   /** Voice transcriptions per person per day. */
   transcriptionsPerUserPerDay: { window: DAY, limit: 60 },
   /** Pieces of answers read aloud per person per day (an answer is about 5 to 10). Each costs seconds of computing time. */

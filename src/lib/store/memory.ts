@@ -1,6 +1,6 @@
 import { stripContent } from "../privacy";
-import type { AnswerReport, Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
-import { REPORT_DAYS, UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
+import type { AnswerReport, Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem, WaitlistEntry } from "../types";
+import { REPORT_DAYS, UNCONSENTED_DAYS, WAITLIST_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 interface InboundRow {
   msg: InboundMessage;
@@ -18,6 +18,7 @@ export class InMemoryStore implements Store {
   reminders = new Map<string, Reminder>();
   vault = new Map<string, VaultItem>();
   reports = new Map<string, AnswerReport>();
+  waitlist = new Map<string, WaitlistEntry>();
   sessions = new Map<string, WebSession>();
   loginTokens = new Map<string, LoginToken>();
   limits = new Map<string, { count: number; start: number; windowMs: number }>();
@@ -84,6 +85,7 @@ export class InMemoryStore implements Store {
     for (const [id, s] of this.sessions) if (s.userId === userId) this.sessions.delete(id);
     for (const [id, t] of this.loginTokens) if (t.userId === userId || t.createdBy === userId) this.loginTokens.delete(id);
     if (user?.email) for (const [id, t] of this.loginTokens) if (t.email === user.email) this.loginTokens.delete(id);
+    if (user?.email) this.waitlist.delete(user.email);
     if (user?.phone) for (const [id, row] of this.inbound) if (row.msg.from === user.phone) this.inbound.delete(id);
   }
 
@@ -130,6 +132,9 @@ export class InMemoryStore implements Store {
   }
   async createReport(report: AnswerReport) {
     this.reports.set(report.id, { ...report });
+  }
+  async joinWaitlist(entry: WaitlistEntry) {
+    if (!this.waitlist.has(entry.email)) this.waitlist.set(entry.email, { ...entry });
   }
   async getCheck(id: string) {
     return this.checks.get(id) ?? null;
@@ -297,7 +302,7 @@ export class InMemoryStore implements Store {
     if (l && l.count > 0) l.count--;
   }
   async purgeExpired(now: Date): Promise<PurgeResult> {
-    const out: PurgeResult = { sessions: 0, loginTokens: 0, limits: 0, unconsentedUsers: 0, reports: 0 };
+    const out: PurgeResult = { sessions: 0, loginTokens: 0, limits: 0, unconsentedUsers: 0, reports: 0, waitlist: 0 };
     for (const [id, s] of this.sessions) {
       if (new Date(s.expiresAt) < now && this.sessions.delete(id)) out.sessions++;
     }
@@ -311,6 +316,10 @@ export class InMemoryStore implements Store {
     const reportCutoff = now.getTime() - REPORT_DAYS * 24 * 3600 * 1000;
     for (const [id, r] of this.reports) {
       if (new Date(r.createdAt).getTime() < reportCutoff && this.reports.delete(id)) out.reports++;
+    }
+    const waitlistCutoff = now.getTime() - WAITLIST_DAYS * 24 * 3600 * 1000;
+    for (const [email, w] of this.waitlist) {
+      if (new Date(w.createdAt).getTime() < waitlistCutoff && this.waitlist.delete(email)) out.waitlist++;
     }
     const userCutoff = now.getTime() - UNCONSENTED_DAYS * 24 * 3600 * 1000;
     for (const u of [...this.users.values()]) {
