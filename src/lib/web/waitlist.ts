@@ -40,19 +40,24 @@ async function confirm(deps: Deps, email: string, lang: Lang, now: Date): Promis
   const perMail = LIMITS.waitlistMailsPerEmailPerDay;
   const total = LIMITS.waitlistMailsPerDay;
   const mailKey = `waitlist-mail:${hashKey(email)}`;
+  const totalKey = `waitlist-mails:${now.toISOString().slice(0, 10)}`;
+  const claimed: string[] = [];
   try {
     // Already mailed today: that mail is in their inbox.
     if (!(await withinLimit(deps.store, mailKey, perMail.window, perMail.limit))) return true;
-    if (!(await withinLimit(deps.store, `waitlist-mails:${now.toISOString().slice(0, 10)}`, total.window, total.limit))) {
+    claimed.push(mailKey);
+    if (!(await withinLimit(deps.store, totalKey, total.window, total.limit))) {
       deps.log?.("alert_waitlist_mail_cap", { cap: total.limit });
       await deps.store.refundLimit(mailKey);
       return false;
     }
+    claimed.push(totalKey);
     await deps.email.send(confirmation(email, lang));
     return true;
   } catch (err) {
     deps.log?.("email_failed", { what: "waitlist", error: String(err).slice(0, 120) });
-    await deps.store.refundLimit(mailKey).catch(() => {});
+    // A mail that didn't go out counts for neither limit.
+    for (const key of claimed) await deps.store.refundLimit(key).catch(() => {});
     return false;
   }
 }
