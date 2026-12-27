@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The voice that reads answers aloud: a native library, and a model that scripts/get-voice.mjs fetches.
+  serverExternalPackages: ["sherpa-onnx-node"],
+  outputFileTracingIncludes: {
+    "/api/app/voice": ["./voice-model/*.onnx", "./voice-model/*.bin", "./voice-model/tts.json", "./node_modules/sherpa-onnx-linux-x64/*"],
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

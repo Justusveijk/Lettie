@@ -162,6 +162,8 @@ export const LIMITS = {
   checkoutsPerIpPerHour: { window: HOUR, limit: 10 },
   /** Voice transcriptions per person per day. */
   transcriptionsPerUserPerDay: { window: DAY, limit: 60 },
+  /** Pieces of answers read aloud per person per day (an answer is about 5 to 10). Each costs seconds of computing time. */
+  spokenPartsPerUserPerDay: { window: DAY, limit: 500 },
   /** Simulator messages per network address per hour (only when the simulator is on). */
   simulatorPerIpPerHour: { window: HOUR, limit: 60 },
 } as const;

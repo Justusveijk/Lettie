@@ -13,7 +13,9 @@
     "whatsapp:setup": "tsx scripts/whatsapp-setup.mts",
     "launch:check": "tsx scripts/launch-check.mts",
     "cards": "tsx scripts/render-cards.mts",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "voice": "node scripts/get-voice.mjs",
+    "prebuild": "node scripts/get-voice.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -24,6 +26,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sherpa-onnx-node": "^2.0.4",
     "stripe": "^23.3.0",
     "zod": "^4.6.7"
   },
