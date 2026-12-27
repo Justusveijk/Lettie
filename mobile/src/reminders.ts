@@ -3,7 +3,10 @@ import { Platform } from 'react-native';
 
 export interface Reminder {
   id: string;
+  /** The whole text, for the first version of the app; newer ones show title and body. */
   what: string;
+  title?: string;
+  body?: string;
   at: string;
 }
 
@@ -39,7 +42,7 @@ export function planReminders(items: Reminder[]): Promise<void> {
     for (const r of coming) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: 'Herinnering van Lettie', body: r.what, sound: true },
+        content: { title: r.title ?? 'Herinnering van Lettie', body: r.body ?? r.what, sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL },
       });
     }

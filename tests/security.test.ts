@@ -8,10 +8,9 @@ import { signToken, verifyToken } from "@/lib/privacy";
 import { createInvite, createMemberLink, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { askLettie, followUp } from "@/lib/web/ask";
 import type { WebDeps } from "@/lib/web/deps";
-import { MockEmailSender } from "@/lib/web/email";
 import { verifySignature } from "@/lib/whatsapp/client";
 import { createHmac } from "node:crypto";
-import { bodies, button, setup, text } from "./helpers";
+import { CheckedEmailSender, bodies, button, setup, text } from "./helpers";
 
 const NL = "31612345678";
 
@@ -23,7 +22,7 @@ async function consented(ctx: ReturnType<typeof setup>, phone = NL) {
 
 function webSetup() {
   const base = setup();
-  const email = new MockEmailSender();
+  const email = new CheckedEmailSender();
   const deps: WebDeps = { store: base.store, analyzer: base.analyzer, transcriber: null, email, now: base.deps.now };
   return { ...base, email, deps };
 }

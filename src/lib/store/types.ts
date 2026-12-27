@@ -1,4 +1,4 @@
-import type { Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
+import type { AnswerReport, Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem, WaitlistEntry } from "../types";
 
 /** A signed-in browser. The cookie holds a random token; only its SHA-256 hash is stored. */
 export interface WebSession {
@@ -64,6 +64,12 @@ export interface Store {
   createCheck(check: Check): Promise<Check>;
   getCheck(id: string): Promise<Check | null>;
 
+  /** Kept for REPORT_DAYS, or until the person deletes everything. */
+  createReport(report: AnswerReport): Promise<void>;
+
+  /** Keeps the first sign-up when an address is already on the list. */
+  joinWaitlist(entry: WaitlistEntry): Promise<void>;
+
   createReminder(reminder: Reminder): Promise<Reminder>;
 
   /** Receipts and warranties (only the details, never the photo). Newest first. */
@@ -119,7 +125,7 @@ export interface Store {
   peekLimit(key: string): Promise<number>;
   /** Gives one use back (a check that turned out to be free, or failed). */
   refundLimit(key: string): Promise<void>;
-  /** Deletes expired sessions, sign-in secrets and limit counters, and people who never said yes. */
+  /** Deletes expired sessions, sign-in secrets and limit counters, old reports and waiting list entries, and people who never said yes. */
   purgeExpired(now: Date): Promise<PurgeResult>;
 }
 
@@ -133,7 +139,13 @@ export interface PurgeResult {
   loginTokens: number;
   limits: number;
   unconsentedUsers: number;
+  reports: number;
+  waitlist: number;
 }
 
 /** People who started a chat but never agreed are deleted after this many days. */
 export const UNCONSENTED_DAYS = 7;
+/** Reports about answers are deleted after this many days (also on the privacy page). */
+export const REPORT_DAYS = 90;
+/** The waiting list for the launch is deleted after this many days at the latest (also on the privacy page). */
+export const WAITLIST_DAYS = 180;

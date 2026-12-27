@@ -13,6 +13,7 @@ import { ReminderSync } from "../../_components/reminder-sync";
 import { CopyDraft } from "./copy-draft";
 import { FollowUp } from "./follow-up";
 import { ReportAnswer } from "./report-answer";
+import { spokenParts, spokenText } from "../../_components/spoken";
 import { ReadAloud } from "./read-aloud";
 
 export const metadata = { title: "Antwoord" };
@@ -31,7 +32,8 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   const asked = thread.filter((t) => t.role === "user").length;
   const deadline = check.deadline ? whenText(check.deadline) : null;
   const verdict = verdictFor(check);
-  const readText = [verdict ?? "", check.reply ?? "", ...thread.map((t) => t.text)].join("\n\n");
+  // Lettie's own voice speaks Dutch only.
+  const parts = user.lang === "nl" && check.reply ? spokenParts(check) : [];
 
   return addressed(
     user.addressForm,
@@ -52,7 +54,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
       {check.reply ? (
         <div className="lcard">
           <p className="answer" data-verbatim>{check.reply}</p>
-          <ReadAloud text={readText} />
+          <ReadAloud id={check.id} text={spokenText(check)} parts={parts} />
         </div>
       ) : (
         <p className="empty">
@@ -133,7 +135,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           Iets anders vragen
         </Link>
       </p>
-      {check.reply && <ReportAnswer checkId={check.id} />}
+      {check.reply && <ReportAnswer checkId={check.id} email={user.email ?? null} />}
     </>,
   );
 }

@@ -13,16 +13,15 @@ import {
 import { answerFor, answerIdFor, askLettie, followUp, MAX_FOLLOW_UPS } from "@/lib/web/ask";
 import { entitlement } from "@/lib/plan";
 import type { WebDeps } from "@/lib/web/deps";
-import { MockEmailSender } from "@/lib/web/email";
 import { familyOverview } from "@/lib/web/family";
 import { addOwnReminder, deleteReminder, remindFromCheck, sendWebReminders, setReminderDone } from "@/lib/web/reminders";
 import { InMemoryStore } from "@/lib/store/memory";
 import { sendDueReminders } from "@/lib/engine";
-import { setup } from "./helpers";
+import { CheckedEmailSender, setup } from "./helpers";
 
 function webSetup(nowIso = "2027-01-10T09:00:00Z") {
   const base = setup(nowIso);
-  const email = new MockEmailSender();
+  const email = new CheckedEmailSender();
   let now = new Date(nowIso);
   base.store.now = () => now;
   const deps: WebDeps = { store: base.store, analyzer: base.analyzer, transcriber: null, email, now: () => now };
