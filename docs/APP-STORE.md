@@ -15,7 +15,8 @@ Nothing below happens without Justus's OK.
 
 ## Order of work
 
-1. **Justus, in App Store Connect:** sign the Paid Apps Agreement and add bank and tax details. Without these Apple shows no products, not even in tests. Apply for the Small Business Program (15% instead of 26% commission in the EU). Fill in the EU trader details; Apple shows them on the App Store page.
+1. **Justus, in App Store Connect:** sign the Paid Apps Agreement and add bank and tax details. Without these Apple shows no products, not even in tests. Apply for the Small Business Program (15% instead of 26% commission in the EU). Fill in the EU trader details. For an individual account Apple asks for an address, a phone number and an email address, checks them, wants a recent document with the business name and address (a KvK extract), and shows all three on the App Store page.
+   A personal bank account is allowed: the name must be exactly as the bank writes it, and Apple can ask for an ID with the same name. It can be replaced by a business account later ("Add New Account"). Purchases do nothing in review until the Paid Apps Agreement is active, so do this first; checks by Apple can take days.
 2. **Database:** apply `supabase/migrations/20261227090000_app_store_payments.sql`. Do this before merging.
 3. **Identifiers** (developer.apple.com): app `app.numinalabs.lettie` with Associated Domains, App Groups and In-App Purchase; group `group.app.numinalabs.lettie`. The share extension gets its own identifier; Xcode can make it with automatic signing.
 4. **App record** in App Store Connect: name Lettie, primary language Dutch, bundle ID as above.
@@ -27,10 +28,29 @@ Nothing below happens without Justus's OK.
    | `app.numinalabs.lettie.family.year` | Auto-renewable, 1 year | € 129,00 (nearest Apple price) |
    | `app.numinalabs.lettie.questions.pack` | Consumable | € 4,99 |
 
-   Put both subscriptions in one group ("Gezinsabonnement") at the same level. Turn on the billing grace period. Leave Apple's Family Sharing off: Lettie has its own family of 4. Extra people are not sold in the app in version 1.
+   Put both subscriptions in one group ("Gezinsabonnement") at the same level. Turn on the billing grace period. Leave Apple's Family Sharing off: Lettie has its own family of 4. Extra people are not sold in the app in version 1. Each product also needs a Dutch name and description, and a screenshot for the reviewer.
+   Apple only reviews the first products together with an app version: add the version, the subscription group, both subscriptions and the pack to the same submission.
 6. **Server messages:** App Information > App Store Server Notifications, version 2, both production and sandbox: `https://lettie.numinalabs.app/api/payments/apple/webhook`. Without this, renewals, cancellations and refunds never reach Lettie.
 7. **Vercel settings (Production):** `LETTIE_APPLE_APP_ID`, `LETTIE_APPLE_TEAM_ID`, `LETTIE_REVIEW_EMAIL`, `LETTIE_REVIEW_CODE`. The bundle ID has a default. Deploy again afterwards.
 8. **Build** on the Mac (below), test with a sandbox account on TestFlight, then submit.
+
+## Build 2
+
+Build 2 is the one to submit. Make it from `main` once the pull requests below are in.
+
+New since build 1: the reminder text (the task as title, the date under it) and the line on the first screen that says how long Anthropic keeps what it reads.
+
+1. Merge the calmer layout (pull request 15) if Justus says yes, then remake the store screenshots.
+2. Remove "Concept" from the terms and privacy page. Reviewers open both.
+3. On the Mac: `git pull`, build, upload. `buildNumber` is already 2.
+4. Make the products, set the four Vercel settings, deploy.
+5. Buy, restore and cancel with a sandbox account on a real iPhone, then the rest of the list at the end of this page.
+6. Sign in once with the review account, on a phone that never had Lettie.
+7. Submit the version and the products together, "release manually" on. Ask for the expedited review after submitting, naming the launch and its date.
+
+Asking by voice stays hidden until a speech service is connected (`STT_API_URL`, `STT_API_KEY`), so a reviewer never meets a dead button. Leave it out of the store texts until then.
+
+The top bar is partly cut off while typing in some fields. That is cosmetic, so it does not hold up build 2.
 
 ## Building on the Mac
 

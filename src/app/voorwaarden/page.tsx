@@ -8,11 +8,11 @@ export const metadata = { title: "Voorwaarden – Vraag Lettie" };
 export default function Voorwaarden() {
   return (
     <>
-      <Header />
+      <Header plain />
       <main className="page">
         <div className="wrap prose">
           <h1>Algemene voorwaarden</h1>
-          <p className="notice">Concept, versie december 2026. Nog niet juridisch gecontroleerd.</p>
+          <p>Versie december 2026.</p>
 
           <h2>1. Wie wij zijn</h2>
           <p>
@@ -50,7 +50,11 @@ export default function Voorwaarden() {
               persoon extra kost {site.extraNl} per maand, of {site.extraYearNl} bij betaling per jaar. Een gezin heeft hoogstens{" "}
               {config.maxSeats} mensen. Wie alleen betaalt en zelf niets vraagt, telt niet mee.
             </li>
-            <li>De eerste betaling gaat via iDEAL; daarna schrijven wij elke maand of elk jaar af via automatische incasso.</li>
+            <li>Op de website gaat de eerste betaling via iDEAL; daarna schrijven wij elke maand of elk jaar af via automatische incasso.</li>
+            <li>
+              Koopt u in de telefoon-app, dan betaalt u via Apple of Google. U ziet de prijs voordat u betaalt. Een abonnement gaat elke
+              maand of elk jaar automatisch door, tot u het stopt. Stoppen of geld terugvragen regelt u dan bij Apple of Google.
+            </li>
             <li>
               Lukt een afschrijving niet, dan krijgt wie betaalt een mail. Het abonnement werkt nog {config.graceDays} dagen door,
               zodat u opnieuw kunt betalen.
