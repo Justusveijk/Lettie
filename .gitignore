@@ -43,3 +43,6 @@ next-env.d.ts
 evals/last-run.json
 evals/photos/*
 !evals/photos/README.md
+
+# the voice that reads answers aloud (scripts/get-voice.mjs fetches it)
+/voice-model/

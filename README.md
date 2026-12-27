@@ -30,6 +30,13 @@ An installable app (PWA) for the parent and the family member who pays, with mor
 
 Code: `src/app/app/**` (screens), `src/app/api/app/**` (ask, follow-up, voice, checkout), `src/lib/web/**` (sign-in, asking, reminders, family, email). Schema: `supabase/migrations/20261214170000_web_app.sql`. Locally: http://localhost:3000/app.
 
+### Reading answers aloud
+
+"Voorlezen" uses Lettie's own voice: the open model Supertonic 3, run on our own server, so no letter goes to a speech company.
+`npm run voice` fetches it (145 MB, also done before every build); without it people hear their phone's voice. The model misreads
+digits, so `src/lib/speech/text.ts` writes every amount, date and number out in words first. Add a case to `tests/speech.test.ts`
+when something is read wrongly.
+
 ## Checks
 
 ```bash
