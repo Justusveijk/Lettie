@@ -317,6 +317,7 @@ export async function reportAnswerAction(_: ReportState, form: FormData): Promis
       to: config.supportEmail,
       subject: "Melding over een antwoord",
       text: `${what}\n\nSoort: ${check.kind}\nAntwoord: ${check.id} (${check.createdAt})\nVan: ${user.email ?? "geen e-mailadres"}`,
+      plain: true,
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "report", error: String(err).slice(0, 120) });

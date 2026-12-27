@@ -578,6 +578,8 @@ async function tellPayerJoined(deps: Deps, family: Family, joiner: User) {
         to: family.payerEmail,
         subject: "Someone in your family started with Lettie",
         text: `Good news: the WhatsApp number ending in ${tail} just started with Lettie in your family.\n\nWant to add someone else? Send the same link:\n${link}\n\nThe link doesn't expire. A family fits ${seatsFor(family)} numbers.\n\nLettie`,
+        lang: "en",
+        mark: `ending in ${tail} just started`,
       });
       return;
     }
@@ -585,6 +587,7 @@ async function tellPayerJoined(deps: Deps, family: Family, joiner: User) {
       to: family.payerEmail,
       subject: "Er is iemand begonnen met Lettie",
       text: `Goed nieuws: het WhatsApp-nummer dat eindigt op ${tail} is net begonnen met Lettie in uw gezin.\n\nNog iemand toevoegen? Stuur dezelfde link door:\n${startLink(config.whatsappNumber, family.startCode)}\n\nDe link verloopt niet. Er passen ${seatsFor(family)} nummers in één gezin.\n\nGroet,\nLettie`,
+      mark: `eindigt op ${tail} is net begonnen`,
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "family_joined", error: String(err).slice(0, 120) });
@@ -603,6 +606,9 @@ async function mailParentLink(deps: Deps, family: Family) {
         to: family.payerEmail,
         subject: "The Lettie link for your mom or dad",
         text: `Thank you, the family plan is active.\n\nSend this link to your mom or dad:\n${link}\n\nWhen they tap it, a message is ready. Pressing send and saying "Yes, please" is all it takes. The link doesn't expire and works for the whole family (${seatsFor(family)} numbers).\n\nA printable card with a QR code is here:\n${page}\n\nWe'll email you as soon as someone has started.\n\nLettie`,
+        lang: "en",
+        mark: "Send this link to your mom or dad:",
+        button: { label: "Open the card", url: page },
       });
       return;
     }
@@ -610,6 +616,8 @@ async function mailParentLink(deps: Deps, family: Family) {
       to: family.payerEmail,
       subject: "De Lettie-link voor uw vader of moeder",
       text: `Bedankt, het gezinsabonnement is actief.\n\nStuur deze link via WhatsApp naar uw vader of moeder:\n${startLink(config.whatsappNumber, family.startCode)}\n\nAls die erop tikt, staat er een berichtje klaar. Op verzenden drukken en "Ja, graag" zeggen is genoeg. De link verloopt niet en werkt voor het hele gezin (${seatsFor(family)} nummers).\n\nEen kaartje met QR-code om te printen staat hier:\n${page}\n\nU krijgt een mail zodra iemand begonnen is.\n\n${planTerms(family)}\n\nGroet,\nLettie`,
+      mark: "Stuur deze link via WhatsApp naar uw vader of moeder:",
+      button: { label: "Open het kaartje", url: page },
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "parent_link", error: String(err).slice(0, 120) });
@@ -783,6 +791,8 @@ export async function alertFamily(deps: Pick<Deps, "store" | "email" | "log"> & 
           to: u.email,
           subject: `${who} kreeg een verdacht bericht`,
           text: `Hallo${u.name ? ` ${u.name}` : ""},\n\n${who} kreeg een bericht dat op oplichting lijkt. Lettie heeft gewaarschuwd en gezegd wat nu het beste is.\n\n${forPerson(u.addressForm, "Misschien wilt u even bellen. Wat er in het bericht stond, ziet u niet.")}\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+          mark: forPerson(u.addressForm, "Misschien wilt u even bellen."),
+          button: { label: "Bekijk in Lettie", url: `${config.baseUrl}/app/familie` },
         });
       } catch (err) {
         deps.log?.("email_failed", { what: "family_alert", error: String(err).slice(0, 120) });
@@ -830,6 +840,7 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
             to: u.email!,
             subject: forPerson(u.addressForm, "Uw maand met Lettie"),
             text: forPerson(u.addressForm, `Hallo${u.name ? ` ${u.name}` : ""},\n\nVorige maand heeft Lettie voor u ${helpedLine(done, "nl")}.\n\nNog te doen: ${todo}.\n\nU vindt alles terug in de app: ${config.baseUrl}/app\nGeen maandoverzicht meer? Zet de mails uit onder Instellingen.\n\nGroet,\nLettie`),
+            button: { label: "Open Lettie", url: `${config.baseUrl}/app` },
           });
           sent++;
         } catch (err) {
@@ -955,11 +966,15 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
             to: family.payerEmail,
             subject: "Your payment for Lettie didn't go through",
             text: `Hello,\n\nThe payment for your Lettie family plan didn't go through. Nothing changes for now: the plan keeps working until ${date}.\n\nPlease check your card, or reply to ${config.supportEmail} and we'll help.\n\nLettie`,
+            lang: "en",
+            mark: `the plan keeps working until ${date}`,
           }
         : {
             to: family.payerEmail,
             subject: "De betaling voor Lettie is niet gelukt",
             text: `Hallo,\n\nDe afschrijving voor uw gezinsabonnement op Lettie is niet gelukt. Er verandert nu nog niets: het abonnement werkt door tot ${date}.\n\n${store ? APP_STORES[store].howToFixPayment : `Opnieuw betalen kan hier:\n${link}`}\n\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+            mark: `het abonnement werkt door tot ${date}`,
+            ...(store ? {} : { button: { label: "Opnieuw betalen", url: link } }),
           },
     );
   } catch (err) {

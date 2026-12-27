@@ -127,6 +127,8 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
           to: user.email,
           subject: `Herinnering: ${r.what}`,
           text: `Hallo${user.name ? ` ${user.name}` : ""},\n\n${forPerson(user.addressForm, "U vroeg Lettie om u te herinneren")}: ${r.what}.\nDe datum is ${date}.\n\n${forPerson(user.addressForm, "U vindt het terug in de app")} onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
+          mark: `De datum is ${date}`,
+          button: { label: forPerson(user.addressForm, "Uw herinneringen"), url: `${config.baseUrl}/app/herinneringen` },
         });
         // Not marked as sent, so the next run tries again. After a day that has no use any more.
         if (!ok && now.getTime() - new Date(r.dueAt).getTime() < DAY_MS) continue;
@@ -139,6 +141,8 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
             to: helper.email,
             subject: `${user.name ?? forPerson(helper.addressForm, "Uw familielid")}: ${r.what}`,
             text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? forPerson(helper.addressForm, "Uw familielid")} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+            mark: `uiterlijk ${date}`,
+            button: { label: "Bekijk in Lettie", url: `${config.baseUrl}/app/familie` },
           });
         }
       }
