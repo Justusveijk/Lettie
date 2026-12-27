@@ -66,6 +66,7 @@ async function askRefund(deps: Deps, what: string, family: Family, from = family
     to: config.supportEmail,
     subject: "Terugbetalen binnen 14 dagen",
     text: `${what}\n\nKlant bij ${family.provider ?? "de betaaldienst"}: ${family.providerCustomerId ?? "zoek op gezin"}\nGezin: ${family.id}\nE-mail: ${from ?? "onbekend"}`,
+    plain: true,
   });
 }
 
@@ -78,6 +79,7 @@ async function confirm(deps: Deps, user: User, what: string, then: string) {
       to: user.email!,
       subject: "Wij hebben de herroeping ontvangen",
       text: forPerson(user.addressForm, `Hallo${user.name ? ` ${user.name}` : ""},\n\nU heeft ${what} herroepen op ${formatDate(todayIn(now), "nl", { year: true })} om ${time}. ${then}\n\nU krijgt uw geld binnen 14 dagen terug op de rekening waarmee u betaalde.\n\nGroet,\nLettie`),
+      mark: forPerson(user.addressForm, "U krijgt uw geld binnen 14 dagen terug"),
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "withdrawn", error: String(err).slice(0, 120) });

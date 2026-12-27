@@ -4,7 +4,7 @@ import { InMemoryStore } from "@/lib/store/memory";
 import { MockTranscriber } from "@/lib/stt";
 import type { InboundMessage, Outbound } from "@/lib/types";
 import { MockWhatsAppClient } from "@/lib/whatsapp/client";
-import { MockEmailSender } from "@/lib/web/email";
+import { MockEmailSender, type EmailMessage } from "@/lib/web/email";
 
 export class ScriptedAnalyzer implements Analyzer {
   calls: AnalysisInput[] = [];
@@ -29,11 +29,20 @@ export class ScriptedAnalyzer implements Analyzer {
   }
 }
 
+/** The highlighted words, the code and the button must point at something in the text, or they silently don't show. */
+export class CheckedEmailSender extends MockEmailSender {
+  async send(msg: EmailMessage) {
+    for (const part of [msg.mark, msg.code, msg.card, msg.button?.url])
+      if (part !== undefined && !msg.text.includes(part)) throw new Error(`not in the mail: ${part}`);
+    await super.send(msg);
+  }
+}
+
 export function setup(nowIso = "2027-01-10T09:00:00Z") {
   const store = new InMemoryStore();
   const wa = new MockWhatsAppClient();
   const analyzer = new ScriptedAnalyzer();
-  const email = new MockEmailSender();
+  const email = new CheckedEmailSender();
   let now = new Date(nowIso);
   store.now = () => now;
   const deps: Deps = { store, wa, analyzer, transcriber: new MockTranscriber("Wat moet ik met deze brief?"), now: () => now, email };

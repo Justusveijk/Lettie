@@ -17,6 +17,8 @@ export interface NativeProduct {
 export interface NativeReminder {
   id: string;
   what: string;
+  title?: string;
+  body?: string;
   at: string;
 }
 
