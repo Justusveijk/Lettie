@@ -4,6 +4,7 @@ import { addressed } from "@/components/addressed";
 import { useAddressForm } from "@/components/address-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { AskWay } from "./features";
 import { IconCamera, IconFile, IconMic, IconStop, IconType } from "./icons";
 import { hasNative, native, toFile } from "./native-bridge";
 import { Waiting } from "./waiting";
@@ -82,11 +83,20 @@ function pickRecorderType(): string | undefined {
   return ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
 }
 
+interface Props {
+  voiceAvailable: boolean;
+  title: string;
+  lede: string;
+  second?: boolean;
+  /** Which of the three ways to ask gets the big button. */
+  way?: AskWay;
+}
+
 /**
  * One step at a time: first choose (photo or typing), then only what belongs to that choice.
  * `second`: something else on the page is the main action (the free questions are used up).
  */
-export function Composer({ voiceAvailable, title, lede, second = false }: { voiceAvailable: boolean; title: string; lede: string; second?: boolean }) {
+export function Composer({ voiceAvailable, title, lede, second = false, way = "photo" }: Props) {
   const form = useAddressForm();
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
@@ -369,6 +379,11 @@ export function Composer({ voiceAvailable, title, lede, second = false }: { voic
   const hasPdf = picked.some((p) => isPdf(p.file));
   const step = hasPhotos ? "photo" : typing ? "type" : "start";
   const Title = second ? "h2" : "h1";
+  const ways = {
+    photo: { label: "Foto maken", icon: <IconCamera />, start: takePhoto },
+    choose: { label: "Foto kiezen", icon: <IconFile />, start: choosePhoto },
+    type: { label: canRecord ? "Typen of inspreken" : "Vraag typen", icon: <IconType />, start: () => setTyping(true) },
+  };
 
   return addressed(
     form,
@@ -380,23 +395,21 @@ export function Composer({ voiceAvailable, title, lede, second = false }: { voic
         <>
           <Title className={second ? undefined : "home-title"}>{title}</Title>
           <p className="home-lede">{lede}</p>
-          <button type="button" className={`lbtn wide ${second ? "quiet" : "ask-main"}`} onClick={takePhoto} disabled={!!busy}>
-            <IconCamera />
-            Foto maken
+          <button type="button" className={`lbtn wide ${second ? "quiet" : "ask-main"}`} onClick={ways[way].start} disabled={!!busy}>
+            {ways[way].icon}
+            {ways[way].label}
           </button>
           <ul className="llist ask-other">
-            <li>
-              <button type="button" className="row" onClick={choosePhoto} disabled={!!busy}>
-                <IconFile />
-                <span className="main">Foto kiezen</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="row" onClick={() => setTyping(true)} disabled={!!busy}>
-                <IconType />
-                <span className="main">{canRecord ? "Typen of inspreken" : "Vraag typen"}</span>
-              </button>
-            </li>
+            {(["photo", "choose", "type"] as const)
+              .filter((w) => w !== way)
+              .map((w) => (
+                <li key={w}>
+                  <button type="button" className="row" onClick={ways[w].start} disabled={!!busy}>
+                    {ways[w].icon}
+                    <span className="main">{ways[w].label}</span>
+                  </button>
+                </li>
+              ))}
           </ul>
         </>
       )}

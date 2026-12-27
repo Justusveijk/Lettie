@@ -1,5 +1,4 @@
 import { addressed } from "@/components/addressed";
-import Link from "next/link";
 import { AddressChoice } from "../_components/address-choice";
 import { APP_STORES, appStoreOf } from "@/lib/app-stores";
 import { inPhoneApp } from "@/lib/web/native";
@@ -27,17 +26,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <>
       <h1>Instellingen</h1>
       {opgeslagen && <p className="ok">Opgeslagen.</p>}
-
-      <ul className="llist">
-        <li>
-          <Link className="row" href="/app/abonnement">
-            <span className="main">
-              <span className="title">Abonnement</span>
-            </span>
-            <span className="chev">›</span>
-          </Link>
-        </li>
-      </ul>
 
       <form action={settingsAction} className="lcard">
         <div className="field">

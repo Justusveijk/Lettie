@@ -37,9 +37,6 @@ export default async function History() {
           ))}
         </ul>
       )}
-      <p>
-        <Link href="/app/bonnetjes">Bonnetjes en garanties</Link>
-      </p>
     </>,
   );
 }

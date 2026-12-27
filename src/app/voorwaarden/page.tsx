@@ -56,7 +56,7 @@ export default function Voorwaarden() {
               zodat u opnieuw kunt betalen.
             </li>
             <li>
-              U kunt op elk moment opzeggen: in de app bij Instellingen, onder Abonnement, {config.whatsappReady && "met OPZEGGEN in WhatsApp, "}of per
+              U kunt op elk moment opzeggen: in de app onder Alles, bij Abonnement, {config.whatsappReady && "met OPZEGGEN in WhatsApp, "}of per
               mail. Er wordt daarna niets meer afgeschreven, en Lettie blijft werken tot het einde van de periode die u al heeft
               betaald. Betaalt u per jaar, dan kunt u na het eerste jaar ook tussentijds opzeggen, met een maand opzegtermijn. Het
               bedrag voor de maanden daarna betalen wij terug; mail ons daarvoor.

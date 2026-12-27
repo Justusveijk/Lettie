@@ -191,7 +191,7 @@ export default function Home() {
               <p>
                 {config.whatsappReady
                   ? "Stuur OPZEGGEN of WIS ALLES naar Lettie. Het kan ook in de app."
-                  : "Log in. Opzeggen en alles wissen doet u bij Instellingen."}
+                  : "Log in. Opzeggen doet u onder Alles, bij Abonnement. Alles wissen doet u bij Instellingen."}
               </p>
             </details>
             <details>

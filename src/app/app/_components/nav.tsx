@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconAsk, IconBell, IconFamily, IconHistory } from "./icons";
+import { IconAll, IconAsk, IconBell, IconFamily, IconHistory } from "./icons";
 
 const tabs = [
   { href: "/app", label: "Vraag", Icon: IconAsk, match: (p: string) => p === "/app" || p.startsWith("/app/vraag") },
   { href: "/app/geschiedenis", label: "Eerder", Icon: IconHistory, match: (p: string) => p.startsWith("/app/geschiedenis") },
   { href: "/app/herinneringen", label: "Herinneringen", Icon: IconBell, match: (p: string) => p.startsWith("/app/herinneringen") },
   { href: "/app/familie", label: "Familie", Icon: IconFamily, match: (p: string) => p.startsWith("/app/familie") },
+  {
+    href: "/app/alles",
+    label: "Alles",
+    Icon: IconAll,
+    match: (p: string) => ["/app/alles", "/app/bonnetjes", "/app/abonnement", "/app/instellingen"].some((x) => p.startsWith(x)),
+  },
 ];
 
 export function BottomNav() {
@@ -26,17 +32,5 @@ export function BottomNav() {
         ))}
       </ul>
     </nav>
-  );
-}
-
-/** One link: the subscription is the first line under Instellingen. */
-export function TopLinks() {
-  const path = usePathname();
-  return (
-    <div className="lapp-toplinks">
-      <Link href="/app/instellingen" aria-current={path.startsWith("/app/instellingen") ? "page" : undefined}>
-        Instellingen
-      </Link>
-    </div>
   );
 }

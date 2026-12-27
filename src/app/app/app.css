@@ -39,23 +39,6 @@ html:has(.lapp-top) {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.lapp-toplinks {
-  display: flex;
-  gap: 0.25rem;
-}
-.lapp-toplinks a {
-  font-size: 1rem;
-  padding: 0.55rem 0.6rem;
-  border-radius: 999px;
-  text-decoration: none;
-  color: var(--ink);
-  font-weight: 700;
-}
-.lapp-toplinks a[aria-current="page"],
-.lapp-toplinks a:hover {
-  background: var(--soft);
-}
-
 .lapp-main {
   flex: 1;
   width: 100%;
@@ -92,8 +75,12 @@ html:has(.lapp-top) {
   margin: 0 auto;
   padding: 0;
   max-width: 44rem;
+  padding: 0 0.3rem;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* "Herinneringen" is long: every tab gets the room its word needs. */
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  justify-content: space-between;
 }
 .lapp-nav a {
   display: flex;
@@ -118,8 +105,7 @@ html:has(.lapp-top) {
 .lapp-nav a[aria-current="page"] svg {
   background: var(--soft);
   border-radius: 999px;
-  padding: 0.2rem 0.9rem;
-  width: 3.6rem;
+  padding: 0.2rem 0.8rem;
   box-sizing: content-box;
   margin: -0.2rem 0;
 }
@@ -759,12 +745,6 @@ html:has(.lapp-top) {
     display: none;
   }
 }
-@media (max-width: 22rem) {
-  .lapp-toplinks a {
-    font-size: 0.95rem;
-    padding: 0.5rem 0.4rem;
-  }
-}
 
 /* A paid feature whose free try is used: a quiet note with the way to the plan. */
 .lapp-main .upsell {
@@ -850,8 +830,7 @@ html:has(.lapp-top) {
   margin-top: 1.25rem;
 }
 
-/* Extra features, folded away so the home screen keeps to one thing. */
-.lapp details.kan-ook,
+/* Folded away, so a screen keeps to one thing. */
 .lapp details.fold,
 .lapp details.extras {
   border-bottom: 0;
@@ -861,14 +840,14 @@ html:has(.lapp-top) {
   padding: 0;
   margin-bottom: 0.75rem;
 }
-.lapp details.kan-ook {
-  margin-top: 0.75rem;
-  padding: 0;
+
+/* The list with every feature: icon and a few words, one per line. */
+.features .row {
+  font-weight: 700;
+  color: var(--ink);
 }
-.kan-ook ul {
-  padding-left: 1.2rem;
-  margin: 0.5rem 0 0;
-}
-.kan-ook li {
-  padding: 0.35rem 0;
+.features .row > svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: none;
 }

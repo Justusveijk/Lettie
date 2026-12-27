@@ -3,20 +3,20 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
 import { planView } from "@/lib/web/plan-view";
-import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
+import { askTopic } from "./_components/features";
 import { whenText } from "./_components/format";
 import { ReminderSync } from "./_components/reminder-sync";
 import { OutOfFreeCard } from "./_components/upgrade";
 
 export const metadata = { title: "Vraag Lettie" };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ nieuw?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ nieuw?: string; doe?: string }> }) {
   const user = await requireUser();
   if (!user.addressForm) redirect("/app/begin"); // asked once, also people who signed up before we asked
-  const { nieuw } = await searchParams;
-  const app = await inPhoneApp();
+  const { nieuw, doe } = await searchParams;
+  const topic = askTopic(doe); // came from the list under "Alles"
   const deps = getWebDeps();
   const [plan, reminders] = await Promise.all([planView(user), deps.store.listReminders(user.id)]);
   const { paying, freeLeft: left } = plan;
@@ -32,10 +32,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       {/* Help after a scam is always free, so asking stays possible, also when the free questions are used. */}
       {blocked && <OutOfFreeCard plan={plan} />}
       <Composer
+        key={doe ?? "start"}
         voiceAvailable={!!deps.transcriber}
         second={blocked}
-        title={blocked ? "Bent u opgelicht?" : nieuw ? `Welkom${user.name ? `, ${user.name}` : ""}` : "Twijfelt u?"}
-        lede={blocked ? "Daar helpt Lettie altijd gratis mee." : "Laat Lettie uw brief of bericht zien."}
+        way={blocked ? "type" : topic?.way}
+        title={blocked ? "Bent u opgelicht?" : topic ? topic.title : nieuw ? `Welkom${user.name ? `, ${user.name}` : ""}` : "Twijfelt u?"}
+        lede={blocked ? "Daar helpt Lettie altijd gratis mee." : (topic?.lede ?? "Laat Lettie uw brief of bericht zien.")}
       />
 
       <div className="home-rest">
@@ -69,25 +71,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
               : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
           </p>
         )}
-
-        <details className="kan-ook">
-          <summary>Wat kan Lettie nog meer?</summary>
-          <ul>
-            <li>Een brief voor u schrijven</li>
-            <li>Uw vaste lasten nakijken</li>
-            <li>Uitleggen hoe uw telefoon werkt</li>
-            <li>
-              <Link href="/app/bonnetjes">Bonnen en garanties bewaren</Link>
-            </li>
-          </ul>
-          <p>
-            {app ? (
-              "Een vreemd bericht op uw telefoon? Maak een schermafbeelding, tik op Deel en kies Lettie."
-            ) : (
-              <Link href="/app/instellingen#beginscherm">Zet Lettie op uw beginscherm</Link>
-            )}
-          </p>
-        </details>
       </div>
     </>,
   );
