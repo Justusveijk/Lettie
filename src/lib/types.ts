@@ -82,6 +82,16 @@ export interface CreditPurchase {
   createdAt: string;
 }
 
+/** "Dit antwoord klopt niet": what someone typed about an answer. The letter and the answer are not in it. */
+export interface AnswerReport {
+  id: string;
+  userId: string;
+  checkId: string;
+  kind: CheckKind;
+  what: string;
+  createdAt: string;
+}
+
 export type ScamVerdict = "scam_signs" | "be_careful" | "no_warning_signs";
 export type CheckKind = "letter" | "scam_check" | "shop_check" | "reply_writing" | "bill_check" | "receipt" | "tech_help" | "question" | "other";
 

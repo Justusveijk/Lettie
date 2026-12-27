@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { reportAnswerAction, type ReportState } from "../../actions";
 
 /** A wrong or hurtful answer can be reported here. Google asks this of every app that writes with AI. */
-export function ReportAnswer({ checkId }: { checkId: string }) {
+export function ReportAnswer({ checkId, email }: { checkId: string; email: string | null }) {
   const form = useAddressForm();
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<ReportState, FormData>(reportAnswerAction, {});
@@ -39,6 +39,7 @@ export function ReportAnswer({ checkId }: { checkId: string }) {
         <label htmlFor="report">Wat klopt er niet?</label>
         <textarea id="report" name="what" rows={3} maxLength={1000} required />
         <p className="hint">Wij lezen alleen wat u hier typt, niet uw brief of het antwoord.</p>
+        {email && <p className="hint">Wij zien ook uw e-mailadres, zodat wij u kunnen antwoorden.</p>}
       </div>
       <button className="lbtn quiet wide" type="submit" disabled={pending}>
         {pending ? "Even geduld…" : "Versturen"}
