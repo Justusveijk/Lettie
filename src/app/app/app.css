@@ -74,13 +74,10 @@ html:has(.lapp-top) {
   list-style: none;
   margin: 0 auto;
   padding: 0;
-  max-width: 44rem;
-  padding: 0 0.3rem;
+  max-width: 30rem;
   display: grid;
-  /* "Herinneringen" is long: every tab gets the room its word needs. */
   grid-auto-flow: column;
-  grid-auto-columns: auto;
-  justify-content: space-between;
+  grid-auto-columns: 1fr;
 }
 .lapp-nav a {
   display: flex;
@@ -91,7 +88,7 @@ html:has(.lapp-top) {
   min-height: 4.25rem;
   text-decoration: none;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 700;
 }
 .lapp-nav a svg {

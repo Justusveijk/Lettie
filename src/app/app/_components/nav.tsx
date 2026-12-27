@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconAll, IconAsk, IconBell, IconFamily, IconHistory } from "./icons";
+import { IconAll, IconAsk, IconHistory } from "./icons";
 
+/** Three at most: everything else has its place under "Alles". */
 const tabs = [
   { href: "/app", label: "Vraag", Icon: IconAsk, match: (p: string) => p === "/app" || p.startsWith("/app/vraag") },
   { href: "/app/geschiedenis", label: "Eerder", Icon: IconHistory, match: (p: string) => p.startsWith("/app/geschiedenis") },
-  { href: "/app/herinneringen", label: "Herinneringen", Icon: IconBell, match: (p: string) => p.startsWith("/app/herinneringen") },
-  { href: "/app/familie", label: "Familie", Icon: IconFamily, match: (p: string) => p.startsWith("/app/familie") },
   {
     href: "/app/alles",
     label: "Alles",
     Icon: IconAll,
-    match: (p: string) => ["/app/alles", "/app/bonnetjes", "/app/abonnement", "/app/instellingen"].some((x) => p.startsWith(x)),
+    match: (p: string) => ["/app/alles", "/app/herinneringen", "/app/familie", "/app/bonnetjes", "/app/abonnement", "/app/instellingen"].some((x) => p.startsWith(x)),
   },
 ];
 

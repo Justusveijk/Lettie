@@ -10,8 +10,9 @@ export const metadata = { title: "Alles van Lettie" };
 export default async function Everything() {
   const user = await requireUser();
   const groups = [
-    { title: "Vraag het Lettie", rows: Object.entries(ASK_TOPICS).map(([key, t]) => ({ href: `/app?doe=${key}`, label: t.label, Icon: t.Icon })) },
+    // First what has no button of its own in the menu bar.
     { title: "Wat u bewaart", rows: KEPT },
+    { title: "Vraag het Lettie", rows: Object.entries(ASK_TOPICS).map(([key, t]) => ({ href: `/app?doe=${key}`, label: t.label, Icon: t.Icon })) },
     {
       title: "Uw account",
       rows: [
