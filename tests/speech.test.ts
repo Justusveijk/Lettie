@@ -5,17 +5,17 @@ import { spokenParts } from "@/app/app/_components/spoken";
 
 /** A wrong amount or date read aloud is worse than none, so these spell out what must be heard. */
 const CASES: [string, string][] = [
-  ["Betaal € 48 vóór 15 januari.", "Betaal achtenveertig euro vóór vijftien januari."],
-  ["Betaal € 1.284,50 op 23-02-2027.", "Betaal duizend tweehonderdvierentachtig euro en vijftig cent op drieëntwintig februari tweeduizend zevenentwintig."],
-  ["Het kost € 48,- of 12,99 euro.", "Het kost achtenveertig euro of twaalf euro en negenennegentig cent."],
-  ["€0,45 per minuut", "vijfenveertig cent per minuut"],
+  ["Betaal € 48 vóór 15 januari.", "Betaal acht en veertig euro vóór vijftien januari."],
+  ["Betaal € 1.284,50 op 23-02-2027.", "Betaal duizend tweehonderd vier en tachtig euro en vijftig cent op drie en twintig februari tweeduizend zeven en twintig."],
+  ["Het kost € 48,- of 12,99 euro.", "Het kost acht en veertig euro of twaalf euro en negen en negentig cent."],
+  ["€0,45 per minuut", "vijf en veertig cent per minuut"],
   ["Dat is € 3,5 miljoen.", "Dat is drie komma vijf miljoen euro."],
   ["Bel 0800-0543 of 06-12345678.", "Bel nul acht nul nul, nul vijf vier drie of nul zes, één twee drie vier vijf zes zeven acht."],
   ["Bel 0900-8844 (€ 0,10 per minuut).", "Bel nul negen nul nul, acht acht vier vier, tien cent per minuut."],
   ["Bel 112.", "Bel één één twee."],
   ["Om 9.30 uur, of van 11:00-12:00 uur.", "Om negen uur dertig, of van elf uur tot twaalf uur."],
   ["Kijk op www.belastingdienst.nl.", "Kijk op belastingdienst punt nl."],
-  ["Aanslag 2027, 10,3% meer", "Aanslag tweeduizend zevenentwintig, tien komma drie procent meer"],
+  ["Aanslag 2027, 10,3% meer", "Aanslag tweeduizend zeven en twintig, tien komma drie procent meer"],
   ["Binnen 2-3 weken de 1e termijn", "Binnen twee tot drie weken de eerste termijn"],
   ["Kenmerk 2026.123.456", "Kenmerk twee nul twee zes, één twee drie, vier vijf zes"],
   ["NL91 ABNA 0417 1643 00", "N L, negen één, A B N A, nul vier één zeven, één zes vier drie, nul nul"],
@@ -24,10 +24,10 @@ const CASES: [string, string][] = [
 describe("what Lettie's voice reads", () => {
   it.each(CASES)("%s", (written, spoken) => expect(speakable(written)).toBe(spoken));
 
-  it("writes numbers as Dutch words", () => {
+  it("writes numbers as Dutch words, with spaces because the model stumbles over long ones", () => {
     expect([1, 21, 22, 33, 80, 101, 1000, 2027, 12500, 1000000].map(numberWords)).toEqual([
-      "één", "eenentwintig", "tweeëntwintig", "drieëndertig", "tachtig", "honderdeen", "duizend",
-      "tweeduizend zevenentwintig", "twaalfduizend vijfhonderd", "één miljoen",
+      "één", "een en twintig", "twee en twintig", "drie en dertig", "tachtig", "honderd een", "duizend",
+      "tweeduizend zeven en twintig", "twaalfduizend vijfhonderd", "één miljoen",
     ]);
   });
 

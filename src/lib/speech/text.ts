@@ -12,19 +12,21 @@ const TENS = ["", "", "twintig", "dertig", "veertig", "vijftig", "zestig", "zeve
 const MONTHS = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 const MONTH = MONTHS.join("|");
 
-/** 1284 becomes "duizend tweehonderdvierentachtig". */
+/**
+ * 1284 becomes "duizend tweehonderd vier en tachtig". Officially long numbers are written as one word,
+ * but the model stumbles over those (276 was heard as 277, 396 as 390). With spaces it says them right.
+ */
 export function numberWords(n: number): string {
   if (n < 20) return ONES[n];
   if (n < 100) {
     const one = n % 10;
     const ten = TENS[Math.floor(n / 10)];
     if (!one) return ten;
-    const unit = one === 1 ? "een" : ONES[one];
-    return `${unit}${unit.endsWith("e") ? "ën" : "en"}${ten}`;
+    return `${one === 1 ? "een" : ONES[one]} en ${ten}`;
   }
   if (n < 1000) {
     const h = Math.floor(n / 100);
-    return `${h === 1 ? "" : ONES[h]}honderd${n % 100 === 1 ? "een" : n % 100 ? numberWords(n % 100) : ""}`;
+    return `${h === 1 ? "" : ONES[h]}honderd${n % 100 === 1 ? " een" : n % 100 ? ` ${numberWords(n % 100)}` : ""}`;
   }
   const [size, name] = n < 1e6 ? [1e3, "duizend"] : n < 1e9 ? [1e6, " miljoen"] : [1e9, " miljard"];
   const top = Math.floor(n / size);
@@ -35,7 +37,7 @@ export function numberWords(n: number): string {
 function yearWords(y: number): string {
   if (y < 1100 || y >= 2000) return numberWords(y);
   const rest = y % 100;
-  return `${numberWords(Math.floor(y / 100))}honderd${rest ? numberWords(rest) : ""}`;
+  return `${numberWords(Math.floor(y / 100))}honderd${rest ? ` ${numberWords(rest)}` : ""}`;
 }
 
 function ordinalWords(n: number): string {
