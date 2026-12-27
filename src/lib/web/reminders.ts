@@ -101,6 +101,17 @@ export async function deleteReminder(deps: WebDeps, user: User, id: string) {
 }
 
 /**
+ * What a reminder says when it goes off at `at`, in the mail and on the phone: first what to do, then
+ * when ("Morgen, maandag 28 december").
+ */
+export function reminderText(r: Pick<Reminder, "what" | "deadline">, at: Date): { title: string; body: string } {
+  const what = r.what.replace(/\s+/g, " ").trim();
+  const days = Math.round((Date.parse(r.deadline) - Date.parse(todayIn(at))) / DAY_MS);
+  const soon = days === 0 ? "Vandaag, " : days === 1 ? "Morgen, " : days > 1 ? `Over ${days} dagen, ` : "";
+  return { title: what.charAt(0).toUpperCase() + what.slice(1), body: soon + formatDate(r.deadline, "nl") };
+}
+
+/**
  * Sends web reminders that are due, by email. People without email (a parent set up by family)
  * see them in the app; family members who may see them get the email instead.
  */
@@ -121,14 +132,16 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
   for (const r of due) {
     const user = await deps.store.getUser(r.userId);
     if (user && !user.remindersOff) {
-      const date = formatDate(r.deadline, "nl");
+      const { title, body } = reminderText(r, now);
+      const card = `${title}\n${body}`;
       if (user.email) {
+        const button = { label: forPerson(user.addressForm, "Uw herinneringen"), url: `${config.baseUrl}/app/herinneringen` };
         const ok = await mail({
           to: user.email,
           subject: `Herinnering: ${r.what}`,
-          text: `Hallo${user.name ? ` ${user.name}` : ""},\n\n${forPerson(user.addressForm, "U vroeg Lettie om u te herinneren")}: ${r.what}.\nDe datum is ${date}.\n\n${forPerson(user.addressForm, "U vindt het terug in de app")} onder Herinneringen: ${config.baseUrl}/app/herinneringen\n\nGroet,\nLettie`,
-          mark: `De datum is ${date}`,
-          button: { label: forPerson(user.addressForm, "Uw herinneringen"), url: `${config.baseUrl}/app/herinneringen` },
+          text: `Hallo${user.name ? ` ${user.name}` : ""},\n\n${forPerson(user.addressForm, "U vroeg Lettie om u te herinneren")}:\n\n${card}\n\n${button.label}: ${button.url}\n\nGroet,\nLettie`,
+          card,
+          button,
         });
         // Not marked as sent, so the next run tries again. After a day that has no use any more.
         if (!ok && now.getTime() - new Date(r.dueAt).getTime() < DAY_MS) continue;
@@ -140,8 +153,8 @@ export async function sendWebReminders(deps: WebDeps): Promise<number> {
           await mail({
             to: helper.email,
             subject: `${user.name ?? forPerson(helper.addressForm, "Uw familielid")}: ${r.what}`,
-            text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? forPerson(helper.addressForm, "Uw familielid")} heeft een herinnering van Lettie: ${r.what}, uiterlijk ${date}.\nMisschien fijn om even te helpen.\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
-            mark: `uiterlijk ${date}`,
+            text: `Hallo${helper.name ? ` ${helper.name}` : ""},\n\n${user.name ?? forPerson(helper.addressForm, "Uw familielid")} heeft een herinnering van Lettie:\n\n${card}\n\nMisschien fijn om even te helpen.\n\nBekijk in Lettie: ${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+            card,
             button: { label: "Bekijk in Lettie", url: `${config.baseUrl}/app/familie` },
           });
         }

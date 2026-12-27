@@ -5,6 +5,7 @@ import { ResendEmailSender, type EmailMessage } from "@/lib/web/email";
 import { mailHtml } from "@/lib/web/mail-html";
 import { ensureFamily, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import type { WebDeps } from "@/lib/web/deps";
+import { reminderText } from "@/lib/web/reminders";
 import { setup } from "./helpers";
 
 const msg = (m: Partial<EmailMessage>): EmailMessage => ({ to: "a@b.nl", subject: "s", text: "t", ...m });
@@ -78,5 +79,27 @@ describe("mail in Lettie's look", () => {
     expect(bodies[0].text).toBe("Hallo");
     expect(bodies[0].html).toContain("Hallo");
     expect(bodies[1].html).toBeUndefined();
+  });
+});
+
+describe("what a reminder says", () => {
+  const says = (deadline: string, at = "2026-12-27T09:00:00Z", what = "aanslag  betalen\n") => reminderText({ what, deadline }, new Date(at));
+
+  it("first what to do, then when", () => {
+    expect(says("2026-12-28")).toEqual({ title: "Aanslag betalen", body: "Morgen, maandag 28 december" });
+    expect(says("2026-12-27").body).toBe("Vandaag, zondag 27 december");
+    expect(says("2026-12-30").body).toBe("Over 3 dagen, woensdag 30 december");
+    expect(says("2026-12-26").body).toBe("zaterdag 26 december");
+  });
+
+  it("counts days in Dutch time", () => {
+    expect(says("2026-12-28", "2026-12-27T23:30:00Z").body).toBe("Vandaag, maandag 28 december");
+  });
+
+  it("puts both on the highlighter, and the link only on the button", () => {
+    const url = `${config.baseUrl}/app/herinneringen`;
+    const html = mailHtml(msg({ text: `Hallo,\n\nTest <b>\nMorgen\n\nUw herinneringen: ${url}`, card: "Test <b>\nMorgen", button: { label: "Uw herinneringen", url } }));
+    expect(html).toMatch(/font-size:28px[^>]*>Test &lt;b&gt;<\/div>/);
+    expect(count(html, "Uw herinneringen")).toBe(1);
   });
 });

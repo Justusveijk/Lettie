@@ -54,6 +54,12 @@ const paragraph = (html: string) => `<p style="margin:0 0 22px">${html}</p>`;
 const codeBlock = (code: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td bgcolor="${LIME}" style="background-color:${LIME};color:${INK};padding:14px 18px 14px 24px;border-radius:6px;font-family:${FONT};font-size:44px;line-height:52px;font-weight:800;letter-spacing:6px;white-space:nowrap">${escape(code)}</td></tr></table>`;
 
+const card = (text: string) => {
+  // "28 december" stays on one line.
+  const [first, ...rest] = text.split("\n");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px"><tr><td bgcolor="${LIME}" style="background-color:${LIME};color:${INK};padding:18px 20px;border-radius:6px;font-family:${FONT};overflow-wrap:anywhere"><div style="font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.4px">${escape(first)}</div><div style="font-size:19px;line-height:28px;font-weight:600;padding-top:4px">${rest.map((l) => escape(l).replace(/(\d) (?=[a-z])/g, "$1&nbsp;")).join("<br>")}</div></td></tr></table>`;
+};
+
 const button = ({ label, url }: { label: string; url: string }) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px"><tr><td class="btn" bgcolor="${INK}" style="background-color:${INK};border-radius:10px"><a class="btn-text" href="${escape(url)}" style="display:inline-block;padding:15px 26px;color:#ffffff;font-family:${FONT};font-size:19px;line-height:26px;font-weight:700;text-decoration:none">${escape(label)}</a></td></tr></table>`;
 
@@ -65,6 +71,10 @@ function body(msg: EmailMessage): string {
       out.push(codeBlock(block));
       continue;
     }
+    if (msg.card && block === msg.card) {
+      out.push(card(block));
+      continue;
+    }
     let lines: string[] = [];
     const flush = () => {
       if (lines.length) out.push(paragraph(lines.join("<br>")));
@@ -72,9 +82,9 @@ function body(msg: EmailMessage): string {
     };
     for (const line of block.split("\n")) {
       if (msg.button && line.endsWith(msg.button.url)) {
-        // "U vindt het in de app: <link>" becomes that sentence with the button under it.
+        // "U vindt het in de app: <link>" becomes that sentence with the button under it; "Uw herinneringen: <link>" is the button itself.
         const before = line.slice(0, -msg.button.url.length).trim().replace(/:$/, ".");
-        if (before) lines.push(inline(before));
+        if (before && before !== `${msg.button.label}.`) lines.push(inline(before));
         flush();
         out.push(button(msg.button));
         continue;

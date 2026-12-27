@@ -1,7 +1,6 @@
 "use server";
 
 import { appStoreOf } from "@/lib/app-stores";
-import { config } from "@/lib/config";
 import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,6 +8,7 @@ import { creditsLeft, ipKey, withinLimit } from "@/lib/limits";
 import { closeAccount, createInvite, createMemberLink, ensureFamily, leaveFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
+import { reportAnswer } from "@/lib/web/reports";
 import { currentUser, requireUser, signIn, signOut, signOutElsewhere } from "@/lib/web/session";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { isPaying } from "@/lib/plan";
@@ -302,26 +302,15 @@ export interface ReportState {
   error?: string;
 }
 
-/** "Dit antwoord klopt niet": goes to the people behind Lettie, with only what was typed here and the kind of question. */
+/** "Dit antwoord klopt niet": goes to the people behind Lettie (src/lib/web/reports.ts). */
 export async function reportAnswerAction(_: ReportState, form: FormData): Promise<ReportState> {
   const user = await requireUser();
-  const deps = getDeps();
+  const deps = getWebDeps();
   const what = str(form, "what").trim().slice(0, 1000);
   if (!what) return { error: "Schrijf kort wat er niet klopt." };
   const check = await deps.store.getCheck(str(form, "checkId"));
   if (!check || check.userId !== user.id) return { error: "Dit antwoord bestaat niet meer." };
-  const later = { error: "Versturen lukt nu niet. Probeer het later nog eens." };
-  if (!deps.email || !(await withinLimit(deps.store, `report:${user.id}`, 24 * 3600, 10))) return later;
-  try {
-    await deps.email.send({
-      to: config.supportEmail,
-      subject: "Melding over een antwoord",
-      text: `${what}\n\nSoort: ${check.kind}\nAntwoord: ${check.id} (${check.createdAt})\nVan: ${user.email ?? "geen e-mailadres"}`,
-      plain: true,
-    });
-  } catch (err) {
-    deps.log?.("email_failed", { what: "report", error: String(err).slice(0, 120) });
-    return later;
-  }
+  const ok = (await withinLimit(deps.store, `report:${user.id}`, 24 * 3600, 10)) && (await reportAnswer(deps, user, check, what));
+  if (!ok) return { error: "Versturen lukt nu niet. Probeer het later nog eens." };
   return { sent: true };
 }

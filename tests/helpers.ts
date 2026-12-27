@@ -32,7 +32,7 @@ export class ScriptedAnalyzer implements Analyzer {
 /** The highlighted words, the code and the button must point at something in the text, or they silently don't show. */
 export class CheckedEmailSender extends MockEmailSender {
   async send(msg: EmailMessage) {
-    for (const part of [msg.mark, msg.code, msg.button?.url])
+    for (const part of [msg.mark, msg.code, msg.card, msg.button?.url])
       if (part !== undefined && !msg.text.includes(part)) throw new Error(`not in the mail: ${part}`);
     await super.send(msg);
   }

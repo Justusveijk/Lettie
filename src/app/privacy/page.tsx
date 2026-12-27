@@ -1,6 +1,7 @@
 import { Footer, Header } from "@/components/chrome";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
+import { REPORT_DAYS } from "@/lib/store/types";
 
 export const metadata = { title: "Privacyverklaring – Vraag Lettie" };
 
@@ -70,6 +71,10 @@ export default function Privacy() {
               <strong>Teller van gratis vragen en abonnement</strong>: om de dienst te kunnen leveren en te laten betalen.
             </li>
             <li>
+              <strong>Uw melding als een antwoord niet klopt</strong>: wat u typt, het soort vraag en uw e-mailadres, om Lettie te
+              verbeteren en u te kunnen antwoorden. Uw brief en het antwoord zitten er niet bij. Grondslag: gerechtvaardigd belang.
+            </li>
+            <li>
               <strong>Betaalgegevens</strong>: die verwerkt Mollie (of Apple of Google als u in de telefoon-app betaalt, en Stripe voor betalingen
               uit de VS). Zij zijn daarvoor zelf verantwoordelijk. Wij zien alleen of u betaald heeft.
             </li>
@@ -91,6 +96,7 @@ export default function Privacy() {
               code (hash) die daarvan is afgeleid. De teller van gratis vragen blijft na WIS ALLES 2 jaar bestaan,
               zodat wissen en opnieuw beginnen geen nieuwe gratis vragen geeft. Andere tellers verdwijnen na een uur of een dag.
             </li>
+            <li>Meldingen over een antwoord: maximaal {REPORT_DAYS} dagen, ook de mail die wij ervan krijgen.</li>
             <li>Facturen: 7 jaar, omdat de wet dat vraagt.</li>
           </ul>
 
@@ -100,7 +106,7 @@ export default function Privacy() {
             <li>Anthropic (Claude): het lezen en uitleggen van uw bericht. Anthropic traint niet op deze gegevens.</li>
             <li>Supabase (database, servers in Frankfurt) en Vercel (website en server, regio Frankfurt).</li>
             <li>Een spraak-naar-tekstdienst, als u spraakberichten stuurt of een vraag inspreekt.</li>
-            <li>Een e-maildienst, voor inlogcodes, herinneringen, het maandoverzicht, berichten over uw familie, bevestigingen van betalingen en herroepingen, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>
+            <li>Een e-maildienst, voor inlogcodes, herinneringen, het maandoverzicht, berichten over uw familie, bevestigingen van betalingen en herroepingen, uw melding over een antwoord, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>
           </ul>
           <p>
             Meta en Anthropic kunnen gegevens in de Verenigde Staten verwerken. Dat gebeurt onder het EU-VS Data Privacy
