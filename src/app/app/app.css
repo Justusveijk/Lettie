@@ -352,32 +352,12 @@ html:has(.lapp-top) {
     }
   }
 }
-.thinking {
-  display: flex;
-  align-items: center;
+.app-loading {
+  display: grid;
+  justify-items: center;
   gap: 1rem;
-  padding: 1rem;
-  border-radius: 12px;
-  background: #fff7cc;
-  margin-top: 1rem;
-}
-.thinking .spinner {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  border: 4px solid var(--rule);
-  border-top-color: var(--ink);
-  flex: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .thinking .spinner {
-    animation: spin 0.9s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  padding: 18vh 1rem 2rem;
+  font-size: 1.2rem;
 }
 
 /* waiting screen while Lettie works (covers the whole screen, readable without animation) */
@@ -399,6 +379,9 @@ html:has(.lapp-top) {
   border-radius: var(--radius-lg);
   padding: 1.6rem 1.4rem;
   box-shadow: 0 1px 0 var(--rule);
+}
+.waiting .lfold {
+  margin-bottom: 1rem;
 }
 .waiting h2 {
   margin: 0 0 0.4rem;

@@ -2,6 +2,7 @@
 
 import { addressed } from "@/components/addressed";
 import { useAddressForm } from "@/components/address-context";
+import { LettieFold } from "@/components/logo-fold";
 import { useEffect, useState } from "react";
 import { IconCheck } from "./icons";
 
@@ -9,7 +10,7 @@ import { IconCheck } from "./icons";
  * The screen while Lettie works on a question (usually 10 to 30 seconds, a web shop up to a
  * minute). Calm and clear for someone of 75: it covers the whole screen, says what is happening
  * in words, and moves on its own every few seconds, also with "reduce motion" on (no spinner
- * needed to see that something is happening). It says plainly that they may put the phone down.
+ * needed to see that something is happening; the logo folds once and then stays still). It says plainly that they may put the phone down.
  */
 
 type Step = { at: number; text: string };
@@ -51,6 +52,7 @@ export function Waiting({ startedAt: given, sending }: { startedAt?: number; sen
     form,
     <div className="waiting" role="dialog" aria-modal="true" aria-labelledby="waiting-title">
       <div className="waiting-in">
+        <LettieFold size={64} />
         <h2 id="waiting-title">Lettie is bezig</h2>
         <p className="waiting-lede">U hoeft niets te doen. Het antwoord verschijnt vanzelf op dit scherm.</p>
 
