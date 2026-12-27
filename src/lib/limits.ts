@@ -162,6 +162,10 @@ export const LIMITS = {
   checkoutsPerIpPerHour: { window: HOUR, limit: 10 },
   /** Waiting list sign-ups from one network address per hour. Roomy: phones on mobile data share addresses. */
   waitlistPerIpPerHour: { window: HOUR, limit: 30 },
+  /** "You're on the list" mails to one address per day, so the form can't be used to fill someone's mailbox. */
+  waitlistMailsPerEmailPerDay: { window: DAY, limit: 1 },
+  /** "You're on the list" mails per day in total. The mail service's free plan sends 100 a day, and sign-in codes need room too. */
+  waitlistMailsPerDay: { window: DAY, limit: 70 },
   /** Voice transcriptions per person per day. */
   transcriptionsPerUserPerDay: { window: DAY, limit: 60 },
   /** Pieces of answers read aloud per person per day (an answer is about 5 to 10). Each costs seconds of computing time. */
