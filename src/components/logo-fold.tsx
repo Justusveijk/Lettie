@@ -4,18 +4,22 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { LettieMark } from "./logo";
 import "./logo-fold.css";
 
-/** The logo folding itself once, ending on the still logo. `loop`: folds and unfolds while something loads. Decorative, like LettieMark. */
-export function LettieFold({ size = 40, loop }: { size?: number; loop?: boolean }) {
+/** The logo folding itself once, ending on the still logo. Decorative, like LettieMark. */
+export function LettieFold({ size = 40 }: { size?: number }) {
   return (
-    <span className={loop ? "lfold lfold-loop" : "lfold"} aria-hidden="true" style={{ "--u": `${size / 64}px` } as CSSProperties}>
+    <span className="lfold" aria-hidden="true" style={{ "--u": `${size / 64}px` } as CSSProperties}>
       <span className="lfold-stage">
         <span className="lfold-sheet" />
+        <span className="lfold-sheet lfold-sheet-3" />
+        <span className="lfold-sheet lfold-sheet-2" />
+        <span className="lfold-sheet lfold-sheet-1" />
         <span className="lfold-corner" />
         <span className="lfold-left-out" />
         <span className="lfold-bottom-out">
           <i />
         </span>
         <span className="lfold-left-in" />
+        <span className="lfold-left-done" />
         <span className="lfold-bottom-in" />
         <span className="lfold-gap-left" />
         <span className="lfold-gap-bottom" />
