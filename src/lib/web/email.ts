@@ -6,6 +6,8 @@ export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Where "Reply" goes, when that is not Lettie's own mailbox. */
+  replyTo?: string;
 }
 
 export interface EmailSender {
@@ -27,7 +29,7 @@ export class ResendEmailSender implements EmailSender {
       const res = await this.fetchImpl("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+        body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text, reply_to: msg.replyTo }),
       });
       if (res.ok) return;
       // Resend allows only a few mails a second; many reminders are due at the same hour.

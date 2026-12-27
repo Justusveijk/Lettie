@@ -133,7 +133,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           Iets anders vragen
         </Link>
       </p>
-      {check.reply && <ReportAnswer checkId={check.id} />}
+      {check.reply && <ReportAnswer checkId={check.id} email={user.email ?? null} />}
     </>,
   );
 }
