@@ -352,12 +352,37 @@ html:has(.lapp-top) {
     }
   }
 }
+/* a screen that takes more than a moment to open */
 .app-loading {
-  display: grid;
-  justify-items: center;
-  gap: 1rem;
-  padding: 18vh 1rem 2rem;
-  font-size: 1.2rem;
+  animation: app-loading 0.25s ease-out 0.4s both;
+}
+@keyframes app-loading {
+  from {
+    opacity: 0;
+  }
+}
+.app-loading span {
+  display: block;
+  height: 1.1rem;
+  border-radius: 0.55rem;
+  background: var(--rule);
+  opacity: 0.6;
+}
+.app-loading span + span {
+  margin-top: 1rem;
+}
+.app-loading span:last-child {
+  width: 60%;
+}
+.app-loading .app-loading-title {
+  width: 55%;
+  height: 2rem;
+  border-radius: 1rem;
+  margin: 0.8rem 0 1.4rem;
+}
+.app-loading p {
+  text-align: center;
+  color: var(--muted);
 }
 
 /* waiting screen while Lettie works (covers the whole screen, readable without animation) */
@@ -379,9 +404,6 @@ html:has(.lapp-top) {
   border-radius: var(--radius-lg);
   padding: 1.6rem 1.4rem;
   box-shadow: 0 1px 0 var(--rule);
-}
-.waiting .lfold {
-  margin-bottom: 1rem;
 }
 .waiting h2 {
   margin: 0 0 0.4rem;
