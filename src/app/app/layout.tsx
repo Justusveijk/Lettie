@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AddressProvider } from "@/components/address-context";
 import { LettieLogo } from "@/components/logo";
 import { LettieSplash } from "@/components/logo-fold";
+import { inPhoneApp } from "@/lib/web/native";
 import { currentUser } from "@/lib/web/session";
 import { BottomNav, TopLinks } from "./_components/nav";
 import { PendingPurchases } from "./_components/pending-purchases";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await currentUser();
+  const [user, phoneApp] = await Promise.all([currentUser(), inPhoneApp()]);
   return (
     <div className="lapp">
       <header className="lapp-top">
@@ -32,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AddressProvider form={user?.addressForm}>{children}</AddressProvider>
       </main>
       {user && <BottomNav />}
-      <LettieSplash />
+      <LettieSplash phoneApp={!!phoneApp} />
       <RegisterServiceWorker />
       {user && <PendingPurchases />}
     </div>

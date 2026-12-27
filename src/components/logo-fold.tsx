@@ -4,10 +4,10 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { LettieMark } from "./logo";
 import "./logo-fold.css";
 
-/** The logo folding itself once, ending on the still logo. Decorative, like LettieMark. */
-export function LettieFold({ size = 40 }: { size?: number }) {
+/** The logo folding itself once, ending on the still logo. `loop`: folds and unfolds while something loads. Decorative, like LettieMark. */
+export function LettieFold({ size = 40, loop }: { size?: number; loop?: boolean }) {
   return (
-    <span className="lfold" aria-hidden="true" style={{ "--u": `${size / 64}px` } as CSSProperties}>
+    <span className={loop ? "lfold lfold-loop" : "lfold"} aria-hidden="true" style={{ "--u": `${size / 64}px` } as CSSProperties}>
       <span className="lfold-stage">
         <span className="lfold-sheet" />
         <span className="lfold-corner" />
@@ -41,11 +41,25 @@ export function LettieMarkOnOpen({ size }: { size?: number }) {
   return useFirstOpen() ? <LettieFold size={size} /> : <LettieMark size={size} />;
 }
 
-/** Opening screen of the installed app (home-screen icon). Hidden in a normal browser tab. */
-export function LettieSplash() {
+/**
+ * Runs while the page is read, before anything shows. The phone app covers the page with its own
+ * still screen until the page has loaded, so the folding starts then and not before. A page that
+ * loads again later in the same visit (a tap on a reminder, back from a payment) skips it.
+ */
+const START_IN_PHONE_APP = `(function(){
+  var c=document.documentElement.classList;
+  try{if(sessionStorage.getItem("lettie-opened")){c.add("lsplash-skip");return}sessionStorage.setItem("lettie-opened","1")}catch(e){}
+  addEventListener("load",function(){c.add("lsplash-go")});
+})()`;
+
+/** Opening screen of the installed app (home-screen icon) and the phone app. Hidden in a normal browser tab. */
+export function LettieSplash({ phoneApp }: { phoneApp?: boolean }) {
   return useFirstOpen() ? (
-    <div className="lsplash" aria-hidden="true">
-      <LettieFold size={128} />
-    </div>
+    <>
+      {phoneApp && <script dangerouslySetInnerHTML={{ __html: START_IN_PHONE_APP }} />}
+      <div className={phoneApp ? "lsplash lsplash-phone" : "lsplash"} aria-hidden="true">
+        <LettieFold size={128} />
+      </div>
+    </>
   ) : null;
 }
