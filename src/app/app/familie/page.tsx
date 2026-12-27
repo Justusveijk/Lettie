@@ -16,8 +16,9 @@ import { ShareLink } from "./share-link";
 
 export const metadata = { title: "Familie" };
 
-export default async function FamilyPage() {
+export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ fout?: string }> }) {
   const user = await requireUser();
+  const { fout } = await searchParams;
   const { family, members, seats } = await familyOverview(getWebDeps(), user);
   const others = members.filter((m) => !m.isMe);
   const plan = await planView(user);
@@ -53,6 +54,13 @@ export default async function FamilyPage() {
       <p className="lapp-lede">
         Gebruik Lettie samen. Uw brieven en antwoorden blijven privé.
       </p>
+
+      {fout === "betaler" && (
+        <p className="error" role="alert">
+          U betaalt voor dit gezin. Zeg eerst het abonnement op bij <Link href="/app/abonnement">Abonnement</Link>, dan kunt u eruit
+          stappen.
+        </p>
+      )}
 
       {family && !paid && (
         <p className="notice">

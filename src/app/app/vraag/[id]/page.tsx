@@ -9,8 +9,10 @@ import { remindFromCheckAction } from "../../actions";
 import { kindLabel, shortDate, verdictFor, whenText } from "../../_components/format";
 import { IconBell, IconCheck, IconShield, IconWarn } from "../../_components/icons";
 import { FeatureUpsell } from "../../_components/upgrade";
+import { ReminderSync } from "../../_components/reminder-sync";
 import { CopyDraft } from "./copy-draft";
 import { FollowUp } from "./follow-up";
+import { ReportAnswer } from "./report-answer";
 import { ReadAloud } from "./read-aloud";
 
 export const metadata = { title: "Antwoord" };
@@ -34,6 +36,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   return addressed(
     user.addressForm,
     <>
+      <ReminderSync user={user} />
       <p className="hint" style={{ marginTop: 0 }}>
         <Link href="/app/geschiedenis">‹ Eerder gevraagd</Link> · {kindLabel(check)} · {shortDate(check.createdAt)}
       </p>
@@ -130,6 +133,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
           Iets anders vragen
         </Link>
       </p>
+      {check.reply && <ReportAnswer checkId={check.id} />}
     </>,
   );
 }

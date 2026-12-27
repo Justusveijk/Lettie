@@ -1,7 +1,7 @@
 import { config } from "@/lib/config";
 import { getDeps, getPaymentProvider, paymentsReady } from "@/lib/deps";
 import { clampExtra } from "@/lib/seats";
-import { createPendingFamily } from "@/lib/families";
+import { createPendingFamily, moveToFamily } from "@/lib/families";
 import { goToPayment } from "@/lib/pay-redirect";
 import { ipKey, LIMITS, withinLimit } from "@/lib/limits";
 import { signToken, verifyToken } from "@/lib/privacy";
@@ -38,9 +38,12 @@ export async function POST(request: Request) {
   // Someone already in a family (invited, or with bought questions) pays for that family, so nobody
   // is moved out of it and bought questions aren't left behind.
   const current = user?.familyId ? await store.getFamily(user.familyId) : null;
-  const existing = current && (pack || current.status !== "active") ? current : null;
-  const family = existing ?? (await createPendingFamily(store, { email, currency }));
-  if (user && user.familyId !== family.id) await store.updateUser(user.id, { familyId: family.id });
+  // A running plan is never bought twice, and an old payment link never moves anyone out of a paid family.
+  if (current?.status === "active" && !pack) {
+    return Response.redirect(`${config.baseUrl}/betalen?t=${encodeURIComponent(String(form.get("t")))}&fout=actief`, 303);
+  }
+  const family = current ?? (await createPendingFamily(store, { email, currency }));
+  if (user) await moveToFamily(store, user, family.id);
 
   const provider = getPaymentProvider(currency);
   const thanks = `${config.baseUrl}/${currency === "USD" ? "en/thanks" : "bedankt"}?f=${signToken({ f: family.id, exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }, "thanks")}${userToken ? "&self=1" : ""}${pack ? "&pakket=1" : ""}`;

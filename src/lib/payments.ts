@@ -36,6 +36,10 @@ export type PaymentEvent =
       interval?: BillingInterval;
       extraSeats?: number;
       paidAt?: string;
+      /** The exact end of what was paid for, when the provider says so (Apple, Google). */
+      paidUntil?: string;
+      /** Who made this first payment: from now on they are the payer. */
+      payerEmail?: string;
     }
   | { type: "past_due"; familyId?: string; customerId?: string; subscriptionId?: string }
   | { type: "cancelled"; familyId?: string; customerId?: string; subscriptionId?: string }
@@ -120,7 +124,7 @@ export class MollieProvider implements PaymentProvider {
       redirectUrl: req.redirectUrl,
       cancelUrl: req.cancelUrl,
       webhookUrl: this.webhookUrl(),
-      metadata: { familyId: req.family.id, kind: "first", interval, extraSeats },
+      metadata: { familyId: req.family.id, kind: "first", interval, extraSeats, ...(req.email ? { payer: req.email } : {}) },
     });
     const url = payment.getCheckoutUrl();
     if (!url) throw new Error("Mollie gave no checkout URL");
@@ -132,7 +136,7 @@ export class MollieProvider implements PaymentProvider {
     const id = new URLSearchParams(rawBody).get("id");
     if (!id?.startsWith("tr_")) return { type: "ignored" };
     const payment = await this.mollie.payments.get(id);
-    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string; questions?: number; interval?: string; extraSeats?: number };
+    const meta = (payment.metadata ?? {}) as { familyId?: string; kind?: string; questions?: number; interval?: string; extraSeats?: number; payer?: string };
     // Mollie keeps status "paid" after a refund or a direct debit that was taken back (storneren).
     const cents = (a?: { value: string }) => Math.round(Number(a?.value ?? 0) * 100);
     const refunded = cents(payment.amountRefunded) > 0 && cents(payment.amountRefunded) >= cents(payment.amount);
@@ -164,7 +168,7 @@ export class MollieProvider implements PaymentProvider {
       if (payment.status !== PaymentStatus.paid || !meta.familyId || !payment.customerId) return { type: "ignored" };
       const interval: BillingInterval = meta.interval === "year" ? "year" : "month";
       const extraSeats = clampExtra(meta.extraSeats);
-      const done = { type: "activated" as const, familyId: meta.familyId, customerId: payment.customerId, interval, extraSeats, paidAt: payment.paidAt };
+      const done = { type: "activated" as const, familyId: meta.familyId, customerId: payment.customerId, interval, extraSeats, paidAt: payment.paidAt, ...(meta.payer ? { payerEmail: meta.payer } : {}) };
       // Mollie repeats webhooks (also after a partial refund), and anyone can post a known payment id
       // here. Each first payment starts one subscription, ever, or a replay would charge the family
       // twice, or start charging again after they cancelled.
@@ -177,6 +181,9 @@ export class MollieProvider implements PaymentProvider {
       const start = addMonths(new Date(payment.paidAt ?? Date.now()), INTERVAL_MONTHS[interval]);
       const subscription = await this.mollie.customerSubscriptions.create({
         customerId: payment.customerId,
+        // Debit the account that just paid. Without this Mollie may pick any account this family ever
+        // paid from, for example that of a son who paid before his sister took over.
+        ...(payment.mandateId ? { mandateId: payment.mandateId } : {}),
         amount: { currency: "EUR", value: amount(planEurCents(interval, extraSeats)) },
         interval: interval === "year" ? "12 months" : "1 month",
         startDate: start.toISOString().slice(0, 10),
@@ -358,7 +365,7 @@ export class StripeProvider implements PaymentProvider {
 export class MockPaymentProvider implements PaymentProvider {
   name = "mock" as const;
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
-    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl, ...(req.kind === "pack" ? { kind: "pack" } : { interval: req.interval ?? "month", extra: String(clampExtra(req.extraSeats)) }) });
+    const params = new URLSearchParams({ family: req.family.id, next: req.redirectUrl, ...(req.kind === "pack" ? { kind: "pack" } : { interval: req.interval ?? "month", extra: String(clampExtra(req.extraSeats)), ...(req.email ? { payer: req.email } : {}) }) });
     return { url: `${config.baseUrl}/api/payments/mock/complete?${params}` };
   }
   async handleWebhook(rawBody: string): Promise<PaymentEvent> {

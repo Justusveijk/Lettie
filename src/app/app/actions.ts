@@ -1,13 +1,15 @@
 "use server";
 
+import { appStoreOf } from "@/lib/app-stores";
+import { config } from "@/lib/config";
 import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { creditsLeft, ipKey, withinLimit } from "@/lib/limits";
-import { closeAccount, createInvite, createMemberLink, ensureFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
+import { closeAccount, createInvite, createMemberLink, ensureFamily, leaveFamily, redeemInvite, redeemMemberLink, requestEmailCode, verifyEmailCode } from "@/lib/web/accounts";
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
-import { currentUser, requireUser, signIn, signOut } from "@/lib/web/session";
+import { currentUser, requireUser, signIn, signOut, signOutElsewhere } from "@/lib/web/session";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { isPaying } from "@/lib/plan";
 import { checkPayments, withdraw, withdrawPack } from "@/lib/web/payments";
@@ -79,6 +81,8 @@ export async function acceptInviteAction(form: FormData) {
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
   if (!existing) await signIn(res.user.id);
+  // Whoever used to help with this account may still be signed in to it somewhere.
+  else if (existing.managedByFamily && existing.familyId !== res.user.familyId) await signOutElsewhere(existing.id);
   redirect(existing ? "/app/familie" : "/app/begin");
 }
 
@@ -175,7 +179,9 @@ export async function familyLinkAction() {
 
 export async function leaveFamilyAction() {
   const user = await requireUser();
-  await getWebDeps().store.updateUser(user.id, { familyId: null });
+  if ((await leaveFamily(getWebDeps(), user)) === "payer") redirect("/app/familie?fout=betaler");
+  // A helper in that family may still be signed in to this account somewhere.
+  if (user.managedByFamily) await signOutElsewhere(user.id);
   redirect("/app/familie");
 }
 
@@ -185,6 +191,18 @@ export async function seatsAction(form: FormData) {
   const family = user.familyId ? await getWebDeps().store.getFamily(user.familyId) : null;
   const res = await changeExtraSeats(getWebDeps(), getPaymentProvider(family?.currency ?? "EUR"), user, form.get("delta") === "-1" ? -1 : 1);
   redirect(`/app/abonnement?plek=${res.ok ? "ok" : res.reason}`);
+}
+
+/**
+ * Before buying in the phone app: which family pays. Null when `newPlan` and the family already has the
+ * plan, so nobody buys it twice. A family whose app store plan ended is used again, with everyone in it.
+ */
+export async function storeAccountAction(newPlan: boolean): Promise<string | null> {
+  const user = await requireUser();
+  const deps = getWebDeps();
+  const current = user.familyId ? await deps.store.getFamily(user.familyId) : null;
+  const family = current && appStoreOf(current) ? current : (await ensureFamily(deps, user)).family;
+  return newPlan && isPaying(family) && family.status !== "cancelled" ? null : family.id;
 }
 
 /** After the bank: has the payment come in? Asks the payment service itself, at most 60 times an hour per person. */
@@ -242,22 +260,32 @@ export async function settingsAction(form: FormData) {
   const name = str(form, "name").trim().slice(0, 40);
   const deps = getWebDeps();
   const keepAnswers = !!form.get("keep");
+  const mayBeLinked = !!user.managedByFamily && !!user.familyLinkBy;
   await deps.store.updateUser(user.id, {
     name: name || null,
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
     keepAnswers,
     addressForm: addressFrom(form),
-    ...(user.managedByFamily ? { allowFamilyLink: !!form.get("relink") } : {}),
+    ...(mayBeLinked ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
-  // Family links switched off: any link already made stops working too.
-  if (user.managedByFamily && !form.get("relink")) await deps.store.revokeMemberLinks(user.id);
+  // Sign-in links switched off: links already made stop working, and whoever used one is signed out.
+  if (mayBeLinked && user.allowFamilyLink !== false && !form.get("relink")) {
+    await deps.store.revokeMemberLinks(user.id);
+    await signOutElsewhere(user.id);
+  }
   // Turning saving off: older answers go now, newer ones after a day (so the latest answer stays readable).
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
   }
   revalidatePath("/app", "layout");
   redirect("/app/instellingen?opgeslagen=1");
+}
+
+export async function signOutElsewhereAction() {
+  const user = await requireUser();
+  await signOutElsewhere(user.id);
+  redirect("/app/instellingen?elders=1#uitloggen");
 }
 
 export async function deleteAccountAction(form: FormData) {
@@ -267,4 +295,32 @@ export async function deleteAccountAction(form: FormData) {
   await closeAccount(getWebDeps(), getPaymentProvider, user);
   await signOut();
   redirect("/app/inloggen?gewist=1");
+}
+
+export interface ReportState {
+  sent?: boolean;
+  error?: string;
+}
+
+/** "Dit antwoord klopt niet": goes to the people behind Lettie, with only what was typed here and the kind of question. */
+export async function reportAnswerAction(_: ReportState, form: FormData): Promise<ReportState> {
+  const user = await requireUser();
+  const deps = getDeps();
+  const what = str(form, "what").trim().slice(0, 1000);
+  if (!what) return { error: "Schrijf kort wat er niet klopt." };
+  const check = await deps.store.getCheck(str(form, "checkId"));
+  if (!check || check.userId !== user.id) return { error: "Dit antwoord bestaat niet meer." };
+  const later = { error: "Versturen lukt nu niet. Probeer het later nog eens." };
+  if (!deps.email || !(await withinLimit(deps.store, `report:${user.id}`, 24 * 3600, 10))) return later;
+  try {
+    await deps.email.send({
+      to: config.supportEmail,
+      subject: "Melding over een antwoord",
+      text: `${what}\n\nSoort: ${check.kind}\nAntwoord: ${check.id} (${check.createdAt})\nVan: ${user.email ?? "geen e-mailadres"}`,
+    });
+  } catch (err) {
+    deps.log?.("email_failed", { what: "report", error: String(err).slice(0, 120) });
+    return later;
+  }
+  return { sent: true };
 }

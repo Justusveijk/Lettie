@@ -25,6 +25,12 @@
   animation-fill-mode: both;
 }
 
+/* While something loads: fold, unfold, and again. */
+.lfold-loop * {
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
 .lfold-stage {
   inset: 0;
   transform-origin: calc(var(--u) * 26.5) calc(var(--u) * 37.5);
@@ -210,6 +216,44 @@
     pointer-events: none;
     animation: lsplash 0.3s ease-in 1.75s both;
   }
+}
+
+/*
+  The same in the phone app, on white like the edges of the phone's screen around the page. It waits
+  for the page to be loaded (see LettieSplash). Should that signal never come, it leaves by itself.
+*/
+.lsplash-phone {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  pointer-events: none;
+  animation: lsplash 0.3s ease-in 8s both;
+}
+
+.lsplash-phone .lfold * {
+  animation-play-state: paused;
+}
+
+.lsplash-go .lsplash-phone {
+  animation: lsplash-go 0.3s ease-in 1.95s both;
+}
+
+/* A moment later than the page, while the phone's own opening screen fades out. */
+.lsplash-go .lsplash-phone .lfold * {
+  animation-play-state: running;
+  animation-delay: 0.2s;
+}
+
+.lsplash-skip .lsplash-phone {
+  display: none;
+}
+
+@keyframes lsplash-go {
+  from { opacity: 1; visibility: visible; }
+  to { opacity: 0; visibility: hidden; }
 }
 
 @keyframes lsplash {

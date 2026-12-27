@@ -1,3 +1,4 @@
+import { appStoreOf } from "./app-stores";
 import { config } from "./config";
 import { creditsLeft, freeUsedSoFar, personKey } from "./limits";
 import type { Store } from "./store/types";
@@ -48,8 +49,10 @@ type Who = Pick<User, "id" | "phone" | "familyId"> & { email?: string | null };
  * Does this family have the plan right now? Active: yes. After a failed payment: for the grace
  * period only. Cancelled: until the end of what was paid for.
  */
-export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil"> | null | undefined, now = new Date()): boolean {
+export function isPaying(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider"> | null | undefined, now = new Date()): boolean {
   if (!family) return false;
+  // The app store tells us when a plan ends. If that message ever gets lost, the plan still stops by itself.
+  if (family.status === "active" && appStoreOf(family) && family.paidUntil) return now.getTime() <= graceEnds(family.paidUntil).getTime();
   if (family.status === "active") return true;
   if (family.status === "past_due") return !!family.pastDueSince && now.getTime() <= graceEnds(family.pastDueSince).getTime();
   if (family.status === "cancelled") return !!family.paidUntil && now.getTime() <= new Date(family.paidUntil).getTime();
@@ -60,8 +63,16 @@ export function graceEnds(pastDueSince: string): Date {
   return new Date(new Date(pastDueSince).getTime() + config.graceDays * 24 * 3600 * 1000);
 }
 
+/**
+ * Is this family's plan running through another way of paying? A message from a store may not replace
+ * it: the buyer may have left the family since. Only the phone of a signed-in member may (the claim).
+ */
+export function runsElsewhere(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider">, store: "apple" | "google", now = new Date()): boolean {
+  return !!family.provider && family.provider !== store && family.status !== "cancelled" && isPaying(family, now);
+}
+
 /** A cancelled plan whose paid time is over: people in it start fresh. */
-export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil">, now = new Date()): boolean {
+export function hasEnded(family: Pick<Family, "status" | "pastDueSince" | "paidUntil" | "provider">, now = new Date()): boolean {
   return family.status === "cancelled" && !isPaying(family, now);
 }
 

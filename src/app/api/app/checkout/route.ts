@@ -1,10 +1,13 @@
 import { config } from "@/lib/config";
 import { getPaymentProvider, paymentsReady } from "@/lib/deps";
 import { goToPayment } from "@/lib/pay-redirect";
+import { isPaying } from "@/lib/plan";
 import { clampExtra } from "@/lib/seats";
 import type { Family, User } from "@/lib/types";
 import { ensureFamily } from "@/lib/web/accounts";
 import { getWebDeps, type WebDeps } from "@/lib/web/deps";
+import { appStoreOf } from "@/lib/app-stores";
+import { inPhoneApp } from "@/lib/web/native";
 import { currentUser } from "@/lib/web/session";
 
 /** Web app: start (or restart) the family subscription for the signed-in user's family. */
@@ -16,10 +19,12 @@ export async function POST(request: Request) {
   const deps = getWebDeps();
   // Mollie isn't connected yet: say so, instead of sending someone to a page that doesn't exist.
   if (!paymentsReady("EUR")) return Response.redirect(new URL("/app/abonnement?fout=betalen", request.url), 303);
+  // Apple and Google want their own payment in the phone app; the page there shows that instead.
+  if (await inPhoneApp()) return Response.redirect(new URL("/app/abonnement", request.url), 303);
   const { family } = await ensureFamily(deps, me);
   const pack = form.get("kind") === "pack";
   // After a failed payment they may pay again; a running plan is never bought twice.
-  if (!pack && family.status === "active") return Response.redirect(new URL("/app/abonnement", request.url), 303);
+  if (!pack && (family.status === "active" || (appStoreOf(family) && isPaying(family)))) return Response.redirect(new URL("/app/abonnement", request.url), 303);
   try {
     return goToPayment(pack ? await packCheckout(deps, me, family) : await planCheckout(deps, me, family, form));
   } catch (err) {
@@ -45,9 +50,9 @@ async function packCheckout(deps: WebDeps, me: User, family: Family): Promise<st
 }
 
 async function planCheckout(deps: WebDeps, me: User, family: Family, form: FormData): Promise<string> {
-  // Whoever pays now is the payer: they get the mails about payments and can add places.
+  // Whoever pays becomes the payer (mails, places, undoing the plan), but only once the money is in:
+  // opening the payment page must not take that over from the person who really pays.
   const email = me.email ?? family.payerEmail ?? null;
-  if (email !== family.payerEmail) await deps.store.updateFamily(family.id, { payerEmail: email });
   const provider = getPaymentProvider("EUR");
   const { url, customerId } = await provider.createCheckout({
     family,

@@ -169,5 +169,15 @@ export const LIMITS = {
 /** The caller's IP on Vercel (x-real-ip is set by Vercel's edge, not by the client), hashed. */
 export function ipKey(headers: Headers): string {
   const ip = headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  return hashKey(`ip:${ip}`);
+  return hashKey(`ip:${network(ip)}`);
+}
+
+/** One home or phone gets billions of IPv6 addresses (a /64), so those count as one. IPv4 stays as it is. */
+export function network(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.toLowerCase().split("%")[0].split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
 }

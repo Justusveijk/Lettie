@@ -3,8 +3,9 @@
 import { addressed } from "@/components/addressed";
 import { useAddressForm } from "@/components/address-context";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { IconCamera, IconFile, IconMic, IconSend, IconStop } from "./icons";
+import { hasNative, native, toFile } from "./native-bridge";
 import { Waiting } from "./waiting";
 
 const MAX_BYTES = 4 * 1024 * 1024; // all pages together
@@ -166,6 +167,10 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
     e.target.value = "";
+    addFiles(files);
+  }
+
+  function addFiles(files: File[]) {
     if (files.length === 0) return;
     setError(null);
     const next = [...picked];
@@ -194,6 +199,34 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     }
     setPicked(next);
   }
+
+  /** In the phone app this opens the phone's letter scanner: straightens the page and takes several at once. */
+  async function takePhoto() {
+    if (!hasNative()) return camera.current?.click();
+    try {
+      addFiles((await native("scan")).map(toFile));
+    } catch {
+      camera.current?.click(); // no scanner on this device: the normal camera
+    }
+  }
+
+  // Something sent to Lettie from another app (a screenshot, a PDF, a text message) is put ready here.
+  const takeShared = useEffectEvent(async () => {
+    if (!hasNative()) return;
+    try {
+      const { text: words, files } = await native("takeShared");
+      if (words) setText((t) => (t ? `${t}\n${words}` : words).slice(0, 4000));
+      addFiles(files.map(toFile));
+    } catch {
+      setError("Lettie kon dit bestand niet openen. Probeer het via 'Foto of PDF kiezen'.");
+    }
+  });
+  useEffect(() => {
+    const onShared = () => void takeShared();
+    onShared();
+    window.addEventListener("lettie:shared", onShared);
+    return () => window.removeEventListener("lettie:shared", onShared);
+  }, []);
 
   function removePage(i: number) {
     const p = picked[i];
@@ -325,7 +358,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
 
       {picked.length === 0 && (
         <div className="ask-pick">
-          <button type="button" className="lbtn" onClick={() => camera.current?.click()} disabled={sending}>
+          <button type="button" className="lbtn" onClick={takePhoto} disabled={sending}>
             <IconCamera />
             Foto maken
           </button>
@@ -348,7 +381,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
       ))}
       {picked.length > 0 && picked.length < MAX_PAGES && !picked.some((p) => isPdf(p.file)) && (
         <div className="row-actions" style={{ marginTop: 0 }}>
-          <button type="button" className="lbtn quiet small" onClick={() => camera.current?.click()} disabled={sending}>
+          <button type="button" className="lbtn quiet small" onClick={takePhoto} disabled={sending}>
             <IconCamera />
             Nog een pagina
           </button>

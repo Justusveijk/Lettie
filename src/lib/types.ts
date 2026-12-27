@@ -44,6 +44,8 @@ export interface User {
   keepAnswers?: boolean;
   /** For managedByFamily accounts: family may make a new sign-in link (default on). */
   allowFamilyLink?: boolean;
+  /** Who may make that link: only the person who set this account up. Null: nobody. */
+  familyLinkBy?: string | null;
   /** How Lettie addresses this person in Dutch. Empty until they chose; then "u". */
   addressForm?: AddressForm | null;
 }
@@ -55,7 +57,7 @@ export interface Family {
   id: string;
   startCode: string;
   status: FamilyStatus;
-  provider: "mollie" | "stripe" | "mock" | null;
+  provider: "mollie" | "stripe" | "apple" | "google" | "mock" | null;
   providerCustomerId: string | null;
   providerSubscriptionId: string | null;
   payerEmail: string | null;

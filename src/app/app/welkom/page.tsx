@@ -38,6 +38,11 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           <input type="hidden" name="t" value={t} />
           {fout === "consent" && <p className="error">Zet eerst een vinkje bij de voorwaarden.</p>}
           {fout === "full" && <p className="error">Dit gezin is al vol.</p>}
+          {fout === "payer" && (
+            <p className="error">
+              U betaalt nu voor een ander gezin. Zeg dat abonnement eerst op bij <Link href="/app/abonnement">Abonnement</Link>.
+            </p>
+          )}
           {fout === "invalid" && <p className="error">Deze link werkt niet meer.</p>}
           <label className="toggle">
             <input type="checkbox" name="share" value="1" />
@@ -55,7 +60,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             </span>
           </label>
           <label className="toggle">
-            <input type="checkbox" name="relink" value="1" defaultChecked />
+            <input type="checkbox" name="relink" value="1" defaultChecked={!me} />
             <span>
               <strong>{from} mag een nieuwe inloglink voor mij maken</strong>
               Handig als u een nieuwe telefoon krijgt. Wie zo&apos;n link gebruikt, komt in uw account. U kunt dit later uitzetten.

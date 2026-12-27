@@ -1,3 +1,4 @@
+import { APP_STORES, appStoreOf, type AppStore } from "./app-stores";
 import { forPerson } from "./address";
 import { config } from "./config";
 import { eur, formatDate } from "./i18n";
@@ -31,6 +32,18 @@ async function toPayer(deps: MailDeps, family: Family, what: string, subject: st
 
 /** What someone agreed to: the law asks that they get this in writing. */
 export function planTerms(family: Family): string {
+  // Bought in the phone app: the store sends the receipt, and stopping or money back goes through the store.
+  const appStore = appStoreOf(family);
+  if (appStore) {
+    const { name, company, refundUrl, howToStop } = APP_STORES[appStore];
+    return `Gezinsabonnement op Lettie, voor ${seatsFor(family)} mensen, per ${family.interval === "year" ? "jaar" : "maand"}.
+Betaald via ${name}. De bon krijgt u van ${company}.${family.paidUntil ? `\nVolgende afschrijving: ${day(family.paidUntil)}. Dat gaat automatisch.` : ""}
+
+Stoppen kan altijd: ${howToStop}.
+Geld terug vraagt u bij ${company}: ${refundUrl}
+De voorwaarden: ${config.baseUrl}/voorwaarden
+Vragen? Mail ${config.supportEmail}.`;
+  }
   const year = family.interval === "year";
   const price = eur(planEurCents(family.interval ?? "month", family.extraSeats ?? 0));
   const next = family.paidUntil ? `\nVolgende afschrijving: ${day(family.paidUntil)}, daarna elk${year ? " jaar" : "e maand"}. Dat gaat automatisch.` : "";
@@ -46,13 +59,13 @@ Vragen? Mail ${config.supportEmail}.`;
 export const mailPlanStarted = (deps: MailDeps, family: Family) =>
   toPayer(deps, family, "plan_started", "Uw abonnement op Lettie is actief", `Hallo,\n\nBedankt, uw betaling is binnen. Uw hele gezin kan nu onbeperkt vragen stellen.\n\n${planTerms(family)}\n\nGroet,\nLettie`);
 
-export const mailPackBought = (deps: MailDeps, family: Family, questions: number, amountCents: number) =>
+export const mailPackBought = (deps: MailDeps, family: Family, questions: number, amountCents: number, appStore: AppStore | null = null) =>
   toPayer(
     deps,
     family,
     "pack_bought",
     "Uw losse vragen voor Lettie",
-    `Hallo,\n\nBedankt, uw betaling is binnen: ${questions} losse vragen voor ${eur(amountCents)} (inclusief btw). Dit is één betaling, geen abonnement. De vragen vervallen niet.\n\nBedenkt u zich binnen 14 dagen? Vragen die nog niet gebruikt zijn, betalen wij terug. Dat regelt u in de app, onder Abonnement: ${config.baseUrl}/app/abonnement\nDe voorwaarden: ${config.baseUrl}/voorwaarden\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+    `Hallo,\n\nBedankt, uw betaling is binnen: ${questions} losse vragen voor ${eur(amountCents)} (inclusief btw). Dit is één betaling, geen abonnement. De vragen vervallen niet.\n\n${appStore ? `Geld terug vraagt u bij ${APP_STORES[appStore].company}: ${APP_STORES[appStore].refundUrl}` : `Bedenkt u zich binnen 14 dagen? Vragen die nog niet gebruikt zijn, betalen wij terug. Dat regelt u in de app, onder Abonnement: ${config.baseUrl}/app/abonnement`}\nDe voorwaarden: ${config.baseUrl}/voorwaarden\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
   );
 
 export const mailPlanCancelled = (deps: MailDeps, family: Family) =>
