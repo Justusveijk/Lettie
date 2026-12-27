@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { AnswerReport, Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem } from "../types";
+import type { AnswerReport, Check, CreditPurchase, Family, InboundMessage, Reminder, User, VaultItem, WaitlistEntry } from "../types";
 import { stripContent } from "../privacy";
-import { REPORT_DAYS, UNCONSENTED_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
+import { REPORT_DAYS, UNCONSENTED_DAYS, WAITLIST_DAYS, type InboundStatus, type LimitResult, type LoginToken, type PurgeResult, type Store, type WebSession } from "./types";
 
 /* Row <-> object mapping. Column names are snake_case in Postgres. */
 
@@ -280,6 +280,7 @@ export class SupabaseStore implements Store {
     if (!user) return;
     if (user.phone) must(await this.db.from("inbound_messages").delete().eq("phone", user.phone));
     if (user.email) must(await this.db.from("login_tokens").delete().eq("email", user.email));
+    if (user.email) must(await this.db.from("waitlist").delete().eq("email", user.email));
     // checks, reminders, web sessions and sign-in links cascade
     must(await this.db.from("users").delete().eq("id", userId));
   }
@@ -339,6 +340,13 @@ export class SupabaseStore implements Store {
       await this.db
         .from("answer_reports")
         .insert({ id: r.id, user_id: r.userId, check_id: r.checkId, kind: r.kind, what: r.what, created_at: r.createdAt }),
+    );
+  }
+  async joinWaitlist(w: WaitlistEntry) {
+    must(
+      await this.db
+        .from("waitlist")
+        .upsert({ email: w.email, name: w.name, lang: w.lang, created_at: w.createdAt }, { onConflict: "email", ignoreDuplicates: true }),
     );
   }
   async getCheck(id: string) {
@@ -580,11 +588,13 @@ export class SupabaseStore implements Store {
     const limits = count(must(await this.db.from("rate_limits").delete().lt("expires_at", iso).select("key")));
     const reportCutoff = new Date(now.getTime() - REPORT_DAYS * 24 * 3600 * 1000).toISOString();
     const reports = count(must(await this.db.from("answer_reports").delete().lt("created_at", reportCutoff).select("id")));
+    const waitlistCutoff = new Date(now.getTime() - WAITLIST_DAYS * 24 * 3600 * 1000).toISOString();
+    const waitlist = count(must(await this.db.from("waitlist").delete().lt("created_at", waitlistCutoff).select("email")));
     const cutoff = new Date(now.getTime() - UNCONSENTED_DAYS * 24 * 3600 * 1000).toISOString();
     const stale = must(
       await this.db.from("users").select("id").is("consent_at", null).lt("created_at", cutoff).limit(500),
     ) as Row[];
     for (const u of stale) await this.deleteUserData(u.id as string);
-    return { sessions, loginTokens, limits, unconsentedUsers: stale.length, reports };
+    return { sessions, loginTokens, limits, unconsentedUsers: stale.length, reports, waitlist };
   }
 }

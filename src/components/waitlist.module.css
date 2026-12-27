@@ -1,0 +1,51 @@
+.top a {
+  font-size: var(--step--1);
+  padding: 0.75rem 0;
+}
+.box {
+  margin-top: 2rem;
+  max-width: 30rem;
+}
+.box input {
+  margin-bottom: 1.25rem;
+}
+.box :global(.btn) {
+  width: 100%;
+  justify-content: center;
+}
+.optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+.note {
+  font-size: 1.125rem;
+  color: var(--muted);
+  margin: 1rem 0 0;
+}
+.error {
+  color: var(--alert);
+  font-weight: 700;
+}
+.done {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+}
+.done h2 {
+  font-size: var(--step-2);
+}
+.done h2:focus {
+  outline: none;
+}
+.done p {
+  margin: 0;
+}
+/* Out of sight for people, still in the page for bots. */
+.trap {
+  position: absolute;
+  left: -9999px;
+}
+.together {
+  white-space: nowrap;
+}
