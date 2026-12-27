@@ -100,6 +100,7 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     to: email,
     subject: `Uw code voor Lettie: ${code}`,
     text: `Hallo,\n\nUw code om in te loggen bij Lettie is:\n\n${code}\n\nDe code werkt ${CODE_MINUTES} minuten. Heeft u dit niet zelf gevraagd? Dan kunt u deze mail negeren.\n\nGroet,\nLettie`,
+    code,
   };
   try {
     // The stand-in only keeps mail in memory: outside test mode nobody would ever get the code.

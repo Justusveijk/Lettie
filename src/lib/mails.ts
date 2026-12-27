@@ -7,7 +7,7 @@ import { seatsFor } from "./seats";
 import type { Store } from "./store/types";
 import { todayIn } from "./time";
 import type { Family } from "./types";
-import type { EmailSender } from "./web/email";
+import type { EmailMessage, EmailSender } from "./web/email";
 
 /** Mails about the plan, to whoever pays. Dutch only: the plan is sold in dollars nowhere yet. */
 
@@ -20,11 +20,11 @@ interface MailDeps {
 const day = (iso: string) => formatDate(todayIn(new Date(iso)), "nl", { year: true });
 
 /** Sends one mail to the payer, in "u" or "je". A mail that fails never undoes the payment itself. */
-async function toPayer(deps: MailDeps, family: Family, what: string, subject: string, text: string) {
+async function toPayer(deps: MailDeps, family: Family, what: string, subject: string, text: string, extras: Pick<EmailMessage, "mark" | "button"> = {}) {
   if (!deps.email || !family.payerEmail || family.currency !== "EUR") return;
   try {
     const form = (await deps.store.getUserByEmail(family.payerEmail))?.addressForm;
-    await deps.email.send({ to: family.payerEmail, subject: forPerson(form, subject), text: forPerson(form, text) });
+    await deps.email.send({ to: family.payerEmail, subject: forPerson(form, subject), text: forPerson(form, text), ...extras, mark: extras.mark && forPerson(form, extras.mark) });
   } catch (err) {
     deps.log?.("email_failed", { what, error: String(err).slice(0, 120) });
   }
@@ -57,7 +57,7 @@ Vragen? Mail ${config.supportEmail}.`;
 }
 
 export const mailPlanStarted = (deps: MailDeps, family: Family) =>
-  toPayer(deps, family, "plan_started", "Uw abonnement op Lettie is actief", `Hallo,\n\nBedankt, uw betaling is binnen. Uw hele gezin kan nu onbeperkt vragen stellen.\n\n${planTerms(family)}\n\nGroet,\nLettie`);
+  toPayer(deps, family, "plan_started", "Uw abonnement op Lettie is actief", `Hallo,\n\nBedankt, uw betaling is binnen. Uw hele gezin kan nu onbeperkt vragen stellen.\n\n${planTerms(family)}\n\nGroet,\nLettie`, { mark: "Uw hele gezin kan nu onbeperkt vragen stellen." });
 
 export const mailPackBought = (deps: MailDeps, family: Family, questions: number, amountCents: number, appStore: AppStore | null = null) =>
   toPayer(
@@ -66,6 +66,7 @@ export const mailPackBought = (deps: MailDeps, family: Family, questions: number
     "pack_bought",
     "Uw losse vragen voor Lettie",
     `Hallo,\n\nBedankt, uw betaling is binnen: ${questions} losse vragen voor ${eur(amountCents)} (inclusief btw). Dit is één betaling, geen abonnement. De vragen vervallen niet.\n\n${appStore ? `Geld terug vraagt u bij ${APP_STORES[appStore].company}: ${APP_STORES[appStore].refundUrl}` : `Bedenkt u zich binnen 14 dagen? Vragen die nog niet gebruikt zijn, betalen wij terug. Dat regelt u in de app, onder Abonnement: ${config.baseUrl}/app/abonnement`}\nDe voorwaarden: ${config.baseUrl}/voorwaarden\nVragen? Mail ${config.supportEmail}.\n\nGroet,\nLettie`,
+    { mark: "De vragen vervallen niet." },
   );
 
 export const mailPlanCancelled = (deps: MailDeps, family: Family) =>
@@ -75,4 +76,5 @@ export const mailPlanCancelled = (deps: MailDeps, family: Family) =>
     "plan_cancelled",
     "Uw abonnement op Lettie is opgezegd",
     `Hallo,\n\nHet gezinsabonnement op Lettie is opgezegd. Er wordt niets meer afgeschreven.${family.paidUntil ? ` Het werkt nog tot ${day(family.paidUntil)}.` : ""}\n\nToch weer beginnen? Dat kan altijd: ${config.baseUrl}/app/abonnement\n\nGroet,\nLettie`,
+    { mark: "Er wordt niets meer afgeschreven.", button: { label: "Naar Abonnement", url: `${config.baseUrl}/app/abonnement` } },
   );

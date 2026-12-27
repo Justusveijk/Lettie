@@ -15,6 +15,7 @@ export async function reportAnswer(deps: Pick<WebDeps, "store" | "email" | "log"
     ...(user.email && { replyTo: user.email }),
     subject: "Melding over een antwoord",
     text: `${what}\n\nSoort: ${check.kind}\nAntwoord: ${check.id} (${check.createdAt})\nVan: ${user.email ?? "geen e-mailadres"}`,
+    plain: true,
   });
   const [keep, mail] = await Promise.allSettled([kept, mailed]);
   if (keep.status === "rejected") deps.log?.("report_not_kept", { error: String(keep.reason).slice(0, 120) });
