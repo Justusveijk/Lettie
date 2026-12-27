@@ -30,14 +30,13 @@ export function InviteForm({ baseUrl, full, upsell }: { baseUrl: string; full: b
   return addressed(
     form,
     <form action={action} className="lcard">
-      <h2 style={{ marginTop: 0 }}>Iemand uitnodigen</h2>
       {state.error && (
         <p className="error" role="alert">
           {state.error}
         </p>
       )}
       <div className="field">
-        <label htmlFor="name">Naam</label>
+        <label htmlFor="name">Wie wilt u uitnodigen?</label>
         <input id="name" name="name" type="text" required maxLength={40} placeholder="Mam" />
       </div>
       <button className="lbtn wide" type="submit" disabled={pending}>

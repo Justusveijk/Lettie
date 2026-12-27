@@ -3,7 +3,7 @@ import { currentUser } from "@/lib/web/session";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
-import { helpedText, type PlanView } from "@/lib/web/plan-view";
+import { type PlanView } from "@/lib/web/plan-view";
 
 /** The three things that decide it, without "u" so the public pages can use it too. The full list sits behind a tap: see PaidExtras. */
 export function PaidList() {
@@ -68,24 +68,14 @@ export async function PackForm({ action, token }: { action: string; token?: stri
 
 /** The card when the free questions are used up. */
 export async function OutOfFreeCard({ plan }: { plan: PlanView }) {
-  const helped = helpedText(plan.month);
   return addressed(
     (await currentUser())?.addressForm,
-    <div className="lcard">
-      <h2 style={{ marginTop: 0 }}>
-        {plan.freeLimit === 1 ? "De gratis vraag is gebruikt" : `De ${plan.freeLimit} gratis vragen zijn op`}
-      </h2>
-      {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
-      <p>
-        Verder vragen kan voor {site.priceNl} per maand:
-      </p>
-      <PaidList />
+    <div className="out-of-free">
+      <h1 className="home-title">{plan.freeLimit === 1 ? "De gratis vraag is gebruikt" : "De gratis vragen zijn op"}</h1>
+      <p className="home-lede">Verder vragen kan voor {site.priceNl} per maand, met uw hele gezin.</p>
       <Link className="lbtn wide" href="/app/abonnement">
         Bekijk het abonnement
       </Link>
-      <p className="hint">
-        Losse vragen kopen kan ook. Of laat uw familie het regelen.
-      </p>
     </div>,
   );
 }

@@ -165,6 +165,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               offerPack={!plan.paying}
             >
               <PaidList />
+              <PaidExtras />
             </AppPlans>
           )}
           {!app && !store && (

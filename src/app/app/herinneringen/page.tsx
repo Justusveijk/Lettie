@@ -31,7 +31,7 @@ export default async function Reminders() {
       </p>
 
       {open.length === 0 ? (
-        <p className="empty">Geen herinneringen. Als een brief een datum heeft, kan Lettie u eraan herinneren.</p>
+        <p className="empty">Nog geen herinneringen.</p>
       ) : (
         <ul className="llist">
           {open.map((r) => {
@@ -53,7 +53,7 @@ export default async function Reminders() {
                   <form action={toggleReminderAction}>
                     <input type="hidden" name="id" value={r.id} />
                     <input type="hidden" name="done" value="1" />
-                    <button className="lbtn small" type="submit">
+                    <button className="lbtn quiet small" type="submit">
                       Gedaan
                     </button>
                   </form>
@@ -68,8 +68,7 @@ export default async function Reminders() {
         <AddReminder trial={!plan.paying} />
       ) : (
         <FeatureUpsell>
-          U heeft uw gratis herinnering al gebruikt. Met het gezinsabonnement zet u zoveel herinneringen als u wilt, en Lettie zet ze
-          zelf klaar bij elke brief met een datum.
+          Uw gratis herinnering is gebruikt. Met het gezinsabonnement zet u er zoveel als u wilt.
         </FeatureUpsell>
       )}
 

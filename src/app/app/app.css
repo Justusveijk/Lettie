@@ -64,8 +64,8 @@ html:has(.lapp-top) {
   padding: 1.25rem 1.1rem 7.5rem;
 }
 .lapp-main h1 {
-  font-size: clamp(1.9rem, 6.5vw, 2.5rem);
-  margin-bottom: 0.4rem;
+  font-size: clamp(2.1rem, 8.5vw, 2.6rem);
+  margin-bottom: 0.9rem;
 }
 .lapp-main h2 {
   font-size: 1.5rem;
@@ -73,7 +73,7 @@ html:has(.lapp-top) {
 }
 .lapp-lede {
   color: var(--muted);
-  margin: 0 0 1.25rem;
+  margin: -0.4rem 0 1.25rem;
 }
 
 /* bottom tab bar */
@@ -114,9 +114,9 @@ html:has(.lapp-top) {
 .lapp-nav a[aria-current="page"] {
   color: var(--ink);
 }
-/* The active tab gets the highlighter behind its icon. */
+/* Pale blue: lime is only for the one thing to do on a screen. */
 .lapp-nav a[aria-current="page"] svg {
-  background: var(--marker);
+  background: var(--soft);
   border-radius: 999px;
   padding: 0.2rem 0.9rem;
   width: 3.6rem;
@@ -267,31 +267,69 @@ html:has(.lapp-top) {
 }
 
 /* ask box */
-.ask h1 {
+.ask {
   margin-bottom: 1rem;
 }
-.ask-pick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
-}
-.ask-pick .lbtn {
+.lbtn.ask-main {
   flex-direction: column;
-  gap: 0.3rem;
-  min-height: 6.25rem;
-  font-size: 1.1rem;
-  text-align: center;
-  line-height: 1.2;
+  gap: 0.4rem;
+  min-height: 8.75rem;
+  border-radius: 24px;
+  font-size: 1.6rem;
 }
-.ask-pick .lbtn svg {
-  width: 2.2rem;
-  height: 2.2rem;
+.lbtn.ask-main svg {
+  width: 3rem;
+  height: 3rem;
 }
-.ask-pick .voice {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  min-height: 4rem;
+.llist.ask-other {
+  margin: 0.9rem 0 0;
+}
+.ask-other button.row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ask-other button.row:hover {
+  background: var(--desk);
+}
+.ask-other svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: none;
+}
+.ask-text textarea {
+  margin-bottom: 0.75rem;
+}
+.ask-text h1 label,
+.ask-text h2 label {
+  font: inherit;
+  margin: 0;
+}
+.ask-text {
+  margin-top: 1rem;
+}
+.ask[data-step="type"] .ask-text {
+  margin-top: 0;
+}
+.lbtn.ask-send {
+  margin-top: 0.75rem;
+  min-height: 4.5rem;
+  font-size: 1.35rem;
+}
+.ask-back {
+  display: block;
+  margin: 0.6rem auto 0;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.5rem;
+}
+/* While somebody is typing or sending a photo, the rest of the home screen steps aside. */
+.lapp-main:has(.ask:not([data-step="start"])) :is(.home-rest, .out-of-free) {
+  display: none;
 }
 .ask-file {
   display: flex;
@@ -678,6 +716,7 @@ html:has(.lapp-top) {
   font-weight: 800;
   color: var(--ink);
   line-height: 1;
+  margin: 0 0 0.4rem;
 }
 .lapp-main .notice {
   font-size: 1.05rem;
@@ -758,52 +797,40 @@ html:has(.lapp-top) {
   border: 2px dashed var(--rule);
 }
 
-/* home: big promise line under the greeting, as in the brand sheet */
-.home-hello {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--muted);
-  margin: 0 0 0.35rem;
-}
+/* home: one large line, one sentence, one button */
 .lapp-main h1.home-title {
-  font-size: clamp(2.3rem, 9vw, 3rem);
-  line-height: 1.08;
+  font-size: clamp(2.6rem, 11vw, 3.25rem);
+  line-height: 1.1;
   letter-spacing: -0.03em;
-  margin-bottom: 0.75rem;
+  margin: 0.5rem 0 0.6rem;
 }
-/* Lines sit close together here, so the highlight starts lower and leaves the tails of the line above visible. */
-.home-title mark {
-  background: linear-gradient(transparent 18%, var(--marker) 18%);
+.home-lede {
+  font-size: 1.3rem;
+  line-height: 1.45;
+  margin: 0 0 1.4rem;
+  text-wrap: balance;
 }
-/* "Al geld overgemaakt?": calm peach, always visible, help after a scam is free */
+.out-of-free {
+  margin-bottom: 2.5rem;
+}
+/* "Al geld overgemaakt?": calm peach, always on the home screen */
 .help-after {
-  display: block;
   background: var(--peach);
-  border-radius: 24px;
-  padding: 1.25rem 1.35rem;
-  margin: 1.25rem 0 0;
-  color: var(--text);
-  text-decoration: none;
+  border-radius: 18px;
+  padding: 0.9rem 1.15rem;
+  margin: 1rem 0 0;
 }
 .help-after strong {
   display: block;
-  font-size: 1.3rem;
   color: var(--ink);
-  margin-bottom: 0.25rem;
 }
-.help-after span {
-  display: block;
-}
-.help-after .go {
-  margin-top: 0.5rem;
-  font-weight: 800;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+.home-rest > .hint {
+  margin-top: 1.25rem;
 }
 
 /* Extra features, folded away so the home screen keeps to one thing. */
 .lapp details.kan-ook,
+.lapp details.fold,
 .lapp details.extras {
   border-bottom: 0;
   max-width: none;
@@ -813,7 +840,8 @@ html:has(.lapp-top) {
   margin-bottom: 0.75rem;
 }
 .lapp details.kan-ook {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
+  padding: 0;
 }
 .kan-ook ul {
   padding-left: 1.2rem;

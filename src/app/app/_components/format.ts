@@ -51,9 +51,4 @@ export const verdictText = {
   no_warning_signs: "Geen waarschuwingstekens gevonden",
 } as const;
 
-export function greeting(now = new Date()): string {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Amsterdam" }).format(now));
-  return h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond";
-}
-
 export { addDays, todayIn };

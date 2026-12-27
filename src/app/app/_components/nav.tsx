@@ -29,19 +29,14 @@ export function BottomNav() {
   );
 }
 
+/** One link: the subscription is the first line under Instellingen. */
 export function TopLinks() {
   const path = usePathname();
-  const links = [
-    { href: "/app/abonnement", label: "Abonnement" },
-    { href: "/app/instellingen", label: "Instellingen" },
-  ];
   return (
     <div className="lapp-toplinks">
-      {links.map((l) => (
-        <Link key={l.href} href={l.href} aria-current={path.startsWith(l.href) ? "page" : undefined}>
-          {l.label}
-        </Link>
-      ))}
+      <Link href="/app/instellingen" aria-current={path.startsWith("/app/instellingen") ? "page" : undefined}>
+        Instellingen
+      </Link>
     </div>
   );
 }

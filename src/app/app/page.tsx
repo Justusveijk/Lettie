@@ -6,8 +6,7 @@ import { planView } from "@/lib/web/plan-view";
 import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
-import { greeting, kindLabel, shortDate, whenText } from "./_components/format";
-import { KindBadge } from "./_components/kind-badge";
+import { whenText } from "./_components/format";
 import { ReminderSync } from "./_components/reminder-sync";
 import { OutOfFreeCard } from "./_components/upgrade";
 
@@ -19,119 +18,77 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const { nieuw } = await searchParams;
   const app = await inPhoneApp();
   const deps = getWebDeps();
-  const [plan, checks, reminders] = await Promise.all([
-    planView(user),
-    deps.store.listChecks(user.id, 3),
-    deps.store.listReminders(user.id),
-  ]);
+  const [plan, reminders] = await Promise.all([planView(user), deps.store.listReminders(user.id)]);
   const { paying, freeLeft: left } = plan;
   const credits = plan.creditsLeft;
   const blocked = !paying && left === 0 && credits === 0;
-  const upcoming = reminders.slice(0, 3);
+  const next = reminders[0];
+  const when = next && whenText(next.deadline);
 
   return addressed(
     user.addressForm,
     <>
       <ReminderSync user={user} />
-      {nieuw && (
-        <p className="ok">
-          Welkom{user.name ? `, ${user.name}` : ""}!{" "}
-          {app ? (
-            "Tip: een vreemd bericht op uw telefoon? Maak er een schermafbeelding van, tik op Deel en kies Lettie."
-          ) : (
-            <>
-              Tip: zet Lettie op uw beginscherm, dan vindt u haar altijd terug. Hoe dat moet, staat onder{" "}
-              <Link href="/app/instellingen#beginscherm">Instellingen</Link>.
-            </>
-          )}
-        </p>
-      )}
-      <p className="home-hello">
-        {greeting()}
-        {user.name ? `, ${user.name}` : ""}
-      </p>
-      <h1 className="home-title">
-        Twijfelt u? Laat het Lettie <mark>even zien.</mark>
-      </h1>
-
+      {/* Help after a scam is always free, so asking stays possible, also when the free questions are used. */}
       {blocked && <OutOfFreeCard plan={plan} />}
-      {/* Help after a scam is always free, so the composer stays, also when the free questions are used. */}
-      <Composer voiceAvailable={!!deps.transcriber} />
-      {!paying && (
-        <p className="hint" style={{ marginTop: "-0.25rem" }}>
-          {blocked
-            ? "Bent u opgelicht? Daar helpt Lettie altijd gratis mee."
-            : left > 0
-              ? `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`
-              : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
+      <Composer
+        voiceAvailable={!!deps.transcriber}
+        second={blocked}
+        title={blocked ? "Bent u opgelicht?" : nieuw ? `Welkom${user.name ? `, ${user.name}` : ""}` : "Twijfelt u?"}
+        lede={blocked ? "Daar helpt Lettie altijd gratis mee." : "Laat Lettie uw brief of bericht zien."}
+      />
+
+      <div className="home-rest">
+        <p className="help-after">
+          <strong>Al geld overgemaakt?</strong> Bel direct uw bank.
         </p>
-      )}
 
-      <div className="help-after">
-        <strong>Al geld overgemaakt?</strong>
-        <span>Bel direct uw bank. Daarna helpt Lettie u, gratis.</span>
-      </div>
-
-      {upcoming.length > 0 && (
-        <>
-          <h2>Binnenkort</h2>
-          <ul className="llist">
-            {upcoming.map((r) => {
-              const w = whenText(r.deadline);
-              return (
-                <li key={r.id}>
-                  <Link className="row" href="/app/herinneringen">
-                    <span className="main">
-                      <span className="title" data-verbatim>{r.what}</span>
-                      <span className="meta" style={w.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
-                        {w.label}
-                      </span>
-                    </span>
-                    <span className="chev">›</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-
-      {checks.length > 0 && (
-        <>
-          <h2>Laatst gevraagd</h2>
-          <ul className="llist">
-            {checks.map((c) => (
-              <li key={c.id}>
-                <Link className="row" href={`/app/vraag/${c.id}`}>
-                  <KindBadge check={c} />
+        {next && when && (
+          <>
+            <h2>Binnenkort</h2>
+            <ul className="llist">
+              <li>
+                <Link className="row" href="/app/herinneringen">
                   <span className="main">
-                    <span className="title" data-verbatim>{c.summary}</span>
-                    <span className="meta">
-                      {kindLabel(c)} · {shortDate(c.createdAt)}
-                      {c.channel === "whatsapp" ? " · via WhatsApp" : ""}
+                    <span className="title" data-verbatim>{next.what}</span>
+                    <span className="meta" style={when.urgent ? { color: "var(--alert)", fontWeight: 700 } : undefined}>
+                      {when.label}
                     </span>
                   </span>
                   <span className="chev">›</span>
                 </Link>
               </li>
-            ))}
-          </ul>
-          <Link href="/app/geschiedenis">Alles bekijken</Link>
-        </>
-      )}
+            </ul>
+          </>
+        )}
 
-      <details className="lcard kan-ook">
-        <summary>Wat kan Lettie nog meer?</summary>
-        <ul>
-          <li>Een brief voor u schrijven</li>
-          <li>Uw vaste lasten nakijken</li>
-          <li>Uitleggen hoe uw telefoon werkt</li>
-          <li>
-            <Link href="/app/bonnetjes">Bonnen en garanties bewaren</Link>
-          </li>
-        </ul>
-        <p className="hint">Typ wat u wilt, of stuur een foto.</p>
-      </details>
+        {!paying && !blocked && (
+          <p className="hint">
+            {left > 0
+              ? `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`
+              : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
+          </p>
+        )}
+
+        <details className="kan-ook">
+          <summary>Wat kan Lettie nog meer?</summary>
+          <ul>
+            <li>Een brief voor u schrijven</li>
+            <li>Uw vaste lasten nakijken</li>
+            <li>Uitleggen hoe uw telefoon werkt</li>
+            <li>
+              <Link href="/app/bonnetjes">Bonnen en garanties bewaren</Link>
+            </li>
+          </ul>
+          <p>
+            {app ? (
+              "Een vreemd bericht op uw telefoon? Maak een schermafbeelding, tik op Deel en kies Lettie."
+            ) : (
+              <Link href="/app/instellingen#beginscherm">Zet Lettie op uw beginscherm</Link>
+            )}
+          </p>
+        </details>
+      </div>
     </>,
   );
 }

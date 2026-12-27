@@ -4,7 +4,7 @@ import { addressed } from "@/components/addressed";
 import { useAddressForm } from "@/components/address-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { IconCamera, IconFile, IconMic, IconSend, IconStop } from "./icons";
+import { IconCamera, IconFile, IconMic, IconStop, IconType } from "./icons";
 import { hasNative, native, toFile } from "./native-bridge";
 import { Waiting } from "./waiting";
 
@@ -82,11 +82,18 @@ function pickRecorderType(): string | undefined {
   return ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
 }
 
-export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
+/**
+ * One step at a time: first choose (photo or typing), then only what belongs to that choice.
+ * `second`: something else on the page is the main action (the free questions are used up).
+ */
+export function Composer({ voiceAvailable, title, lede, second = false }: { voiceAvailable: boolean; title: string; lede: string; second?: boolean }) {
   const form = useAddressForm();
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState("");
+  const [typing, setTyping] = useState(false);
+  /** Where the last photo came from, so "Nog een pagina" opens the same thing. */
+  const [fromCamera, setFromCamera] = useState(true);
   const [busy, setBusy] = useState<null | "sending" | "listening">(null);
   /** Set while Lettie works on a question: when it started, and whether the upload is still going. */
   const [waiting, setWaiting] = useState<null | { rid: string; at: number; uploading: boolean }>(null);
@@ -202,6 +209,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
 
   /** In the phone app this opens the phone's letter scanner: straightens the page and takes several at once. */
   async function takePhoto() {
+    setFromCamera(true);
     if (!hasNative()) return camera.current?.click();
     try {
       addFiles((await native("scan")).map(toFile));
@@ -210,15 +218,23 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
     }
   }
 
+  function choosePhoto() {
+    setFromCamera(false);
+    chooser.current?.click();
+  }
+
   // Something sent to Lettie from another app (a screenshot, a PDF, a text message) is put ready here.
   const takeShared = useEffectEvent(async () => {
     if (!hasNative()) return;
     try {
       const { text: words, files } = await native("takeShared");
-      if (words) setText((t) => (t ? `${t}\n${words}` : words).slice(0, 4000));
+      if (words) {
+        setText((t) => (t ? `${t}\n${words}` : words).slice(0, 4000));
+        setTyping(true);
+      }
       addFiles(files.map(toFile));
     } catch {
-      setError("Lettie kon dit bestand niet openen. Probeer het via 'Foto of PDF kiezen'.");
+      setError("Lettie kon dit bestand niet openen. Probeer het via 'Foto kiezen'.");
     }
   });
   useEffect(() => {
@@ -272,7 +288,7 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
 
   async function send() {
     if (picked.length === 0 && !text.trim()) {
-      setError("Kies eerst een foto of PDF, of typ uw vraag.");
+      setError("Typ eerst uw vraag.");
       return;
     }
     setError(null);
@@ -349,91 +365,129 @@ export function Composer({ voiceAvailable }: { voiceAvailable: boolean }) {
   }
 
   const sending = busy === "sending";
+  const hasPhotos = picked.length > 0;
+  const hasPdf = picked.some((p) => isPdf(p.file));
+  const step = hasPhotos ? "photo" : typing ? "type" : "start";
+  const Title = second ? "h2" : "h1";
 
   return addressed(
     form,
-    <div className="lcard ask">
+    <div className="ask" data-step={step}>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
       <input ref={chooser} type="file" accept="image/*,application/pdf" multiple hidden onChange={onPick} />
 
-      {picked.length === 0 && (
-        <div className="ask-pick">
-          <button type="button" className="lbtn" onClick={takePhoto} disabled={sending}>
+      {step === "start" && (
+        <>
+          <Title className={second ? undefined : "home-title"}>{title}</Title>
+          <p className="home-lede">{lede}</p>
+          <button type="button" className={`lbtn wide ${second ? "quiet" : "ask-main"}`} onClick={takePhoto} disabled={!!busy}>
             <IconCamera />
             Foto maken
           </button>
-          <button type="button" className="lbtn quiet" onClick={() => chooser.current?.click()} disabled={sending}>
-            <IconFile />
-            Foto of PDF kiezen
-          </button>
-        </div>
+          <ul className="llist ask-other">
+            <li>
+              <button type="button" className="row" onClick={choosePhoto} disabled={!!busy}>
+                <IconFile />
+                <span className="main">Foto kiezen</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="row" onClick={() => setTyping(true)} disabled={!!busy}>
+                <IconType />
+                <span className="main">{canRecord ? "Typen of inspreken" : "Vraag typen"}</span>
+              </button>
+            </li>
+          </ul>
+        </>
       )}
 
-      {picked.map((p, i) => (
-        <div className="ask-file" key={p.preview ?? p.file.name}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a blob URL */}
-          {p.preview ? <img src={p.preview} alt={`Pagina ${i + 1}`} /> : <span className="pdf">PDF</span>}
-          <span className="name">{p.preview ? (picked.length > 1 ? `Pagina ${i + 1}` : "Foto gekozen") : p.file.name}</span>
-          <button type="button" className="linkbtn" onClick={() => removePage(i)} disabled={sending}>
-            Weghalen
-          </button>
-        </div>
-      ))}
-      {picked.length > 0 && picked.length < MAX_PAGES && !picked.some((p) => isPdf(p.file)) && (
-        <div className="row-actions" style={{ marginTop: 0 }}>
-          <button type="button" className="lbtn quiet small" onClick={takePhoto} disabled={sending}>
-            <IconCamera />
-            Nog een pagina
-          </button>
-          <button type="button" className="lbtn quiet small" onClick={() => chooser.current?.click()} disabled={sending}>
-            <IconFile />
-            Kiezen
-          </button>
-        </div>
+      {step === "photo" && (
+        <>
+          <Title className={second ? undefined : "home-title"}>{hasPdf ? "Uw PDF" : picked.length > 1 ? "Uw foto’s" : "Uw foto"}</Title>
+          {picked.map((p, i) => (
+            <div className="ask-file" key={p.preview ?? p.file.name}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a blob URL */}
+              {p.preview ? <img src={p.preview} alt={`Pagina ${i + 1}`} /> : <span className="pdf">PDF</span>}
+              <span className="name">{p.preview ? `Pagina ${i + 1}` : p.file.name}</span>
+              <button type="button" className="linkbtn" onClick={() => removePage(i)} disabled={sending}>
+                Weghalen
+              </button>
+            </div>
+          ))}
+          {!hasPdf && picked.length < MAX_PAGES && (
+            <button type="button" className="lbtn quiet wide" onClick={fromCamera ? takePhoto : choosePhoto} disabled={sending}>
+              Nog een pagina
+            </button>
+          )}
+        </>
       )}
 
-      <label htmlFor="vraag">{picked.length ? "Uw vraag (mag leeg)" : "Of typ uw vraag"}</label>
-      <textarea
-        id="vraag"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={picked.length ? "Moet ik dit betalen?" : "Is deze sms van mijn bank echt?"}
-        disabled={sending}
-        maxLength={4000}
-      />
-
-      {recording && (
-        <div className="recording" role="status">
-          <span className="dot" />
-          <span style={{ flex: 1 }}>
-            Lettie luistert… {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-          </span>
-          <button type="button" className="lbtn small danger" onClick={() => recorder.current?.stop()}>
-            <IconStop />
-            Klaar
-          </button>
-        </div>
-      )}
-
-      {canRecord && !recording && (
-        <div className="ask-pick" style={{ marginTop: "0.75rem" }}>
-          <button type="button" className="lbtn quiet voice" onClick={startRecording} disabled={!!busy}>
-            <IconMic />
-            {busy === "listening" ? "Even luisteren…" : "Vraag inspreken"}
-          </button>
+      {/* With a photo the question is optional, so the box only opens for who wants it. */}
+      {(typing || (hasPhotos && !!text)) && (
+        <div className="ask-text">
+          {step === "type" ? (
+            <Title className={second ? undefined : "home-title"}>
+              <label htmlFor="vraag">Wat is uw vraag?</label>
+            </Title>
+          ) : (
+            <label htmlFor="vraag">Uw vraag erbij</label>
+          )}
+          <textarea
+            id="vraag"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={hasPhotos ? "Moet ik dit betalen?" : "Is deze sms van mijn bank echt?"}
+            disabled={sending}
+            maxLength={4000}
+            autoFocus
+          />
+          {recording ? (
+            <div className="recording" role="status">
+              <span className="dot" />
+              <span style={{ flex: 1 }}>
+                Lettie luistert… {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              </span>
+              <button type="button" className="lbtn small danger" onClick={() => recorder.current?.stop()}>
+                <IconStop />
+                Klaar
+              </button>
+            </div>
+          ) : (
+            canRecord && (
+              <button type="button" className="lbtn quiet wide" onClick={startRecording} disabled={!!busy}>
+                <IconMic />
+                {busy === "listening" ? "Even luisteren…" : "Inspreken"}
+              </button>
+            )
+          )}
         </div>
       )}
 
       {error && (
-        <p className="error" role="alert" style={{ marginTop: "0.75rem" }}>
+        <p className="error" role="alert">
           {error}
         </p>
       )}
 
-      <button type="button" className="lbtn wide dark" onClick={send} disabled={!!busy || recording} style={{ marginTop: "0.5rem" }}>
-        <IconSend />
-        Vraag het Lettie
-      </button>
+      {step !== "start" && (
+        <>
+          <button type="button" className="lbtn wide ask-send" onClick={send} disabled={!!busy || recording}>
+            Vraag het Lettie
+          </button>
+          {step === "type" ? (
+            <button type="button" className="linkbtn ask-back" onClick={() => setTyping(false)} disabled={!!busy || recording}>
+              Terug
+            </button>
+          ) : (
+            !typing &&
+            !text && (
+              <button type="button" className="linkbtn ask-back" onClick={() => setTyping(true)} disabled={sending}>
+                Vraag erbij typen
+              </button>
+            )
+          )}
+        </>
+      )}
 
       {waiting && <Waiting startedAt={waiting.at} sending={waiting.uploading} />}
     </div>,

@@ -25,13 +25,12 @@ export default async function Receipts() {
       </p>
       <h1>Bonnetjes en garanties</h1>
       <p className="lapp-lede">
-        Maak een foto van een kassabon of garantiebewijs en stuur die naar Lettie. Zij bewaart de gegevens en herinnert u een maand
-        voordat de garantie afloopt.
+        Stuur Lettie een foto van de bon. U krijgt een seintje voordat de garantie afloopt.
       </p>
 
       {!plan.paying &&
         (plan.tasteLeft.vault ? (
-          <p className="hint">Bonnetjes bewaren hoort bij het abonnement. De eerste bon is gratis, om het te proberen.</p>
+          <p className="hint">De eerste bon is gratis. Daarna hoort het bij het abonnement.</p>
         ) : (
           <FeatureUpsell>Met het gezinsabonnement bewaart Lettie al uw bonnen en garanties, en waarschuwt ze op tijd.</FeatureUpsell>
         ))}
