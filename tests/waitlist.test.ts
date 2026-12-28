@@ -50,6 +50,15 @@ describe("the waiting list", () => {
     expect(email.outbox).toHaveLength(limit);
     expect(store.waitlist.has("more@example.nl")).toBe(true);
   });
+  it("doesn't count failed mails towards the daily total", async () => {
+    const { email, join } = start();
+    const send = email.send.bind(email);
+    email.send = async () => Promise.reject(new Error("down"));
+    for (let i = 0; i < LIMITS.waitlistMailsPerDay.limit; i++) await join({ email: `p${i}@example.nl` }, `ip${i}`);
+    email.send = send;
+    expect(await join()).toBe("ok");
+    expect(email.outbox).toHaveLength(1);
+  });
   it("still saves when the mail fails, and mails on the next try", async () => {
     const { store, email, join, log } = start();
     const send = email.send.bind(email);
