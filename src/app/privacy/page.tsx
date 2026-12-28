@@ -9,11 +9,11 @@ export const metadata = { title: "Privacyverklaring – Vraag Lettie" };
 export default function Privacy() {
   return (
     <>
-      <Header />
+      <Header plain />
       <main className="page">
         <div className="wrap prose">
           <h1>Privacyverklaring</h1>
-          <p className="notice">Concept, versie december 2026. Nog niet juridisch gecontroleerd.</p>
+          <p>Versie december 2026.</p>
 
           <p>
             Vraag Lettie is een dienst van {site.company}, {site.address}, KvK {site.kvk}. Wij zijn de
@@ -23,7 +23,7 @@ export default function Privacy() {
           <h2>In het kort</h2>
           <ul>
             <li>Wij lezen uw bericht alleen om u te antwoorden, en pas nadat u akkoord heeft gegeven.</li>
-            <li>Foto’s, PDF’s en spraakberichten bewaren wij niet. Wij lezen ze en gooien ze weg.</li>
+            <li>Foto’s, PDF’s en spraakberichten bewaren wij niet. De AI van Anthropic leest foto’s en PDF’s, en wist ze normaal binnen 30 dagen.</li>
             <li>Wij bewaren een korte samenvatting per vraag (zonder BSN), eventuele herinneringen en uw telefoonnummer.</li>
             <li>
               Stuurt u een kassabon of garantiebewijs om te bewaren, dan bewaren wij alleen de winkel, het product, de datum, het
@@ -87,7 +87,7 @@ export default function Privacy() {
 
           <h2>Hoe lang</h2>
           <ul>
-            <li>Foto’s, PDF’s en spraak: niet bewaard.</li>
+            <li>Foto’s, PDF’s en spraak: niet bewaard door ons. Foto’s en PDF’s bij Anthropic, dat ze leest: normaal hoogstens 30 dagen, langer alleen bij misbruik of als de wet dat vraagt.</li>
             <li>Technische berichtgegevens (zoals berichtnummers): maximaal {config.retentionDays} dagen.</li>
             <li>
               Samenvattingen, antwoorden in de app, herinneringen, uw nummer en e-mailadres: zolang u Lettie gebruikt, of tot u
@@ -109,7 +109,7 @@ export default function Privacy() {
           <h2>Wie helpen ons (verwerkers)</h2>
           <ul>
             <li>Meta (WhatsApp Business Platform): het versturen en ontvangen van berichten.</li>
-            <li>Anthropic (Claude): het lezen en uitleggen van uw bericht. Anthropic traint niet op deze gegevens.</li>
+            <li>Anthropic (Claude): het lezen en uitleggen van uw bericht. Anthropic traint niet op deze gegevens en wist ze normaal binnen 30 dagen.</li>
             <li>Supabase (database, servers in Frankfurt) en Vercel (website en server, regio Frankfurt).</li>
             <li>Een spraak-naar-tekstdienst, als u spraakberichten stuurt of een vraag inspreekt.</li>
             <li>Een e-maildienst, voor de mail aan de wachtlijst, inlogcodes, herinneringen, het maandoverzicht, berichten over uw familie, bevestigingen van betalingen en herroepingen, uw melding over een antwoord, en om wie betaalt de link voor de familie te sturen en te laten weten wanneer iemand is begonnen (alleen de laatste twee cijfers van het nummer).</li>

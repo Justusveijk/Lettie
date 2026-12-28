@@ -20,7 +20,7 @@ export function Welcome({ onAgree }: { onAgree: () => void }) {
           <Text style={s.cardTitle}>Wie leest wat u stuurt?</Text>
           <Text style={s.text}>
             Lettie is een computerhulp met AI, geen mens. Wat u stuurt (foto’s, tekst en PDF’s) gaat naar Claude, de AI van het bedrijf
-            Anthropic. Dat kan in de Verenigde Staten gebeuren. Anthropic gebruikt het niet om de AI te trainen.
+            Anthropic. Dat kan in de Verenigde Staten gebeuren. Anthropic gebruikt het niet om de AI te trainen, en wist het normaal binnen 30 dagen.
           </Text>
           <Text style={s.text}>Uw foto’s bewaren wij niet. Alles wissen kan altijd.</Text>
           <Text style={s.link} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${ORIGIN}/privacy`)}>

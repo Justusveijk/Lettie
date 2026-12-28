@@ -2,7 +2,8 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 import { LettieLogo } from "./logo";
 
-export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
+/** `plain`: only the logo. The phone app opens the terms and privacy pages, and Apple wants no way to pay elsewhere there. */
+export function Header({ lang = "nl", plain = false }: { lang?: "nl" | "en"; plain?: boolean }) {
   const nl = lang === "nl";
   return (
     <header className="top">
@@ -10,7 +11,7 @@ export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
         <Link href={nl ? "/" : "/en"} className="logo">
           <LettieLogo pre={nl ? "Vraag " : "Ask "} />
         </Link>
-        <nav aria-label={nl ? "Hoofdmenu" : "Main menu"}>
+        {!plain && <nav aria-label={nl ? "Hoofdmenu" : "Main menu"}>
           {nl ? (
             <>
               <Link href="/#hoe">Hoe werkt het</Link>
@@ -24,7 +25,7 @@ export function Header({ lang = "nl" }: { lang?: "nl" | "en" }) {
               <Link href="/en#price">Price</Link>
             </>
           )}
-        </nav>
+        </nav>}
       </div>
     </header>
   );
