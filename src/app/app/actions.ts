@@ -9,6 +9,10 @@ import { closeAccount, createInvite, createMemberLink, ensureFamily, leaveFamily
 import { getWebDeps } from "@/lib/web/deps";
 import { addOwnReminder, ANSWER_GRACE_HOURS, deleteReminder, remindFromCheck, setReminderDone } from "@/lib/web/reminders";
 import { reportAnswer } from "@/lib/web/reports";
+import type { Lang } from "@/lib/config";
+import { isCountry, isTimeZone } from "@/lib/countries";
+import { mustBegin, sayIn } from "@/lib/lang";
+import { chosenLang, pageLang, rememberLang } from "@/lib/web/page-lang";
 import { currentUser, requireUser, signIn, signOut, signOutElsewhere } from "@/lib/web/session";
 import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { isPaying } from "@/lib/plan";
@@ -27,41 +31,56 @@ export type LoginState =
 
 export async function loginAction(prev: LoginState, form: FormData): Promise<LoginState> {
   const deps = getWebDeps();
+  const lang = await pageLang();
+  const say = sayIn(lang);
   if (form.get("intent") === "restart") return { step: "email" };
 
   if (prev.step === "email" || form.get("intent") === "resend") {
     const email = prev.step === "code" ? prev.email : str(form, "email");
     if (prev.step === "email" && !form.get("agree")) {
-      return { step: "email", email, error: "Zet eerst een vinkje bij de voorwaarden en de privacyverklaring." };
+      return { step: "email", email, error: say("Zet eerst een vinkje bij de voorwaarden en de privacyverklaring.", "Tick the box for the terms and the privacy statement first.") };
     }
-    const res = await requestEmailCode(deps, email, { ipKey: ipKey(await headers()) });
+    const res = await requestEmailCode(deps, email, { ipKey: ipKey(await headers()), lang });
     if (!res.ok) {
       return {
         step: "email",
         email,
         error:
           res.reason === "invalid"
-            ? "Dit e-mailadres klopt niet. Kijkt u het nog even na?"
+            ? say("Dit e-mailadres klopt niet. Kijkt u het nog even na?", "This email address isn’t right. Please check it.")
             : res.reason === "mail"
-              ? "De mail met de code kon niet worden verstuurd. Probeer het zo nog eens."
-              : "U heeft al veel codes gevraagd. Probeer het over een uur opnieuw.",
+              ? say("De mail met de code kon niet worden verstuurd. Probeer het zo nog eens.", "The email with the code couldn’t be sent. Please try again in a moment.")
+              : say("U heeft al veel codes gevraagd. Probeer het over een uur opnieuw.", "You’ve asked for many codes. Please try again in an hour."),
       };
     }
     return { step: "code", email: res.email, devCode: res.devCode };
   }
 
-  const res = await verifyEmailCode(deps, prev.email, str(form, "code"));
+  const res = await verifyEmailCode(deps, prev.email, str(form, "code"), lang);
   if (!res.ok) {
     const error =
       res.reason === "wrong"
-        ? "Deze code klopt niet. Kijk nog eens goed in uw mail."
+        ? say("Deze code klopt niet. Kijk nog eens goed in uw mail.", "This code isn’t right. Please check your email again.")
         : res.reason === "expired"
-          ? "Deze code is verlopen. Vraag een nieuwe code."
-          : "Te vaak een verkeerde code. Vraag een nieuwe code.";
+          ? say("Deze code is verlopen. Vraag een nieuwe code.", "This code has expired. Ask for a new code.")
+          : say("Te vaak een verkeerde code. Vraag een nieuwe code.", "Wrong code too many times. Ask for a new code.");
     return { ...prev, error };
   }
   await signIn(res.user.id);
-  redirect(res.user.addressForm ? "/app" : "/app/begin");
+  // Tapped "English" or "Nederlands" on the sign-in page: the app goes on in that language.
+  const chosen = await chosenLang();
+  const user = chosen && chosen !== res.user.lang ? await deps.store.updateUser(res.user.id, { lang: chosen }) : res.user;
+  revalidatePath("/app", "layout");
+  redirect(mustBegin(user) ? "/app/begin" : "/app");
+}
+
+/** The language button on the pages before the app itself. */
+export async function setLangAction(form: FormData) {
+  const lang = langFrom(form) ?? "nl";
+  await rememberLang(lang);
+  const user = await currentUser();
+  if (user && user.lang !== lang) await getWebDeps().store.updateUser(user.id, { lang });
+  revalidatePath("/app", "layout");
 }
 
 export async function logoutAction() {
@@ -78,6 +97,7 @@ export async function acceptInviteAction(form: FormData) {
     shareWithFamily: !!form.get("share"),
     allowFamilyLink: !!form.get("relink"),
     existing,
+    lang: await pageLang(),
   });
   if (!res.ok) redirect(`/app/welkom?t=${encodeURIComponent(secret)}&fout=${res.reason}`);
   if (!existing) await signIn(res.user.id);
@@ -105,6 +125,7 @@ export type ReminderFormState = { ok?: boolean; taste?: boolean; error?: string 
 
 export async function addReminderAction(_prev: ReminderFormState, form: FormData): Promise<ReminderFormState> {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const res = await addOwnReminder(getWebDeps(), user, {
     what: str(form, "what"),
     date: str(form, "date"),
@@ -114,10 +135,10 @@ export async function addReminderAction(_prev: ReminderFormState, form: FormData
     return {
       error:
         res.reason === "past"
-          ? "Die datum is al voorbij."
+          ? say("Die datum is al voorbij.", "That date has already passed.")
           : res.reason === "paywall"
-            ? "U heeft uw gratis herinnering al gebruikt. Met het gezinsabonnement zet u er zoveel als u wilt."
-            : "Vul in waaraan u herinnerd wilt worden, en een datum.",
+            ? say("U heeft uw gratis herinnering al gebruikt. Met het gezinsabonnement zet u er zoveel als u wilt.", "You’ve already used your free reminder. With the family plan you can set as many as you like.")
+            : say("Vul in waaraan u herinnerd wilt worden, en een datum.", "Fill in what to remind you of, and a date."),
     };
   }
   refresh();
@@ -142,18 +163,19 @@ export type InviteState = { secret?: string; name?: string; error?: string };
 
 export async function inviteAction(_prev: InviteState, form: FormData): Promise<InviteState> {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const name = str(form, "name");
   const res = await createInvite(getWebDeps(), user, name);
   if (!res.ok) {
     return {
       error:
         res.reason === "name"
-          ? "Vul een naam in."
+          ? say("Vul een naam in.", "Fill in a name.")
           : res.reason === "rate"
-            ? "U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw."
+            ? say("U heeft vandaag al veel uitnodigingen gemaakt. Probeer het morgen opnieuw.", "You’ve made many invitations today. Please try again tomorrow.")
             : res.reason === "paywall"
-              ? "U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee."
-              : "Uw gezin is vol. Bij Abonnement kunt u een plek erbij nemen.",
+              ? say("U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee.", "You’ve already used your free invitation. With the family plan your whole family can join.")
+              : say("Uw gezin is vol. Bij Abonnement kunt u een plek erbij nemen.", "Your family is full. Under Plan you can add a place."),
     };
   }
   refresh();
@@ -164,9 +186,10 @@ export type MemberLinkState = { secret?: string; memberId?: string; error?: stri
 
 export async function memberLinkAction(_prev: MemberLinkState, form: FormData): Promise<MemberLinkState> {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const memberId = str(form, "memberId");
   const secret = await createMemberLink(getWebDeps(), user, memberId);
-  if (!secret) return { error: "Dat lukte niet.", memberId };
+  if (!secret) return { error: say("Dat lukte niet.", "That didn’t work."), memberId };
   return { secret, memberId };
 }
 
@@ -242,14 +265,27 @@ export async function withdrawAction(form: FormData) {
 
 // ---------------- settings ----------------
 
-const addressFrom = (form: FormData) => (form.get("address") === "je" ? "je" : "u");
+/** The parts of a form about how and where someone uses Lettie. What the form didn't ask stays as it was. */
+function langFrom(form: FormData): Lang | null {
+  const lang = form.get("lang");
+  return lang === "nl" || lang === "en" ? lang : null;
+}
+function personal(form: FormData) {
+  const [address, country, timezone, lang] = [form.get("address"), form.get("country"), form.get("timezone"), langFrom(form)];
+  return {
+    ...(address === "u" || address === "je" ? { addressForm: address as "u" | "je" } : {}),
+    ...(isCountry(country) ? { country } : {}),
+    ...(isTimeZone(timezone) ? { timezone } : {}),
+    ...(lang ? { lang } : {}),
+  };
+}
 
-/** The welcome screen: name and "u" or "je". Asked once; both can be changed under settings. */
+/** The welcome screen: name, "u" or "je", and country. Asked once; all can be changed under settings. */
 export async function beginAction(form: FormData) {
   const user = await requireUser();
   await getWebDeps().store.updateUser(user.id, {
     name: str(form, "name").trim().slice(0, 40) || null,
-    addressForm: addressFrom(form),
+    ...personal(form),
   });
   revalidatePath("/app", "layout"); // the layout tells client components "u" or "je"
   redirect("/app?nieuw=1");
@@ -266,7 +302,7 @@ export async function settingsAction(form: FormData) {
     shareWithFamily: !!form.get("share"),
     remindersOff: !form.get("reminders"),
     keepAnswers,
-    addressForm: addressFrom(form),
+    ...personal(form),
     ...(mayBeLinked ? { allowFamilyLink: !!form.get("relink") } : {}),
   });
   // Sign-in links switched off: links already made stop working, and whoever used one is signed out.
@@ -278,6 +314,8 @@ export async function settingsAction(form: FormData) {
   if (!keepAnswers && user.keepAnswers !== false) {
     await deps.store.forgetAnswers(new Date(Date.now() - ANSWER_GRACE_HOURS * 3600 * 1000), user.id);
   }
+  const lang = langFrom(form);
+  if (lang) await rememberLang(lang);
   revalidatePath("/app", "layout");
   redirect("/app/instellingen?opgeslagen=1");
 }
@@ -290,7 +328,8 @@ export async function signOutElsewhereAction() {
 
 export async function deleteAccountAction(form: FormData) {
   const user = await requireUser();
-  if (str(form, "confirm").trim().toUpperCase() !== "WIS ALLES") redirect("/app/instellingen?wis=fout#wissen");
+  // Both, also when the language was just switched.
+  if (!["WIS ALLES", "DELETE ALL"].includes(str(form, "confirm").trim().toUpperCase())) redirect("/app/instellingen?wis=fout#wissen");
   // Before signing out: if stopping the subscription fails, they can still try again.
   await closeAccount(getWebDeps(), getPaymentProvider, user);
   await signOut();
@@ -305,12 +344,13 @@ export interface ReportState {
 /** "Dit antwoord klopt niet": goes to the people behind Lettie (src/lib/web/reports.ts). */
 export async function reportAnswerAction(_: ReportState, form: FormData): Promise<ReportState> {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const deps = getWebDeps();
   const what = str(form, "what").trim().slice(0, 1000);
-  if (!what) return { error: "Schrijf kort wat er niet klopt." };
+  if (!what) return { error: say("Schrijf kort wat er niet klopt.", "Write briefly what is wrong.") };
   const check = await deps.store.getCheck(str(form, "checkId"));
-  if (!check || check.userId !== user.id) return { error: "Dit antwoord bestaat niet meer." };
+  if (!check || check.userId !== user.id) return { error: say("Dit antwoord bestaat niet meer.", "This answer no longer exists.") };
   const ok = (await withinLimit(deps.store, `report:${user.id}`, 24 * 3600, 10)) && (await reportAnswer(deps, user, check, what));
-  if (!ok) return { error: "Versturen lukt nu niet. Probeer het later nog eens." };
+  if (!ok) return { error: say("Versturen lukt nu niet. Probeer het later nog eens.", "Sending doesn’t work right now. Please try again later.") };
   return { sent: true };
 }

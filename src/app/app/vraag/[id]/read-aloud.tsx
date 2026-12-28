@@ -1,5 +1,7 @@
 "use client";
 
+import type { Lang } from "@/lib/config";
+import { useLang, useSay } from "@/components/address-context";
 import { useEffect, useRef, useState } from "react";
 import { IconSpeaker, IconStop } from "../../_components/icons";
 
@@ -22,10 +24,11 @@ function silence(): Blob {
   return new Blob([wav.buffer], { type: "audio/wav" });
 }
 
-/** The phone's own Dutch voice: from the Netherlands if there is one, or else a Flemish one. */
-function phoneVoice() {
-  const dutch = window.speechSynthesis.getVoices().filter((v) => /^nl\b/i.test(v.lang));
-  return dutch.find((v) => /^nl[-_]nl/i.test(v.lang)) ?? dutch[0];
+/** The phone's own voice in this language. Dutch: from the Netherlands if there is one, or else Flemish. English: as the phone is set. */
+function phoneVoice(lang: Lang) {
+  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+  const best = lang === "nl" ? "nl-nl" : navigator.language.toLowerCase();
+  return voices.find((v) => v.lang.replace("_", "-").toLowerCase() === best) ?? voices[0];
 }
 
 /**
@@ -34,6 +37,8 @@ function phoneVoice() {
  * from the piece that failed. `parts` is empty for answers that Lettie's voice can't read (not Dutch).
  */
 export function ReadAloud({ id, text, parts }: { id: string; text: string; parts: string[] }) {
+  const lang = useLang();
+  const say = useSay();
   const [state, setState] = useState<"off" | "loading" | "speaking">("off");
   const player = useRef<HTMLAudioElement | null>(null);
   const stopped = useRef<AbortController | null>(null);
@@ -71,10 +76,13 @@ export function ReadAloud({ id, text, parts }: { id: string; text: string; parts
     const synth = window.speechSynthesis;
     if (!synth) return setState("off");
     const u = new SpeechSynthesisUtterance(what.replace(/•/g, ""));
-    u.lang = "nl-NL";
+    u.lang = lang === "nl" ? "nl-NL" : "en-GB";
     u.rate = 0.9;
-    const voice = phoneVoice();
-    if (voice) u.voice = voice;
+    const voice = phoneVoice(lang);
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    }
     u.onend = () => setState("off");
     u.onerror = () => setState("off");
     synth.speak(u);
@@ -122,7 +130,7 @@ export function ReadAloud({ id, text, parts }: { id: string; text: string; parts
   return (
     <button type="button" className="lbtn quiet small" onClick={state === "off" ? read : stop} style={{ marginTop: "1rem" }}>
       {state === "off" ? <IconSpeaker /> : <IconStop />}
-      {state === "off" ? "Voorlezen" : state === "loading" ? "Even wachten…" : "Stoppen"}
+      {state === "off" ? say("Voorlezen", "Read aloud") : state === "loading" ? say("Even wachten…", "One moment…") : say("Stoppen", "Stop")}
     </button>
   );
 }

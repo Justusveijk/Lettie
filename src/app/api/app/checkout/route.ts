@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   // After a failed payment they may pay again; a running plan is never bought twice.
   if (!pack && (family.status === "active" || (appStoreOf(family) && isPaying(family)))) return Response.redirect(new URL("/app/abonnement", request.url), 303);
   try {
-    return goToPayment(pack ? await packCheckout(deps, me, family) : await planCheckout(deps, me, family, form));
+    return goToPayment(pack ? await packCheckout(deps, me, family) : await planCheckout(deps, me, family, form), me.lang);
   } catch (err) {
     // The payment service is down or refuses: say so in plain words instead of an error page.
     deps.log?.("checkout_failed", { error: String(err).slice(0, 200) });

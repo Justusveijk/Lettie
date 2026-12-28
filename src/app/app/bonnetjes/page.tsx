@@ -1,3 +1,6 @@
+import { zoneOf } from "@/lib/countries";
+import { formOf, sayIn } from "@/lib/lang";
+import { titled } from "@/lib/web/page-lang";
 import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { formatDate } from "@/lib/i18n";
@@ -7,37 +10,37 @@ import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { FeatureUpsell } from "../_components/upgrade";
 
-export const metadata = { title: "Bonnetjes en garanties" };
-
-const nice = (d: string) => formatDate(d, "nl", { year: true });
+export const generateMetadata = titled("Bonnetjes en garanties", "Receipts and warranties");
 
 export default async function Receipts() {
   const user = await requireUser();
+  const say = sayIn(user.lang);
+  const nice = (d: string) => formatDate(d, user.lang, { year: true });
   const deps = getWebDeps();
   const [items, plan] = await Promise.all([deps.store.listVaultItems(user.id), planView(user)]);
-  const today = todayIn(deps.now?.() ?? new Date());
+  const today = todayIn(deps.now?.() ?? new Date(), zoneOf(user));
 
   return addressed(
-    user.addressForm,
+    formOf(user),
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        <Link href="/app/geschiedenis">‹ Eerder gevraagd</Link>
+        <Link href="/app/geschiedenis">{say("‹ Eerder gevraagd", "‹ Asked earlier")}</Link>
       </p>
-      <h1>Bonnetjes en garanties</h1>
+      <h1>{say("Bonnetjes en garanties", "Receipts and warranties")}</h1>
       <p className="lapp-lede">
-        Stuur Lettie een foto van de bon. U krijgt een seintje voordat de garantie afloopt.
+        {say("Stuur Lettie een foto van de bon. U krijgt een seintje voordat de garantie afloopt.", "Send Lettie a photo of the receipt. You’ll hear from Lettie before the warranty ends.")}
       </p>
 
       {!plan.paying &&
         (plan.tasteLeft.vault ? (
-          <p className="hint">De eerste bon is gratis. Daarna hoort het bij het abonnement.</p>
+          <p className="hint">{say("De eerste bon is gratis. Daarna hoort het bij het abonnement.", "The first receipt is free. After that it’s part of the plan.")}</p>
         ) : (
-          <FeatureUpsell>Met het gezinsabonnement bewaart Lettie al uw bonnen en garanties, en waarschuwt ze op tijd.</FeatureUpsell>
+          <FeatureUpsell>{say("Met het gezinsabonnement bewaart Lettie al uw bonnen en garanties, en waarschuwt ze op tijd.", "With the family plan Lettie keeps all your receipts and warranties, and warns you in time.")}</FeatureUpsell>
         ))}
 
       {items.length === 0 ? (
         <p className="empty">
-          Nog geen bonnen bewaard. <Link href="/app">Stuur een foto van een bon</Link>.
+          {say("Nog geen bonnen bewaard.", "No receipts yet.")} <Link href="/app?doe=bon">{say("Stuur een foto van een bon", "Send a photo of a receipt")}</Link>.
         </p>
       ) : (
         <ul className="llist">
@@ -49,11 +52,11 @@ export default async function Receipts() {
                   <span className="main">
                     <span className="title" data-verbatim>{v.item}</span>
                     <span className="meta">
-                      {[v.shop, v.purchaseDate && `gekocht ${nice(v.purchaseDate)}`, v.amount].filter(Boolean).join(" · ")}
+                      {[v.shop, v.purchaseDate && `${say("gekocht", "bought")} ${nice(v.purchaseDate)}`, v.amount].filter(Boolean).join(" · ")}
                     </span>
                     {v.warrantyUntil && (
                       <span className="meta" style={expired ? undefined : { fontWeight: 700 }}>
-                        {expired ? "Garantie verlopen op" : "Garantie tot"} {nice(v.warrantyUntil)}
+                        {expired ? say("Garantie verlopen op", "Warranty ended on") : say("Garantie tot", "Warranty until")} {nice(v.warrantyUntil)}
                       </span>
                     )}
                   </span>
@@ -63,7 +66,7 @@ export default async function Receipts() {
           })}
         </ul>
       )}
-      <p className="hint">Alleen de gegevens staan bij Lettie, niet de foto. Bewaar de bon zelf ook.</p>
+      <p className="hint">{say("Alleen de gegevens staan bij Lettie, niet de foto. Bewaar de bon zelf ook.", "Lettie only keeps the details, not the photo. Keep the receipt itself too.")}</p>
     </>,
   );
 }

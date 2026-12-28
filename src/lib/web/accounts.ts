@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
-import { config } from "../config";
+import { config, type Lang } from "../config";
 import { createPendingFamily, moveToFamily } from "../families";
 import { creditsLeft, freeUsedBefore, hashKey, LIMITS, withinLimit } from "../limits";
 import { claimFeature, hasEnded, isPaying } from "../plan";
@@ -9,6 +9,7 @@ import type { LoginToken } from "../store/types";
 import type { PaymentProvider } from "../payments";
 import type { Family, User } from "../types";
 import type { WebDeps } from "./deps";
+import type { EmailMessage } from "./email";
 
 /**
  * Web sign-in without passwords:
@@ -51,7 +52,7 @@ const now = (deps: WebDeps) => deps.now?.() ?? new Date();
 
 export type RequestCodeResult = { ok: true; email: string; devCode?: string } | { ok: false; reason: "invalid" | "rate" | "mail" };
 
-export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { ipKey?: string } = {}): Promise<RequestCodeResult> {
+export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { ipKey?: string; lang?: Lang } = {}): Promise<RequestCodeResult> {
   const email = normalizeEmail(rawEmail);
   if (!email) return { ok: false, reason: "invalid" };
   const t = now(deps);
@@ -96,12 +97,21 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
     deps.log?.("review_login_requested");
     return { ok: true, email };
   }
-  const msg = {
+  const msg: EmailMessage =
+    opts.lang === "en"
+      ? {
+          to: email,
+          lang: "en",
+          subject: `Your code for Lettie: ${code}`,
+          text: `Hello,\n\nYour code to sign in to Lettie is:\n\n${code}\n\nThe code works for ${CODE_MINUTES} minutes. Didn't ask for this? Then you can ignore this email.\n\nKind regards,\nLettie`,
+          code,
+        }
+      : {
     to: email,
     subject: `Uw code voor Lettie: ${code}`,
     text: `Hallo,\n\nUw code om in te loggen bij Lettie is:\n\n${code}\n\nDe code werkt ${CODE_MINUTES} minuten. Heeft u dit niet zelf gevraagd? Dan kunt u deze mail negeren.\n\nGroet,\nLettie`,
     code,
-  };
+      };
   try {
     // The stand-in only keeps mail in memory: outside test mode nobody would ever get the code.
     if (!deps.email.real && !config.codeOnScreen) throw new Error("no email service");
@@ -117,7 +127,7 @@ export async function requestEmailCode(deps: WebDeps, rawEmail: string, opts: { 
 
 export type VerifyCodeResult = { ok: true; user: User; isNew: boolean } | { ok: false; reason: "wrong" | "expired" | "too_many" };
 
-export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: string): Promise<VerifyCodeResult> {
+export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: string, lang: Lang = "nl"): Promise<VerifyCodeResult> {
   const email = normalizeEmail(rawEmail);
   const code = rawCode.replace(/\D/g, "");
   if (!email) return { ok: false, reason: "wrong" };
@@ -141,7 +151,7 @@ export async function verifyEmailCode(deps: WebDeps, rawEmail: string, rawCode: 
     phone: "",
     email,
     name: null,
-    lang: "nl",
+    lang,
     // The sign-in form asks for agreement before a code is sent.
     consentAt: t.toISOString(),
     freeUsed: await freeUsedBefore(deps.store, { email }),
@@ -282,7 +292,7 @@ export type RedeemInviteResult = { ok: true; user: User } | { ok: false; reason:
 export async function redeemInvite(
   deps: WebDeps,
   secret: string,
-  opts: { consent: boolean; shareWithFamily: boolean; allowFamilyLink?: boolean; existing?: User | null },
+  opts: { consent: boolean; shareWithFamily: boolean; allowFamilyLink?: boolean; existing?: User | null; lang?: Lang },
 ): Promise<RedeemInviteResult> {
   if (!opts.consent) return { ok: false, reason: "consent" };
   const token = await usableToken(deps, secret, "invite");
@@ -313,7 +323,7 @@ export async function redeemInvite(
       phone: "",
       email: null,
       name: token.name,
-      lang: "nl",
+      lang: opts.lang ?? "nl",
       consentAt: t,
       freeUsed: 0,
       familyId: token.familyId,

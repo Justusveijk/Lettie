@@ -21,9 +21,12 @@ export function normalizeDomain(input: string): string | null {
   }
   host = host.replace(/^www\./, "").replace(/\.$/, "");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return null;
-  // Keep the registrable part for common cases (shop.example.co.uk is rare for our users).
+  // Keep the registrable part, also where that has two endings (example.co.uk).
   const parts = host.split(".");
-  const twoLevel = ["co.uk", "com.au", "co.nz", "com.br"];
+  const twoLevel = [
+    "co.uk", "org.uk", "me.uk", "ltd.uk", "gov.uk", "ac.uk", "com.au", "net.au", "org.au", "gov.au", "edu.au", "co.nz", "org.nz", "net.nz",
+    "govt.nz", "co.za", "co.in", "co.jp", "com.br", "com.sg", "com.hk", "com.mx", "com.tr", "com.pl",
+  ];
   const keep = twoLevel.includes(parts.slice(-2).join(".")) ? 3 : 2;
   return parts.slice(-keep).join(".");
 }

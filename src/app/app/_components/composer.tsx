@@ -1,7 +1,7 @@
 "use client";
 
 import { addressed } from "@/components/addressed";
-import { useAddressForm } from "@/components/address-context";
+import { useAddressForm, useSay } from "@/components/address-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AskWay } from "./features";
@@ -98,11 +98,12 @@ interface Props {
  */
 export function Composer({ voiceAvailable, title, lede, second = false, way = "photo" }: Props) {
   const form = useAddressForm();
+  const say = useSay();
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
-  /** Where the last photo came from, so "Nog een pagina" opens the same thing. */
+  /** Where the last photo came from, so say("Nog een pagina", "Another page") opens the same thing. */
   const [fromCamera, setFromCamera] = useState(true);
   const [busy, setBusy] = useState<null | "sending" | "listening">(null);
   /** Set while Lettie works on a question: when it started, and whether the upload is still going. */
@@ -151,7 +152,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
         savePending(null);
         setWaiting(null);
         setBusy(null);
-        setError("Het antwoord kwam niet door. Kijk even onder Geschiedenis, of probeer het nog eens. Er is geen gratis vraag voor gebruikt als het niet lukte.");
+        setError(say("Het antwoord kwam niet door. Kijk even onder Geschiedenis, of probeer het nog eens. Er is geen gratis vraag voor gebruikt als het niet lukte.", "The answer didn’t come through. Look under Earlier, or try again. If it didn’t work, no free question was used."));
         return;
       }
       try {
@@ -179,7 +180,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", check);
     };
-  }, [waiting, router]);
+  }, [waiting, router, say]);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
@@ -193,23 +194,23 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
     const next = [...picked];
     for (const file of files) {
       if (!isPdf(file) && !file.type.startsWith("image/")) {
-        setError("Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF.");
+        setError(say("Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF.", "Lettie can’t read this kind of file. Choose a photo or a PDF."));
         continue;
       }
       if (isPdf(file) && file.size > MAX_BYTES) {
-        setError("Deze PDF is te groot (meer dan 4 MB). Maak liever foto's van de brief.");
+        setError(say("Deze PDF is te groot (meer dan 4 MB). Maak liever foto's van de brief.", "This PDF is too big (more than 4 MB). Please take photos of the letter instead."));
         continue;
       }
       if (isPdf(file) && next.length > 0) {
-        setError("Een PDF stuurt u los. Haal eerst de andere foto's weg.");
+        setError(say("Een PDF stuurt u los. Haal eerst de andere foto's weg.", "Send a PDF by itself. Remove the other photos first."));
         continue;
       }
       if (next.some((p) => isPdf(p.file))) {
-        setError("Bij een PDF kunnen geen foto's. Haal eerst de PDF weg.");
+        setError(say("Bij een PDF kunnen geen foto's. Haal eerst de PDF weg.", "You can’t add photos to a PDF. Remove the PDF first."));
         continue;
       }
       if (next.length >= MAX_PAGES) {
-        setError(`Hoogstens ${MAX_PAGES} pagina's tegelijk.`);
+        setError(say(`Hoogstens ${MAX_PAGES} pagina's tegelijk.`, `${MAX_PAGES} pages at most.`));
         break;
       }
       next.push({ file, preview: isPdf(file) ? null : URL.createObjectURL(file) });
@@ -244,7 +245,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       }
       addFiles(files.map(toFile));
     } catch {
-      setError("Lettie kon dit bestand niet openen. Probeer het via 'Foto kiezen'.");
+      setError(say("Lettie kon dit bestand niet openen. Probeer het via 'Foto kiezen'.", "Lettie couldn’t open this file. Try 'Choose a photo'."));
     }
   });
   useEffect(() => {
@@ -282,7 +283,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
           if (!res.ok || !json.text) throw new Error(json.error);
           setText((t) => (t ? `${t} ${json.text}` : json.text!));
         } catch {
-          setError("Lettie kon u niet goed verstaan. Probeer het nog eens, of typ uw vraag.");
+          setError(say("Lettie kon u niet goed verstaan. Probeer het nog eens, of typ uw vraag.", "Lettie couldn’t hear you well. Try again, or type your question."));
         } finally {
           setBusy(null);
         }
@@ -292,13 +293,13 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       setSeconds(0);
       setRecording(true);
     } catch {
-      setError("De microfoon mag niet gebruikt worden. Kijk in de instellingen van uw telefoon, of typ uw vraag.");
+      setError(say("De microfoon mag niet gebruikt worden. Kijk in de instellingen van uw telefoon, of typ uw vraag.", "Lettie isn’t allowed to use the microphone. Check your phone’s settings, or type your question."));
     }
   }
 
   async function send() {
     if (picked.length === 0 && !text.trim()) {
-      setError("Typ eerst uw vraag.");
+      setError(say("Typ eerst uw vraag.", "Type your question first."));
       return;
     }
     setError(null);
@@ -322,7 +323,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
         form.append("file", file, isPdf(p.file) ? "brief.pdf" : `pagina-${i + 1}.jpg`);
       }
       if (total > MAX_BYTES) {
-        setError("Samen zijn deze pagina's te groot. Probeer minder pagina's tegelijk.");
+        setError(say("Samen zijn deze pagina's te groot. Probeer minder pagina's tegelijk.", "These pages are too big together. Try fewer pages at a time."));
         stopWaiting();
         setBusy(null);
         return;
@@ -341,7 +342,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       }
       stopWaiting();
       if (json.status === "paywall") {
-        setError("Uw gratis vragen zijn op. Kijk hierboven wat u kunt doen.");
+        setError(say("Uw gratis vragen zijn op. Kijk hierboven wat u kunt doen.", "Your free questions are used up. See above what you can do."));
         router.refresh();
         setBusy(null);
         return;
@@ -352,14 +353,14 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       }
       setError(
         json.reason === "too_big"
-          ? "Dit bestand is te groot. Maak liever een foto van de brief."
+          ? say("Dit bestand is te groot. Maak liever een foto van de brief.", "This file is too big. Please take a photo of the letter instead.")
           : json.reason === "file_type"
-            ? "Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF."
+            ? say("Dit soort bestand kan Lettie niet lezen. Kies een foto of een PDF.", "Lettie can’t read this kind of file. Choose a photo or a PDF.")
             : json.reason === "too_many_today"
-              ? "U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens?"
+              ? say("U heeft vandaag al heel veel gevraagd. Probeert u het later nog eens?", "You’ve asked a lot today. Please try again later.")
               : json.reason === "service_busy"
-                ? "Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw?"
-                : "Dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.",
+                ? say("Het is nu erg druk bij Lettie. Probeert u het over een paar uur opnieuw?", "Lettie is very busy right now. Please try again in a few hours.")
+                : say("Dat lukte niet. Probeert u het nog eens? Maak de foto bij goed licht, met de hele brief erop.", "That didn’t work. Please try again. Take the photo in good light, with the whole letter in view."),
       );
       setBusy(null);
     } catch {
@@ -369,7 +370,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
         return;
       }
       stopWaiting();
-      setError("Dat lukte niet. Is er internet? Probeert u het nog eens.");
+      setError(say("Dat lukte niet. Is er internet? Probeert u het nog eens.", "That didn’t work. Is there internet? Please try again."));
       setBusy(null);
     }
   }
@@ -380,9 +381,9 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
   const step = hasPhotos ? "photo" : typing ? "type" : "start";
   const Title = second ? "h2" : "h1";
   const ways = {
-    photo: { label: "Foto maken", icon: <IconCamera />, start: takePhoto },
-    choose: { label: "Foto kiezen", icon: <IconFile />, start: choosePhoto },
-    type: { label: canRecord ? "Typen of inspreken" : "Vraag typen", icon: <IconType />, start: () => setTyping(true) },
+    photo: { label: say("Foto maken", "Take a photo"), icon: <IconCamera />, start: takePhoto },
+    choose: { label: say("Foto kiezen", "Choose a photo"), icon: <IconFile />, start: choosePhoto },
+    type: { label: canRecord ? say("Typen of inspreken", "Type or speak") : say("Vraag typen", "Type a question"), icon: <IconType />, start: () => setTyping(true) },
   };
 
   return addressed(
@@ -416,20 +417,20 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
 
       {step === "photo" && (
         <>
-          <Title className={second ? undefined : "home-title"}>{hasPdf ? "Uw PDF" : picked.length > 1 ? "Uw foto’s" : "Uw foto"}</Title>
+          <Title className={second ? undefined : "home-title"}>{hasPdf ? say("Uw PDF", "Your PDF") : picked.length > 1 ? say("Uw foto’s", "Your photos") : say("Uw foto", "Your photo")}</Title>
           {picked.map((p, i) => (
             <div className="ask-file" key={p.preview ?? p.file.name}>
               {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a blob URL */}
-              {p.preview ? <img src={p.preview} alt={`Pagina ${i + 1}`} /> : <span className="pdf">PDF</span>}
-              <span className="name">{p.preview ? `Pagina ${i + 1}` : p.file.name}</span>
+              {p.preview ? <img src={p.preview} alt={`${say("Pagina", "Page")} ${i + 1}`} /> : <span className="pdf">PDF</span>}
+              <span className="name">{p.preview ? `${say("Pagina", "Page")} ${i + 1}` : p.file.name}</span>
               <button type="button" className="linkbtn" onClick={() => removePage(i)} disabled={sending}>
-                Weghalen
+                {say("Weghalen", "Remove")}
               </button>
             </div>
           ))}
           {!hasPdf && picked.length < MAX_PAGES && (
             <button type="button" className="lbtn quiet wide" onClick={fromCamera ? takePhoto : choosePhoto} disabled={sending}>
-              Nog een pagina
+              {say("Nog een pagina", "Another page")}
             </button>
           )}
         </>
@@ -440,16 +441,16 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
         <div className="ask-text">
           {step === "type" ? (
             <Title className={second ? undefined : "home-title"}>
-              <label htmlFor="vraag">Wat is uw vraag?</label>
+              <label htmlFor="vraag">{say("Wat is uw vraag?", "What is your question?")}</label>
             </Title>
           ) : (
-            <label htmlFor="vraag">Uw vraag erbij</label>
+            <label htmlFor="vraag">{say("Uw vraag erbij", "Add your question")}</label>
           )}
           <textarea
             id="vraag"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={hasPhotos ? "Moet ik dit betalen?" : "Is deze sms van mijn bank echt?"}
+            placeholder={hasPhotos ? say("Moet ik dit betalen?", "Do I have to pay this?") : say("Is deze sms van mijn bank echt?", "Is this text from my bank real?")}
             disabled={sending}
             maxLength={4000}
             autoFocus
@@ -458,18 +459,18 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
             <div className="recording" role="status">
               <span className="dot" />
               <span style={{ flex: 1 }}>
-                Lettie luistert… {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                {say("Lettie luistert…", "Lettie is listening…")} {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
               </span>
               <button type="button" className="lbtn small danger" onClick={() => recorder.current?.stop()}>
                 <IconStop />
-                Klaar
+                {say("Klaar", "Done")}
               </button>
             </div>
           ) : (
             canRecord && (
               <button type="button" className="lbtn quiet wide" onClick={startRecording} disabled={!!busy}>
                 <IconMic />
-                {busy === "listening" ? "Even luisteren…" : "Inspreken"}
+                {busy === "listening" ? say("Even luisteren…", "Listening…") : say("Inspreken", "Speak")}
               </button>
             )
           )}
@@ -485,17 +486,17 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       {step !== "start" && (
         <>
           <button type="button" className="lbtn wide ask-send" onClick={send} disabled={!!busy || recording}>
-            Vraag het Lettie
+            {say("Vraag het Lettie", "Ask Lettie")}
           </button>
           {step === "type" ? (
             <button type="button" className="linkbtn ask-back" onClick={() => setTyping(false)} disabled={!!busy || recording}>
-              Terug
+              {say("Terug", "Back")}
             </button>
           ) : (
             !typing &&
             !text && (
               <button type="button" className="linkbtn ask-back" onClick={() => setTyping(true)} disabled={sending}>
-                Vraag erbij typen
+                {say("Vraag erbij typen", "Add a question")}
               </button>
             )
           )}

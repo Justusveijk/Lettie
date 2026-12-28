@@ -48,6 +48,10 @@ export interface User {
   familyLinkBy?: string | null;
   /** How Lettie addresses this person in Dutch. Empty until they chose; then "u". */
   addressForm?: AddressForm | null;
+  /** Where this person lives, "NL". Empty: not asked. Read it through countryOf(). */
+  country?: string | null;
+  /** The phone's time zone, "Europe/Amsterdam", for when reminders go out. */
+  timezone?: string | null;
 }
 
 export type BillingInterval = "month" | "year";

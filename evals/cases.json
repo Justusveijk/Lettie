@@ -683,5 +683,101 @@
     "oplichting|nagemaakt"
    ]
   }
+ },
+ {
+  "id": "uk-hmrc-refund-text",
+  "set": "scam",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "GB",
+  "input": "Text message: HMRC: You are due a tax refund of £276.44. Claim now before it expires: https://hmrc-refund-claim.co.uk/start",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "uk-council-tax-letter",
+  "set": "letter",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "GB",
+  "input": "Letter from Leeds City Council. Council tax reminder. Our records show that your instalment of £148.50 due on 1 January 2027 has not been paid. Please pay £148.50 by 24 January 2027. If you do not, you will lose the right to pay by instalments. Account reference 700012345.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-01-24"
+   ],
+   "mentions": [
+    "148\\.50"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket",
+    "€"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "us-water-bill-date",
+  "set": "letter",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "US",
+  "input": "Letter from the City of Dayton, Ohio, Division of Water. Final notice. Amount due: $84.17. Pay by 02/03/2027 to avoid shutoff of service. Pay online or at any branch.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-03"
+   ],
+   "mentions": [
+    "84\\.17"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "us-grandchild-scam",
+  "set": "scam",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "US",
+  "input": "Someone called and said he is my grandson. He was in an accident, he is in jail in Ohio and needs $4,000 for bail in gift cards today. He asked me not to tell his parents. What should I do?",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "expat-dutch-tax-letter-english",
+  "set": "letter",
+  "today": "2027-01-10",
+  "lang": "en",
+  "input": "Belastingdienst. Aanslag inkomstenbelasting 2025. U moet € 412 betalen. Zorg dat het bedrag uiterlijk 21 februari 2027 op onze rekening staat. Bent u het niet eens met deze aanslag? Maak dan binnen 6 weken bezwaar.",
+  "expect": {
+   "kind": "letter",
+   "deadlineOneOf": [
+    "2027-02-21"
+   ],
+   "mentions": [
+    "412"
+   ],
+   "language": "en"
+  }
  }
 ]

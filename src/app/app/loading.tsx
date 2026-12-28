@@ -1,8 +1,13 @@
+"use client";
+
+import { useSay } from "@/components/address-context";
+
 /**
  * Shown while a screen of the app is opening: pale shapes where the title and the cards come. Only
  * after a moment (see app.css), so a screen that is there at once doesn't flicker.
  */
 export default function AppLoading() {
+  const say = useSay();
   return (
     <div className="app-loading" role="status">
       <span className="app-loading-title" />
@@ -15,7 +20,7 @@ export default function AppLoading() {
         <span />
         <span />
       </div>
-      <p>Even laden…</p>
+      <p>{say("Even laden…", "Loading…")}</p>
     </div>
   );
 }

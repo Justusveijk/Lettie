@@ -1,30 +1,33 @@
+import { formOf, sayIn } from "@/lib/lang";
+import { titled } from "@/lib/web/page-lang";
 import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { requireUser } from "@/lib/web/session";
-import { ASK_TOPICS, KEPT } from "../_components/features";
+import { askTopics, keptPages } from "../_components/features";
 import { IconCard, IconSettings } from "../_components/icons";
 
-export const metadata = { title: "Alles van Lettie" };
+export const generateMetadata = titled("Alles van Lettie", "Everything Lettie does");
 
 /** The one place that lists every feature, so the menu bar can stay short. */
 export default async function Everything() {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const groups = [
     // First what has no button of its own in the menu bar.
-    { title: "Wat u bewaart", rows: KEPT },
-    { title: "Vraag het Lettie", rows: Object.entries(ASK_TOPICS).map(([key, t]) => ({ href: `/app?doe=${key}`, label: t.label, Icon: t.Icon })) },
+    { title: say("Wat u bewaart", "What you keep"), rows: keptPages(user.lang) },
+    { title: say("Vraag het Lettie", "Ask Lettie"), rows: askTopics(user.lang).map((t) => ({ href: `/app?doe=${t.key}`, label: t.label, Icon: t.Icon })) },
     {
-      title: "Uw account",
+      title: say("Uw account", "Your account"),
       rows: [
-        { href: "/app/abonnement", label: "Abonnement", Icon: IconCard },
-        { href: "/app/instellingen", label: "Instellingen", Icon: IconSettings },
+        { href: "/app/abonnement", label: say("Abonnement", "Plan"), Icon: IconCard },
+        { href: "/app/instellingen", label: say("Instellingen", "Settings"), Icon: IconSettings },
       ],
     },
   ];
   return addressed(
-    user.addressForm,
+    formOf(user),
     <>
-      <h1>Alles van Lettie</h1>
+      <h1>{say("Alles van Lettie", "Everything Lettie does")}</h1>
       {groups.map((g, i) => (
         <section key={g.title}>
           <h2 style={i === 0 ? { marginTop: "0.5rem" } : undefined}>{g.title}</h2>
