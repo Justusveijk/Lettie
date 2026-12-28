@@ -144,7 +144,7 @@ describe("mails in English", () => {
 
 async function family0(ctx: ReturnType<typeof web>) {
   const { createPendingFamily } = await import("@/lib/families");
-  const { id: _id, ...family } = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
+  const family = await createPendingFamily(ctx.store, { email: null, currency: "EUR" });
   return { ...family, id: "en-family", startCode: "ENGLISH1" };
 }
 

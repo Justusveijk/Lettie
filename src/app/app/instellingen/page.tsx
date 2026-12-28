@@ -50,7 +50,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <span lang="en">English</span>
           </label>
         </fieldset>
-        <CountryField lang={user.lang} value={countryOf(user)} />
+        <CountryField lang={user.lang} value={countryOf(user)} form={formOf(user)} />
         <TimeZoneField />
         {user.lang === "nl" && <AddressChoice value={user.addressForm ?? "u"} />}
         <label className="toggle">
