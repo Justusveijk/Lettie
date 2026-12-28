@@ -31,23 +31,22 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <div className="field">
           <label htmlFor="name">Uw voornaam</label>
           <input id="name" name="name" type="text" maxLength={40} defaultValue={user.name ?? ""} autoComplete="given-name" />
-          <p className="hint">Zo ziet uw familie u ook in de app.</p>
         </div>
         <AddressChoice value={user.addressForm ?? "u"} />
         <label className="toggle">
           <input type="checkbox" name="share" value="1" defaultChecked={!!user.shareWithFamily} />
           <span>
             <strong>Mijn familie mag meekijken</strong>
-            Uw familie ziet uw herinneringen en waarschuwingen voor oplichting, en krijgt een mail bij een herinnering of bij een
-            oplichtingsbericht. Uw brieven en antwoorden ziet niemand.
+            Alleen uw herinneringen en waarschuwingen voor oplichting. Uw familie krijgt daar mail over. Uw brieven en antwoorden
+            ziet niemand.
           </span>
         </label>
         <label className="toggle">
           <input type="checkbox" name="keep" value="1" defaultChecked={user.keepAnswers !== false} />
           <span>
             <strong>Antwoorden bewaren</strong>
-            Dan kunt u een antwoord later teruglezen en er meer over vragen. Staat dit uit, dan wissen we het antwoord na een dag
-            en houden we alleen een korte samenvatting. Uw foto&apos;s bewaren we nooit.
+            Dan kunt u ze later teruglezen. Staat dit uit, dan wissen we elk antwoord na een dag en blijft alleen een korte
+            samenvatting. Foto&apos;s bewaren we nooit.
           </span>
         </label>
         {helper && (
@@ -55,8 +54,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <input type="checkbox" name="relink" value="1" defaultChecked={user.allowFamilyLink !== false} />
             <span>
               <strong><span data-verbatim>{memberLabel(helper)}</span> mag een nieuwe inloglink voor mij maken</strong>
-              Handig als u een nieuwe telefoon heeft. Wie zo&apos;n link gebruikt, komt in uw account. Zet u dit uit, dan
-              wordt u op andere apparaten uitgelogd.
+              Handig bij een nieuwe telefoon. Wie de link gebruikt, komt in uw account. Zet u dit uit, dan wordt u op andere
+              apparaten uitgelogd.
             </span>
           </label>
         )}
@@ -73,9 +72,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </form>
 
       {!app && (
-        <>
-      <h2 id="beginscherm">Lettie op uw beginscherm</h2>
-      <div className="lcard">
+        <details className="lcard fold" id="beginscherm">
+          <summary>Lettie op uw beginscherm</summary>
         <p>
           <strong>iPhone:</strong> tik in Safari onderaan op het deel-icoon (vierkantje met pijl omhoog), dan op ‘Zet op
           beginscherm’.
@@ -84,8 +82,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <strong>Android:</strong> tik in Chrome rechtsboven op de drie puntjes, dan op ‘Toevoegen aan startscherm’ of ‘App
           installeren’.
         </p>
-      </div>
-        </>
+        </details>
       )}
 
       <h2 id="uitloggen">Uitloggen</h2>
@@ -101,8 +98,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </button>
       </form>
 
-      <h2 id="wissen">Alles wissen</h2>
-      <form action={deleteAccountAction} className="lcard">
+      <details className="lcard fold" id="wissen" open={!!wis} style={{ marginTop: "2rem" }}>
+        <summary>Alles wissen</summary>
+      <form action={deleteAccountAction}>
         <p>
           Hiermee wist u uw account, alles wat u vroeg en uw herinneringen. Dit kan niet ongedaan worden. {paysStore ? (
             <>
@@ -122,6 +120,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           Alles wissen
         </button>
       </form>
+      </details>
       <p className="hint">
         Vragen? Mail <a href={`mailto:${site.email}`}>{site.email}</a>.
       </p>

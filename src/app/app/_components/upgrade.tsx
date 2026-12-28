@@ -3,19 +3,33 @@ import { currentUser } from "@/lib/web/session";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { site } from "@/lib/site";
-import { helpedText, type PlanView } from "@/lib/web/plan-view";
+import { type PlanView } from "@/lib/web/plan-view";
 
-/** What the family plan adds. Same list everywhere, matching WhatsApp's paywall. */
-export async function PaidList() {
-  return addressed(
-    (await currentUser())?.addressForm,
+/** The three things that decide it, without "u" so the public pages can use it too. The full list sits behind a tap: see PaidExtras. */
+export function PaidList() {
+  return (
     <ul>
-      <li>Onbeperkt brieven, berichten en vragen</li>
-      <li>Herinneringen voor betaal- en uiterste data</li>
-      <li>Webwinkels en aanbiedingen laten checken</li>
-      <li>Brieven laten schrijven, vaste lasten nakijken en bonnetjes bewaren</li>
-      <li>Uw hele gezin doet mee, tot {config.familySeats} mensen</li>
-    </ul>,
+      <li>Onbeperkt vragen stellen</li>
+      <li>Tot {config.familySeats} mensen</li>
+      <li>Per maand betalen? Dan elke maand opzegbaar</li>
+    </ul>
+  );
+}
+
+/** Everything else in the plan, for who wants to check before paying. */
+export function PaidExtras() {
+  return (
+    <details className="extras">
+      <summary>Wat zit er nog meer bij?</summary>
+      <ul>
+        <li>Herinneringen</li>
+        <li>Webwinkels checken</li>
+        <li>Brieven laten schrijven</li>
+        <li>Vaste lasten nakijken</li>
+        <li>Bonnen en garanties bewaren</li>
+        <li>Elke maand een kort overzicht</li>
+      </ul>
+    </details>
   );
 }
 
@@ -34,13 +48,10 @@ export async function PackForm({ action, token }: { action: string; token?: stri
         <strong>
           {config.packQuestions} losse vragen voor {site.packNl}
         </strong>{" "}
-        ({site.packPerQuestionNl} per vraag). Eén keer betalen, geen abonnement. Ze blijven staan tot u ze gebruikt, en uw gezin
-        kan ze ook gebruiken.
+        ({site.packPerQuestionNl} per vraag). Geen abonnement.
       </p>
       <p className="hint">
-        Alleen vragen: geen herinneringen, winkelcheck, brieven schrijven of bonnetjes. Vraagt u vaker dan{" "}
-        {Math.floor(config.priceEurCents / (config.packEurCents / config.packQuestions))} keer per maand, dan is het abonnement
-        goedkoper.
+        Alleen vragen, zonder herinneringen of andere extra’s.
       </p>
       <label className="toggle">
         <input type="checkbox" name="agree" value="1" required />
@@ -57,23 +68,14 @@ export async function PackForm({ action, token }: { action: string; token?: stri
 
 /** The card when the free questions are used up. */
 export async function OutOfFreeCard({ plan }: { plan: PlanView }) {
-  const helped = helpedText(plan.month);
   return addressed(
     (await currentUser())?.addressForm,
-    <div className="lcard">
-      <h2 style={{ marginTop: 0 }}>
-        {plan.freeLimit === 1 ? "De gratis vraag is gebruikt" : `De ${plan.freeLimit} gratis vragen zijn op`}
-      </h2>
-      {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
-      <p>Wilt u verder vragen? Met het gezinsabonnement ({site.priceNl} per maand):</p>
-      <PaidList />
+    <div className="out-of-free">
+      <h1 className="home-title">{plan.freeLimit === 1 ? "De gratis vraag is gebruikt" : "De gratis vragen zijn op"}</h1>
+      <p className="home-lede">Verder vragen kan voor {site.priceNl} per maand, met uw hele gezin.</p>
       <Link className="lbtn wide" href="/app/abonnement">
         Bekijk het abonnement
       </Link>
-      <p className="hint">
-        Liever los? {config.packQuestions} losse vragen kosten {site.packNl}, onder <Link href="/app/abonnement">Abonnement</Link>
-        . Of vraag uw zoon, dochter of kleinkind om het voor u te regelen.
-      </p>
     </div>,
   );
 }

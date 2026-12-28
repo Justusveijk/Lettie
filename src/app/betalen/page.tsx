@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/chrome";
+import { PaidExtras, PaidList } from "@/app/app/_components/upgrade";
 import { PlanChooser } from "@/components/plan-chooser";
 import { verifyToken } from "@/lib/privacy";
 import { config } from "@/lib/config";
@@ -26,8 +27,7 @@ export default async function Betalen({
             <>
               <h1>Gezinsabonnement nemen</h1>
               <p>
-                Na het betalen kunt u Lettie onbeperkt vragen stellen vanaf dit
-                WhatsApp-nummer. In het abonnement passen {config.familySeats} mensen.
+                Zoveel vragen als u wilt, voor het hele gezin.
               </p>
             </>
           ) : viaApp ? (
@@ -58,14 +58,10 @@ export default async function Betalen({
             <>
               <h1>Regel Lettie voor uw vader of moeder</h1>
               <p>
-                U betaalt hier. Daarna krijgt u een persoonlijke link en een
-                kaartje met een QR-code. Stuur de link door of geef het kaartje.
-                Uw ouder tikt erop, stuurt het berichtje dat klaarstaat, en kan
-                meteen beginnen.
+                U betaalt en krijgt een link. Stuur die door. Uw ouder tikt erop en kan beginnen.
               </p>
               <p>
-                U ziet niets van de post van uw ouder. Lettie stuurt uw ouder
-                nooit zelf als eerste een bericht.
+                De post van uw ouder blijft privé.
               </p>
             </>
           )}
@@ -94,9 +90,8 @@ export default async function Betalen({
               </p>
             )}
             <PlanChooser prices={site.planPrices} />
-            <p>
-              Onbeperkt vragen, herinneringen, winkelcheck, brieven laten schrijven en bonnetjes bewaren.
-            </p>
+            <PaidList />
+            <PaidExtras />
             {fout && (
               <p className="notice" role="alert">
                 {fout === "actief" ? "Uw gezin heeft al een abonnement. U hoeft niets te betalen." : "Betalen lukt nu even niet. Probeer het later nog eens."}
@@ -146,17 +141,10 @@ export default async function Betalen({
                 <strong>
                   {config.packQuestions} losse vragen voor {site.packNl}
                 </strong>{" "}
-                ({site.packPerQuestionNl} per vraag). Eén keer betalen, geen
-                abonnement. Ze blijven staan tot u ze gebruikt.
+                ({site.packPerQuestionNl} per vraag). Geen abonnement.
               </p>
               <p className="small">
-                Alleen vragen: geen herinneringen, winkelcheck, brieven
-                schrijven of bonnetjes. Vraagt u vaker dan{" "}
-                {Math.floor(
-                  config.priceEurCents /
-                    (config.packEurCents / config.packQuestions),
-                )}{" "}
-                keer per maand, dan is het abonnement goedkoper.
+                Alleen vragen, zonder herinneringen of andere extra’s.
               </p>
               <label className="check">
                 <input type="checkbox" name="agree" value="1" required />
@@ -170,12 +158,7 @@ export default async function Betalen({
               </button>
             </form>
           )}
-          {!viaApp && (
-            <p className="notice">
-              Betalen gaat via Mollie, een Nederlandse betaaldienst. Lettie ziet
-              uw bankgegevens niet.
-            </p>
-          )}
+          {!viaApp && <p className="notice">Betalen gaat via Mollie. Lettie ziet uw bankgegevens niet.</p>}
         </div>
       </main>
       <Footer />

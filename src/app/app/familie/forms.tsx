@@ -17,8 +17,7 @@ export function InviteForm({ baseUrl, full, upsell }: { baseUrl: string; full: b
       <div className="lcard">
         <h2 style={{ marginTop: 0 }}>De link voor {state.name}</h2>
         <p>
-          Stuur deze link naar {state.name}. Op de telefoon tikt {state.name} erop en kan meteen beginnen. Een e-mailadres of
-          wachtwoord is niet nodig.
+          Stuur deze link. {state.name} tikt erop en kan beginnen.
         </p>
         <ShareLink url={`${baseUrl}/app/welkom?t=${state.secret}`} message={`Hoi ${state.name}, ik heb Lettie voor je geregeld. Tik hierop:`} />
       </div>
@@ -31,16 +30,14 @@ export function InviteForm({ baseUrl, full, upsell }: { baseUrl: string; full: b
   return addressed(
     form,
     <form action={action} className="lcard">
-      <h2 style={{ marginTop: 0 }}>Iemand uitnodigen</h2>
-      <p>Bijvoorbeeld uw vader of moeder. U krijgt een link die u kunt doorsturen of laten scannen.</p>
       {state.error && (
         <p className="error" role="alert">
           {state.error}
         </p>
       )}
       <div className="field">
-        <label htmlFor="name">Naam</label>
-        <input id="name" name="name" type="text" required maxLength={40} placeholder="Bijvoorbeeld: Mam of Joke" />
+        <label htmlFor="name">Wie wilt u uitnodigen?</label>
+        <input id="name" name="name" type="text" required maxLength={40} placeholder="Mam" />
       </div>
       <button className="lbtn wide" type="submit" disabled={pending}>
         {pending ? "Even geduld…" : "Maak een uitnodiging"}

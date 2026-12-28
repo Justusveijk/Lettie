@@ -12,13 +12,11 @@ export default async function Inloggen({ searchParams }: { searchParams: Promise
     <div className="center-page">
       {gewist && <p className="ok">Al uw gegevens bij Lettie zijn gewist.</p>}
       <h1>Welkom bij Lettie</h1>
-      <p className="lapp-lede">
-        Stuur een foto van een brief of een vreemd bericht. Lettie legt in gewone taal uit wat het is en wat u moet doen.
-      </p>
+      <p className="lapp-lede">Vul uw e-mailadres in. U krijgt een code. Een wachtwoord is niet nodig.</p>
       <ReminderSync user={null} />
       <LoginForm />
       <p className="hint">
-        Heeft uw zoon, dochter of kleinkind Lettie voor u geregeld? Gebruik dan de link die u van hen kreeg.
+        Kreeg u een link van uw familie? Tik dan op die link.
       </p>
     </div>
   );

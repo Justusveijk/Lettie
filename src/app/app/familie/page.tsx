@@ -31,7 +31,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   const invite = (
     <>
       {mayInvite && !paid && !full && (
-        <p className="hint">Familie hoort bij het abonnement. Eén uitnodiging om het te proberen is gratis.</p>
+        <p className="hint">Eén uitnodiging is gratis.</p>
       )}
       <InviteForm
         baseUrl={config.baseUrl}
@@ -39,8 +39,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
         upsell={
           mayInvite ? undefined : (
             <FeatureUpsell>
-              U heeft uw gratis uitnodiging al gebruikt. Met het gezinsabonnement doet uw hele gezin mee, tot {config.familySeats}{" "}
-              mensen, en stelt iedereen onbeperkt vragen.
+              Uw gratis uitnodiging is gebruikt. Met het abonnement kan het met {config.familySeats} mensen.
             </FeatureUpsell>
           )
         }
@@ -53,8 +52,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
     <>
       <h1>Familie</h1>
       <p className="lapp-lede">
-        Regel Lettie samen. Wie dat wil, laat de familie zijn herinneringen en waarschuwingen zien. Brieven en antwoorden blijven
-        altijd privé.
+        Gebruik Lettie samen. Uw brieven en antwoorden blijven privé.
       </p>
 
       {fout === "betaler" && (
@@ -132,8 +130,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
         <>
       <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
       <p>
-        Het makkelijkst gaat het via WhatsApp. Uw ouder tikt op de link, drukt op verzenden en zegt ‘Ja, graag’. Er is geen
-        app, wachtwoord of e-mailadres nodig, en uw ouder raakt nooit uitgelogd.
+        Stuur een WhatsApp-link. Uw ouder tikt erop en drukt op verzenden. Een wachtwoord is niet nodig.
       </p>
       {!family ? (
         <form action={familyLinkAction} className="lcard">
@@ -149,23 +146,21 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
             days={null}
           />
           <p className="hint">
-            Of laat uw ouder zelf dit sturen naar Lettie op WhatsApp: <span className="code">START-{family.startCode}</span>
+            Of laat uw ouder dit naar Lettie sturen: <span className="code">START-{family.startCode}</span>
           </p>
         </div>
       ) : full ? (
         <p className="empty">Uw gezin is vol. Er kunnen niet meer mensen bij.</p>
       ) : (
         <FeatureUpsell>
-          Zonder abonnement probeert u Lettie met z’n tweeën. Met het gezinsabonnement doet uw hele gezin mee, tot{" "}
-          {config.familySeats} mensen, en stelt iedereen onbeperkt vragen.
+          Gratis gebruikt u Lettie met z’n tweeën. Met het abonnement kan het met {config.familySeats} mensen.
         </FeatureUpsell>
       )}
 
       <details className="lcard" style={{ maxWidth: "none" }}>
-        <summary>Wil uw ouder liever deze app gebruiken in plaats van WhatsApp?</summary>
+        <summary>Liever deze app dan WhatsApp?</summary>
         <p className="hint">
-          Let op: de app onthoudt de inlog per telefoon en per browser. Opent uw ouder de link in WhatsApp, dan kan die later
-          uitgelogd zijn. Maak dan hieronder een nieuwe inloglink.
+          Is uw ouder later uitgelogd? Maak hier dan een nieuwe link.
         </p>
           {invite}
       </details>
@@ -173,7 +168,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
       ) : (
         <>
           <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
-          <p>Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen. Een e-mailadres of wachtwoord is niet nodig.</p>
+          <p>Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen.</p>
           {invite}
         </>
       )}
@@ -181,8 +176,8 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
       <h2>Wat ziet uw familie van u?</h2>
       <p>
         {user.shareWithFamily
-          ? "Uw familie ziet uw herinneringen en waarschuwingen voor oplichting, en krijgt een mail bij een herinnering of een oplichtingsbericht. Uw brieven en antwoorden ziet niemand."
-          : "Niets. Uw familie ziet alleen uw naam."}{" "}
+          ? "Uw herinneringen en waarschuwingen voor oplichting. Uw familie krijgt daar een mail over. Uw brieven en antwoorden ziet niemand."
+          : "Alleen uw naam."}{" "}
         <Link href="/app/instellingen">Wijzigen</Link>
       </p>
 

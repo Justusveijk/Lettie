@@ -18,7 +18,7 @@ import { productIds } from "@/lib/store-products";
 import { inPhoneApp } from "@/lib/web/native";
 import { requireUser } from "@/lib/web/session";
 import { seatsAction } from "../actions";
-import { PackForm, PaidList } from "../_components/upgrade";
+import { PackForm, PaidExtras, PaidList } from "../_components/upgrade";
 import { AppPlans, ManageAtStore } from "./app-plans";
 import { PaymentCheck } from "./payment-check";
 
@@ -142,7 +142,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           <div className="lcard">
             <p className="stat">{left}</p>
             <p>
-              gratis {left === 1 ? "vraag" : "vragen"} over (van de {plan.freeLimit}{user.familyId ? ", samen met uw gezin" : ""}).
+              gratis {left === 1 ? "vraag" : "vragen"} over{user.familyId ? ", samen met uw gezin" : ""}
             </p>
             {plan.creditsLeft > 0 && (
               <p>
@@ -153,10 +153,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               </p>
             )}
             {helped && <p>Deze maand heeft Lettie voor u {helped}.</p>}
-            <p className="hint">
-              Gratis: de eerste {plan.freeLimit} {plan.freeLimit === 1 ? "vraag" : "vragen"}, één keer proberen van elke extra (herinneringen, winkelcheck, familie, brief schrijven, vaste lasten, bonnetjes), en
-              hulp als u bent opgelicht.
-            </p>
+            <p className="hint">Elke extra mag u één keer gratis proberen. Hulp na oplichting is altijd gratis.</p>
           </div>
           )}
           {app && (
@@ -168,6 +165,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               offerPack={!plan.paying}
             >
               <PaidList />
+              <PaidExtras />
             </AppPlans>
           )}
           {!app && !store && (
@@ -176,6 +174,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
             <h2 style={{ marginTop: 0 }}>Gezinsabonnement</h2>
             <PlanChooser prices={site.planPrices} />
             <PaidList />
+            <PaidExtras />
             {fout && (
               <p className="error" role="alert">
                 {fout === "betalen" ? "Betalen kan nog niet. Dat komt er binnenkort aan." : fout === "storing" ? "Betalen lukt nu even niet. Er is niets afgeschreven. Probeer het later nog eens." : "Zet eerst een vinkje bij de voorwaarden."}
@@ -191,7 +190,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
               Betalen met iDEAL
             </button>
             <p className="hint">
-              Betalen gaat via Mollie. Lettie ziet uw bankgegevens niet.
+              Lettie ziet uw bankgegevens niet.
             </p>
           </form>
           )}
