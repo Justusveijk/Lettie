@@ -29,14 +29,15 @@ Nothing below happens without Justus's OK.
    | `app.numinalabs.lettie.questions.pack` | Consumable | € 4,99 |
 
    Put both subscriptions in one group ("Gezinsabonnement") at the same level. Turn on the billing grace period. Leave Apple's Family Sharing off: Lettie has its own family of 4. Extra people are not sold in the app in version 1. Each product also needs a Dutch name and description, and a screenshot for the reviewer.
+   Made on 28 December 2026, with Dutch names and descriptions; the group is "Gezinsabonnement". Reviewer screenshots: `docs/app-store/maand.png`, `jaar.png` and `losse-vragen.png`.
    Apple only reviews the first products together with an app version: add the version, the subscription group, both subscriptions and the pack to the same submission.
-6. **Server messages:** App Information > App Store Server Notifications, version 2, both production and sandbox: `https://lettie.numinalabs.app/api/payments/apple/webhook`. Without this, renewals, cancellations and refunds never reach Lettie.
+6. **Server messages:** App Information > App Store Server Notifications, version 2, both production and sandbox: `https://lettie.numinalabs.app/api/payments/apple/webhook`. Without this, renewals, cancellations and refunds never reach Lettie. Saved on 28 December 2026. App Store Connect no longer asks for the version, so check with a first sandbox purchase that a message arrives.
 7. **Vercel settings (Production):** `LETTIE_APPLE_APP_ID`, `LETTIE_APPLE_TEAM_ID`, `LETTIE_REVIEW_EMAIL`, `LETTIE_REVIEW_CODE`. The bundle ID has a default. Deploy again afterwards.
 8. **Build** on the Mac (below), test with a sandbox account on TestFlight, then submit.
 
 ## Build 2
 
-Build 2 is the one to submit. Make it from `main` once the pull requests below are in.
+Build 2 is the one to submit. It was made from `main` at f1dcd04 and is on TestFlight since 28 December 2026. Steps 1 to 4 are done.
 
 New since build 1: the reminder text (the task as title, the date under it) and the line on the first screen that says how long Anthropic keeps what it reads.
 
