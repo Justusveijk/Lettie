@@ -26,6 +26,8 @@ const userFromRow = (r: Row): User => ({
   allowFamilyLink: (r.allow_family_link as boolean) ?? true,
   familyLinkBy: (r.family_link_by as string) ?? null,
   addressForm: (r.address_form as User["addressForm"]) ?? null,
+  country: (r.country as string) ?? null,
+  timezone: (r.timezone as string) ?? null,
 });
 
 const userToRow = (u: Partial<User>): Row => {
@@ -48,6 +50,8 @@ const userToRow = (u: Partial<User>): Row => {
     allowFamilyLink: "allow_family_link",
     familyLinkBy: "family_link_by",
     addressForm: "address_form",
+    country: "country",
+    timezone: "timezone",
   };
   const row = remap(u, map);
   if (row.phone === "") row.phone = null;

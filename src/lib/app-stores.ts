@@ -1,3 +1,4 @@
+import type { Lang } from "./config";
 import type { Family } from "./types";
 
 /**
@@ -41,3 +42,18 @@ export const APP_STORES: Record<AppStore, StoreTexts> = {
 export function appStoreOf(family: Pick<Family, "provider"> | null | undefined): AppStore | null {
   return family?.provider === "apple" || family?.provider === "google" ? family.provider : null;
 }
+
+const IN_ENGLISH: Record<AppStore, Pick<StoreTexts, "name" | "howToStop" | "howToFixPayment">> = {
+  apple: {
+    name: "the App Store",
+    howToStop: "on your iPhone, open the Settings app, tap your name at the top, then Subscriptions",
+    howToFixPayment: "On your iPhone, open Settings: tap your name at the top, then Payment & Shipping.",
+  },
+  google: {
+    name: "Google Play",
+    howToStop: "on your phone, open the Play Store app, tap your photo at the top right, then Payments & subscriptions",
+    howToFixPayment: "On your phone, open the Play Store app: tap your photo at the top right, then Payments & subscriptions.",
+  },
+};
+
+export const storeTexts = (store: AppStore, lang: Lang): StoreTexts => (lang === "en" ? { ...APP_STORES[store], ...IN_ENGLISH[store] } : APP_STORES[store]);

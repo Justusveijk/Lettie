@@ -1,3 +1,5 @@
+import { formOf, mustBegin, sayIn } from "@/lib/lang";
+import { titled } from "@/lib/web/page-lang";
 import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,23 +12,24 @@ import { whenText } from "./_components/format";
 import { ReminderSync } from "./_components/reminder-sync";
 import { OutOfFreeCard } from "./_components/upgrade";
 
-export const metadata = { title: "Vraag Lettie" };
+export const generateMetadata = titled("Vraag Lettie", "Ask Lettie");
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ nieuw?: string; doe?: string }> }) {
   const user = await requireUser();
-  if (!user.addressForm) redirect("/app/begin"); // asked once, also people who signed up before we asked
+  const say = sayIn(user.lang);
+  if (mustBegin(user)) redirect("/app/begin"); // asked once, also people who signed up before we asked
   const { nieuw, doe } = await searchParams;
-  const topic = askTopic(doe); // came from the list under "Alles"
+  const topic = askTopic(doe, user.lang); // came from the list under "Alles"
   const deps = getWebDeps();
   const [plan, reminders] = await Promise.all([planView(user), deps.store.listReminders(user.id)]);
   const { paying, freeLeft: left } = plan;
   const credits = plan.creditsLeft;
   const blocked = !paying && left === 0 && credits === 0;
   const next = reminders[0];
-  const when = next && whenText(next.deadline);
+  const when = next && whenText(next.deadline, user);
 
   return addressed(
-    user.addressForm,
+    formOf(user),
     <>
       <ReminderSync user={user} />
       {/* Help after a scam is always free, so asking stays possible, also when the free questions are used. */}
@@ -36,18 +39,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         voiceAvailable={!!deps.transcriber}
         second={blocked}
         way={blocked ? "type" : topic?.way}
-        title={blocked ? "Bent u opgelicht?" : topic ? topic.title : nieuw ? `Welkom${user.name ? `, ${user.name}` : ""}` : "Twijfelt u?"}
-        lede={blocked ? "Daar helpt Lettie altijd gratis mee." : (topic?.lede ?? "Laat Lettie uw brief of bericht zien.")}
+        title={blocked ? say("Bent u opgelicht?", "Have you been scammed?") : topic ? topic.title : nieuw ? `${say("Welkom", "Welcome")}${user.name ? `, ${user.name}` : ""}` : say("Twijfelt u?", "Not sure?")}
+        lede={blocked ? say("Daar helpt Lettie altijd gratis mee.", "Lettie always helps with that for free.") : (topic?.lede ?? say("Laat Lettie uw brief of bericht zien.", "Show Lettie your letter or message."))}
       />
 
       <div className="home-rest">
         <p className="help-after">
-          <strong>Al geld overgemaakt?</strong> Bel direct uw bank.
+          <strong>{say("Al geld overgemaakt?", "Already sent money?")}</strong> {say("Bel direct uw bank.", "Call your bank right away.")}
         </p>
 
         {next && when && (
           <>
-            <h2>Binnenkort</h2>
+            <h2>{say("Binnenkort", "Coming up")}</h2>
             <ul className="llist">
               <li>
                 <Link className="row" href="/app/herinneringen">
@@ -67,8 +70,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         {!paying && !blocked && (
           <p className="hint">
             {left > 0
-              ? `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`
-              : `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`}
+              ? say(
+                  `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`,
+                  `You have ${left} free ${left === 1 ? "question" : "questions"} left${user.familyId ? ", shared with your family" : ""}.`,
+                )
+              : say(
+                  `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`,
+                  `You have ${credits} single ${credits === 1 ? "question" : "questions"} left.`,
+                )}
           </p>
         )}
       </div>

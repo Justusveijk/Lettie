@@ -1,3 +1,5 @@
+import { formOf, sayIn } from "@/lib/lang";
+import { titled } from "@/lib/web/page-lang";
 import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { config } from "@/lib/config";
@@ -14,10 +16,11 @@ import { FeatureUpsell } from "../_components/upgrade";
 import { InviteForm, MemberLinkButton } from "./forms";
 import { ShareLink } from "./share-link";
 
-export const metadata = { title: "Familie" };
+export const generateMetadata = titled("Familie", "Family");
 
 export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ fout?: string }> }) {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const { fout } = await searchParams;
   const { family, members, seats } = await familyOverview(getWebDeps(), user);
   const others = members.filter((m) => !m.isMe);
@@ -31,7 +34,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   const invite = (
     <>
       {mayInvite && !paid && !full && (
-        <p className="hint">Eén uitnodiging is gratis.</p>
+        <p className="hint">{say("Eén uitnodiging is gratis.", "One invitation is free.")}</p>
       )}
       <InviteForm
         baseUrl={config.baseUrl}
@@ -39,7 +42,10 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
         upsell={
           mayInvite ? undefined : (
             <FeatureUpsell>
-              Uw gratis uitnodiging is gebruikt. Met het abonnement kan het met {config.familySeats} mensen.
+              {say(
+                `Uw gratis uitnodiging is gebruikt. Met het abonnement kan het met ${config.familySeats} mensen.`,
+                `Your free invitation is used. The plan is for ${config.familySeats} people.`,
+              )}
             </FeatureUpsell>
           )
         }
@@ -48,44 +54,48 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   );
 
   return addressed(
-    user.addressForm,
+    formOf(user),
     <>
-      <h1>Familie</h1>
+      <h1>{say("Familie", "Family")}</h1>
       <p className="lapp-lede">
-        Gebruik Lettie samen. Uw brieven en antwoorden blijven privé.
+        {say("Gebruik Lettie samen. Uw brieven en antwoorden blijven privé.", "Use Lettie together. Your letters and answers stay private.")}
       </p>
 
       {fout === "betaler" && (
         <p className="error" role="alert">
-          U betaalt voor dit gezin. Zeg eerst het abonnement op bij <Link href="/app/abonnement">Abonnement</Link>, dan kunt u eruit
-          stappen.
+          {say("U betaalt voor dit gezin. Zeg eerst het abonnement op bij", "You pay for this family. Cancel the plan first, under")}{" "}
+          <Link href="/app/abonnement">{say("Abonnement", "Plan")}</Link>
+          {say(", dan kunt u eruit stappen.", ". Then you can leave.")}
         </p>
       )}
 
       {family && !paid && (
         <p className="notice">
-          Het gezinsabonnement is nog niet betaald. De {config.freeChecks} gratis vragen deelt u samen.{" "}
-          <Link href="/app/abonnement">Abonnement regelen</Link>
+          {say(
+            `Het gezinsabonnement is nog niet betaald. De ${config.freeChecks} gratis vragen deelt u samen.`,
+            `The family plan isn’t paid yet. You share the ${config.freeChecks} free questions.`,
+          )}{" "}
+          <Link href="/app/abonnement">{say("Abonnement regelen", "Get the plan")}</Link>
         </p>
       )}
 
       {others.length > 0 && (
         <>
-          <h2>In uw gezin</h2>
+          <h2>{say("In uw gezin", "In your family")}</h2>
           {others.map((m) => (
             <div key={m.id} className="lcard">
               <h3 style={{ fontSize: "1.35rem", marginBottom: "0.25rem" }}>{m.label}</h3>
               <p className="hint" style={{ marginTop: 0 }}>
-                {m.viaWhatsApp ? "Gebruikt Lettie via WhatsApp" : "Gebruikt de Lettie-app"}
-                {m.sharing ? " · deelt herinneringen en waarschuwingen" : " · deelt niets"}
+                {m.viaWhatsApp ? say("Gebruikt Lettie via WhatsApp", "Uses Lettie on WhatsApp") : say("Gebruikt de Lettie-app", "Uses the Lettie app")}
+                {m.sharing ? say(" · deelt herinneringen en waarschuwingen", " · shares reminders and warnings") : say(" · deelt niets", " · shares nothing")}
               </p>
               {m.sharing && (
                 <>
-                  {m.reminders.length === 0 && m.warnings.length === 0 && <p>Niets bijzonders op dit moment.</p>}
+                  {m.reminders.length === 0 && m.warnings.length === 0 && <p>{say("Niets bijzonders op dit moment.", "Nothing special right now.")}</p>}
                   {m.reminders.length > 0 && (
                     <ul className="llist" style={{ background: "var(--desk)", marginTop: "0.75rem" }}>
                       {m.reminders.map((r) => {
-                        const w = whenText(r.deadline);
+                        const w = whenText(r.deadline, user);
                         return (
                           <li key={r.id}>
                             <div className="row">
@@ -108,9 +118,9 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                           <div className="row">
                             <KindBadge check={c} />
                             <span className="main">
-                              <span className="title" data-verbatim>{verdictFor(c) ?? "Waarschuwing"}</span>
+                              <span className="title" data-verbatim>{verdictFor(c, user.lang) ?? say("Waarschuwing", "Warning")}</span>
                               <span className="meta">
-                                {c.summary} · {shortDate(c.createdAt)}
+                                {c.summary} · {shortDate(c.createdAt, user)}
                               </span>
                             </span>
                           </div>
@@ -128,63 +138,66 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
 
       {config.whatsappReady ? (
         <>
-      <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
+      <h2 id="whatsapp">{say("Uw vader of moeder erbij halen", "Add your mum or dad")}</h2>
       <p>
-        Stuur een WhatsApp-link. Uw ouder tikt erop en drukt op verzenden. Een wachtwoord is niet nodig.
+        {say("Stuur een WhatsApp-link. Uw ouder tikt erop en drukt op verzenden. Een wachtwoord is niet nodig.", "Send a WhatsApp link. Your parent taps it and presses send. No password needed.")}
       </p>
       {!family ? (
         <form action={familyLinkAction} className="lcard">
           <button className="lbtn wide" type="submit">
-            Maak de WhatsApp-link
+            {say("Maak de WhatsApp-link", "Make the WhatsApp link")}
           </button>
         </form>
       ) : roomOnWhatsApp ? (
         <div className="lcard">
           <ShareLink
             url={startLink(config.whatsappNumber, family.startCode)}
-            message="Hoi, ik heb Lettie voor je geregeld. Daar kun je brieven en vreemde berichten laten nakijken. Tik op de link en druk op verzenden:"
+            message={say("Hoi, ik heb Lettie voor je geregeld. Daar kun je brieven en vreemde berichten laten nakijken. Tik op de link en druk op verzenden:", "Hi, I’ve set up Lettie for you. It checks letters and strange messages for you. Tap the link and press send:")}
             days={null}
           />
           <p className="hint">
-            Of laat uw ouder dit naar Lettie sturen: <span className="code">START-{family.startCode}</span>
+            {say("Of laat uw ouder dit naar Lettie sturen:", "Or let your parent send this to Lettie:")} <span className="code">START-{family.startCode}</span>
           </p>
         </div>
       ) : full ? (
-        <p className="empty">Uw gezin is vol. Er kunnen niet meer mensen bij.</p>
+        <p className="empty">{say("Uw gezin is vol. Er kunnen niet meer mensen bij.", "Your family is full. No more people can join.")}</p>
       ) : (
         <FeatureUpsell>
-          Gratis gebruikt u Lettie met z’n tweeën. Met het abonnement kan het met {config.familySeats} mensen.
+          {say(
+            `Gratis gebruikt u Lettie met z’n tweeën. Met het abonnement kan het met ${config.familySeats} mensen.`,
+            `Lettie is free for two people. The plan is for ${config.familySeats}.`,
+          )}
         </FeatureUpsell>
       )}
 
       <details className="lcard" style={{ maxWidth: "none" }}>
-        <summary>Liever deze app dan WhatsApp?</summary>
+        <summary>{say("Liever deze app dan WhatsApp?", "Rather use this app than WhatsApp?")}</summary>
         <p className="hint">
-          Is uw ouder later uitgelogd? Maak hier dan een nieuwe link.
+          {say("Is uw ouder later uitgelogd? Maak hier dan een nieuwe link.", "Is your parent signed out later? Make a new link here.")}
         </p>
           {invite}
       </details>
         </>
       ) : (
         <>
-          <h2 id="whatsapp">Uw vader of moeder erbij halen</h2>
-          <p>Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen.</p>
+          <h2 id="whatsapp">{say("Uw vader of moeder erbij halen", "Add your mum or dad")}</h2>
+          <p>{say("Maak een link en stuur die door. Uw ouder tikt erop en kan beginnen.", "Make a link and send it. Your parent taps it and can start.")}</p>
           {invite}
         </>
       )}
 
-      <h2>Wat ziet uw familie van u?</h2>
+      <h2>{say("Wat ziet uw familie van u?", "What does your family see of you?")}</h2>
       <p>
         {user.shareWithFamily
-          ? "Uw herinneringen en waarschuwingen voor oplichting. Uw familie krijgt daar een mail over. Uw brieven en antwoorden ziet niemand."
-          : "Alleen uw naam."}{" "}
-        <Link href="/app/instellingen">Wijzigen</Link>
+          ? say("Uw herinneringen en waarschuwingen voor oplichting. Uw familie krijgt daar een mail over. Uw brieven en antwoorden ziet niemand.", "Your reminders and scam warnings. Your family gets an email about them. Nobody sees your letters and answers.")
+          : say("Alleen uw naam.", "Only your name.")}{" "}
+        <Link href="/app/instellingen">{say("Wijzigen", "Change")}</Link>
       </p>
 
       {family && others.length > 0 && (
         <form action={leaveFamilyAction} style={{ marginTop: "2rem" }}>
           <button className="linkbtn" type="submit">
-            Uit dit gezin stappen
+            {say("Uit dit gezin stappen", "Leave this family")}
           </button>
         </form>
       )}

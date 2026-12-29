@@ -1,12 +1,13 @@
 "use client";
 
 import { addressed } from "@/components/addressed";
-import { useAddressForm } from "@/components/address-context";
+import { useAddressForm, useSay } from "@/components/address-context";
 import { useEffect, useState } from "react";
 
 /** Shows a link with a QR code, a copy button and a "send with WhatsApp" button. */
 export function ShareLink({ url, message, days = 14 }: { url: string; message: string; days?: number | null }) {
   const form = useAddressForm();
+  const say = useSay();
   const [svg, setSvg] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
@@ -26,7 +27,7 @@ export function ShareLink({ url, message, days = 14 }: { url: string; message: s
       <p className="share-box">{url}</p>
       <div className="row-actions">
         <a className="lbtn small" href={`https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`} target="_blank" rel="noreferrer">
-          Versturen met WhatsApp
+          {say("Versturen met WhatsApp", "Send with WhatsApp")}
         </a>
         <button
           type="button"
@@ -36,13 +37,13 @@ export function ShareLink({ url, message, days = 14 }: { url: string; message: s
             setCopied(true);
           }}
         >
-          {copied ? "Gekopieerd" : "Link kopiëren"}
+          {copied ? say("Gekopieerd", "Copied") : say("Link kopiëren", "Copy link")}
         </button>
       </div>
       {svg && <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />}
       <p className="hint">
-        Of laat de QR-code scannen met de camera van de telefoon.{" "}
-        {days === null ? "De link verloopt niet en werkt voor iedereen in uw gezin." : `De link werkt ${days} dagen en één keer.`}
+        {say("Of laat de QR-code scannen met de camera van de telefoon.", "Or let them scan the QR code with the phone’s camera.")}{" "}
+        {days === null ? say("De link verloopt niet en werkt voor iedereen in uw gezin.", "The link doesn’t expire and works for everyone in your family.") : say(`De link werkt ${days} dagen en één keer.`, `The link works once, for ${days} days.`)}
       </p>
     </div>,
   );

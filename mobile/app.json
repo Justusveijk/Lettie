@@ -7,9 +7,25 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "locales": {
+      "en": {
+        "ios": {
+          "NSCameraUsageDescription": "Lettie uses the camera to take a photo of your letter or message.",
+          "NSMicrophoneUsageDescription": "Lettie uses the microphone when you speak your question.",
+          "NSPhotoLibraryUsageDescription": "Lettie only uses the photos you choose."
+        }
+      },
+      "nl": {
+        "ios": {
+          "NSCameraUsageDescription": "Lettie gebruikt de camera om een foto te maken van uw brief of bericht.",
+          "NSMicrophoneUsageDescription": "Lettie gebruikt de microfoon als u uw vraag inspreekt.",
+          "NSPhotoLibraryUsageDescription": "Lettie gebruikt alleen de foto's die u zelf kiest."
+        }
+      }
+    },
     "ios": {
       "bundleIdentifier": "app.numinalabs.lettie",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": true,
       "associatedDomains": [
         "applinks:lettie.numinalabs.app"
@@ -18,13 +34,14 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "CFBundleDevelopmentRegion": "nl",
+        "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
+          "en",
           "nl"
         ],
-        "NSCameraUsageDescription": "Lettie gebruikt de camera om een foto te maken van uw brief of bericht.",
-        "NSMicrophoneUsageDescription": "Lettie gebruikt de microfoon als u uw vraag inspreekt.",
-        "NSPhotoLibraryUsageDescription": "Lettie gebruikt alleen de foto's die u zelf kiest."
+        "NSCameraUsageDescription": "Lettie uses the camera to take a photo of your letter or message.",
+        "NSMicrophoneUsageDescription": "Lettie uses the microphone when you speak your question.",
+        "NSPhotoLibraryUsageDescription": "Lettie only uses the photos you choose."
       }
     },
     "plugins": [
@@ -45,7 +62,7 @@
       [
         "react-native-document-scanner-plugin",
         {
-          "cameraPermission": "Lettie gebruikt de camera om een foto te maken van uw brief of bericht."
+          "cameraPermission": "Lettie uses the camera to take a photo of your letter or message."
         }
       ],
       [

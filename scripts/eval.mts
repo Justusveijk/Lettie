@@ -36,6 +36,8 @@ interface Case {
   set: "letter" | "scam" | "legit" | "question" | "shop" | "reply" | "bills" | "receipt" | "tech";
   today: string;
   lang?: "nl" | "en";
+  /** Where the person lives, when that is not the Netherlands. */
+  country?: string;
   input?: string;
   file?: string;
   expect: Expect;
@@ -101,7 +103,7 @@ function grade(c: Case, a: Analysis): string[] {
 const results: { id: string; set: string; ok: boolean; problems: string[]; reply: string; verdict?: string | null; kind?: string }[] = [];
 for (const c of cases) {
   try {
-    const a = await analyzer.analyze(input(c), { lang: c.lang ?? "nl", today: c.today });
+    const a = await analyzer.analyze(input(c), { lang: c.lang ?? "nl", today: c.today, country: c.country });
     const problems = grade(c, a);
     results.push({ id: c.id, set: c.set, ok: problems.length === 0, problems, reply: a.reply, verdict: a.verdict, kind: a.kind });
     console.log(`${problems.length ? "✗" : "✓"} [${c.set}] ${c.id}${problems.length ? `  — ${problems.join("; ")}` : ""}`);

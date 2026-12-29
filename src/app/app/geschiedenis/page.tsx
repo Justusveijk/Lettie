@@ -1,3 +1,5 @@
+import { formOf, sayIn } from "@/lib/lang";
+import { titled } from "@/lib/web/page-lang";
 import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { getWebDeps } from "@/lib/web/deps";
@@ -5,18 +7,19 @@ import { requireUser } from "@/lib/web/session";
 import { kindLabel, shortDate } from "../_components/format";
 import { KindBadge } from "../_components/kind-badge";
 
-export const metadata = { title: "Eerder gevraagd" };
+export const generateMetadata = titled("Eerder gevraagd", "Asked earlier");
 
 export default async function History() {
   const user = await requireUser();
+  const say = sayIn(user.lang);
   const checks = await getWebDeps().store.listChecks(user.id, 200);
   return addressed(
-    user.addressForm,
+    formOf(user),
     <>
-      <h1>Eerder gevraagd</h1>
+      <h1>{say("Eerder gevraagd", "Asked earlier")}</h1>
       {checks.length === 0 ? (
         <p className="empty">
-          U heeft nog niets gevraagd. <Link href="/app">Stel uw eerste vraag</Link>.
+          {say("U heeft nog niets gevraagd.", "You haven’t asked anything yet.")} <Link href="/app">{say("Stel uw eerste vraag", "Ask your first question")}</Link>.
         </p>
       ) : (
         <ul className="llist">
@@ -27,7 +30,7 @@ export default async function History() {
                 <span className="main">
                   <span className="title" data-verbatim>{c.summary}</span>
                   <span className="meta">
-                    {kindLabel(c)} · {shortDate(c.createdAt)}
+                    {kindLabel(c, user.lang)} · {shortDate(c.createdAt, user)}
                     {c.channel === "whatsapp" ? " · via WhatsApp" : ""}
                   </span>
                 </span>

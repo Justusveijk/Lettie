@@ -1,10 +1,11 @@
 import { AnalyzeError, isSupportedImage, MAX_PAGES, type Analysis, type AnalysisInput, type AnalysisPage } from "../ai/analyzer";
 import { forPerson } from "../address";
-import { config } from "../config";
+import { config, type Lang } from "../config";
 import { safeReply } from "../ai/guard";
 import { alertFamily } from "../engine";
 import { claimAiBudget, claimFreeCheck, hashKey, refundFreeCheck, withinLimit } from "../limits";
 import { formatDate, t } from "../i18n";
+import { aftermathFor, countryOf, zoneOf } from "../countries";
 import { claimFeature, entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
 import { newId, redact } from "../privacy";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
@@ -126,7 +127,7 @@ export async function askLettie(
       deadlineWhat: null,
       createdAt: now.toISOString(),
       channel: "web",
-      reply: t(user.lang, user.addressForm).aftermath,
+      reply: aftermathFor(countryOf(user), user.lang, user.addressForm),
       thread: [],
     });
     deps.log?.("aftermath_help", { channel: "web" });
@@ -162,20 +163,19 @@ export async function askLettie(
     return { status: "busy", reason: budget === "service_day" ? "service_busy" : "too_many_today" };
   }
 
-  const today = todayIn(now);
+  const today = todayIn(now, zoneOf(user));
   let analysis: Analysis;
   const started = Date.now();
   try {
-    analysis = await deps.analyzer.analyze(input, { lang: user.lang, addressForm: user.addressForm, today });
+    analysis = await deps.analyzer.analyze(input, { lang: user.lang, addressForm: user.addressForm, today, country: countryOf(user) });
   } catch (err) {
     deps.log?.("web_analyze_failed", { error: String(err).slice(0, 200), refused: err instanceof AnalyzeError });
     await refundFree();
     return { status: "error" };
   }
 
-  if (analysis.user_language !== "unknown" && analysis.user_language !== user.lang) {
-    user = await deps.store.updateUser(user.id, { lang: analysis.user_language });
-  }
+  // Asked in the other language: this answer follows, the screens stay as the person chose them.
+  const answerLang = analysis.user_language === "unknown" ? user.lang : analysis.user_language;
 
   const deadline =
     (analysis.kind === "letter" || analysis.kind === "reply_writing") && analysis.deadline && isIsoDate(analysis.deadline.date) && analysis.deadline.date > today
@@ -187,12 +187,12 @@ export async function askLettie(
   let reply = safeReply(analysis.reply, verdict);
   if (analysis.kind === "shop_check" && verdict) {
     const mode = await shopAnswer(deps.store, user, paying, verdict);
-    if (mode === "teaser") reply = t(user.lang, user.addressForm).shopTeaser(`${config.baseUrl}/app/abonnement`);
-    if (mode === "taste") reply += `\n\n${t(user.lang, user.addressForm).shopTaste}`;
+    if (mode === "teaser") reply = t(answerLang, user.addressForm).shopTeaser(`${config.baseUrl}/app/abonnement`);
+    if (mode === "taste") reply += `\n\n${t(answerLang, user.addressForm).shopTaste}`;
   }
   // Reply writing, the bills check and the receipts list: paid, with one free try (same as WhatsApp).
   // Without it, Lettie says what the plan would do, and the question doesn't count.
-  const ml = t(user.lang, user.addressForm);
+  const ml = t(answerLang, user.addressForm);
   const upgradeLink = `${config.baseUrl}/app/abonnement`;
   const paidKind = { reply_writing: "reply", bill_check: "bills", receipt: "vault" } as const;
   const feature = paidKind[analysis.kind as keyof typeof paidKind];
@@ -219,7 +219,7 @@ export async function askLettie(
   }
   const checkId = requestId ? answerIdFor(user.id, requestId) : newId();
   if (featureUse !== "no" && analysis.kind === "receipt" && analysis.receipt) {
-    reply += `\n\n${await keepReceipt(deps, user, analysis.receipt, checkId, now)}`;
+    reply += `\n\n${await keepReceipt(deps, user, answerLang, analysis.receipt, checkId, now)}`;
     if (featureUse === "taste") reply += `\n\n${ml.receiptTaste}`;
   }
   const check = await deps.store.createCheck({
@@ -253,11 +253,12 @@ export async function askLettie(
 async function keepReceipt(
   deps: WebDeps,
   user: User,
+  lang: Lang,
   r: NonNullable<Analysis["receipt"]>,
   checkId: string,
   now: Date,
 ): Promise<string> {
-  const ml = t(user.lang, user.addressForm);
+  const ml = t(lang, user.addressForm);
   const purchaseDate = isIsoDate(r.purchase_date) ? r.purchase_date : null;
   const warrantyUntil = isIsoDate(r.warranty_until) ? r.warranty_until : null;
   await deps.store.createVaultItem({
@@ -270,14 +271,14 @@ async function keepReceipt(
     warrantyUntil,
     createdAt: now.toISOString(),
   });
-  let text = user.lang === "en" ? "I've kept the details (not the photo). You'll find them under Receipts." : forPerson(user.addressForm, "Ik heb de gegevens bewaard (niet de foto). U vindt ze onder Bonnetjes.");
+  let text = lang === "en" ? "I've kept the details (not the photo). You'll find them under Receipts." : forPerson(user.addressForm, "Ik heb de gegevens bewaard (niet de foto). U vindt ze onder Bonnetjes.");
   const remindOn = warrantyUntil ? addDays(warrantyUntil, -30) : null;
-  if (warrantyUntil && remindOn && remindOn > todayIn(now)) {
+  if (warrantyUntil && remindOn && remindOn > todayIn(now, zoneOf(user))) {
     await deps.store.createReminder({
       id: newId(),
       userId: user.id,
       checkId,
-      dueAt: atLocalHour(remindOn, config.reminderHour).toISOString(),
+      dueAt: atLocalHour(remindOn, config.reminderHour, zoneOf(user)).toISOString(),
       what: ml.warrantyWhat(redact(r.item).slice(0, 60), redact(r.shop).slice(0, 40)),
       deadline: warrantyUntil,
       sentAt: null,
@@ -285,7 +286,7 @@ async function keepReceipt(
       channel: "web",
       doneAt: null,
     });
-    text += ` ${ml.receiptWarranty(formatDate(warrantyUntil, user.lang, { year: true }))}`;
+    text += ` ${ml.receiptWarranty(formatDate(warrantyUntil, lang, { year: true }))}`;
   }
   return text;
 }
@@ -336,7 +337,7 @@ export async function followUp(deps: WebDeps, user: User, checkId: string, rawQu
   const now = deps.now?.() ?? new Date();
   let analysis: Analysis;
   try {
-    analysis = await deps.analyzer.analyze({ type: "text", text }, { lang: user.lang, addressForm: user.addressForm, today: todayIn(now) });
+    analysis = await deps.analyzer.analyze({ type: "text", text }, { lang: user.lang, addressForm: user.addressForm, today: todayIn(now, zoneOf(user)), country: countryOf(user) });
   } catch (err) {
     deps.log?.("web_followup_failed", { error: String(err).slice(0, 200) });
     return { status: "error" };

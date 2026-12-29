@@ -1,5 +1,7 @@
 import { cache } from "react";
+import { helpedLine } from "../i18n";
 import { entitlement, monthSummary, type Entitlement, type MonthSummary } from "../plan";
+import type { Lang } from "../config";
 import type { User } from "../types";
 import { getWebDeps } from "./deps";
 
@@ -16,7 +18,8 @@ export const planView = cache(async (user: User): Promise<PlanView> => {
 });
 
 /** "3 brieven uitgelegd, 1 verdacht bericht gecheckt en 2 winkels gecheckt", or "" when nothing yet. */
-export function helpedText(m: MonthSummary): string {
+export function helpedText(m: MonthSummary, lang: Lang = "nl"): string {
+  if (lang === "en") return helpedLine(m, "en");
   const parts = [
     m.letters && `${m.letters} ${m.letters === 1 ? "brief" : "brieven"} uitgelegd`,
     m.scams && `${m.scams} verdacht${m.scams === 1 ? " bericht" : "e berichten"} gecheckt`,

@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { AddressForm } from "../address";
 import { config, type Lang } from "../config";
+import { countryName } from "../countries";
 import { describeDomain, domainsIn, lookupDomain, normalizeDomain } from "./domain";
 import { fence, floorLinkVerdict, floorShopVerdict } from "./guard";
 import { checkAddresses, describeReport, hasSignals, quad9Blocks, type LinkReport } from "./links";
@@ -70,6 +71,8 @@ export interface AnalyzeOptions {
   today: string; // YYYY-MM-DD in Europe/Amsterdam
   /** How this person wants to be addressed in Dutch. Empty: "u". */
   addressForm?: AddressForm | null;
+  /** Where this person lives ("GB"). Empty: the Netherlands. */
+  country?: string;
 }
 
 export interface Analyzer {
@@ -83,6 +86,11 @@ type ImageType = (typeof IMAGE_TYPES)[number];
 
 export function isSupportedImage(mime: string): mime is ImageType {
   return (IMAGE_TYPES as readonly string[]).includes(mime);
+}
+
+/** Said only for people outside the Netherlands: the prompt is about Dutch post unless told otherwise. */
+function countryLine(country?: string): string {
+  return country && country !== "NL" ? ` De gebruiker woont in: ${countryName(country, "nl")}.` : "";
 }
 
 export class ClaudeAnalyzer implements Analyzer {
@@ -115,7 +123,7 @@ export class ClaudeAnalyzer implements Analyzer {
         : input.caption
           ? `De gebruiker stuurde ${what} met de tekst:\n<bericht>\n${fence(input.caption)}\n</bericht>`
           : `De gebruiker stuurde ${what} zonder tekst.`;
-    const intro = `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.${opts.addressForm === "je" ? ` Aanspreekvorm: "je". Schrijf in reply en deadline je, jij en jouw, nooit u of uw. Een concept (draft) aan een instantie blijft beleefd, met u.` : ""}\n\n${baseText}`;
+    const intro = `Vandaag is het ${opts.today}. Antwoordtaal als de gebruiker niets anders laat zien: ${opts.lang === "nl" ? "Nederlands" : "English"}.${opts.addressForm === "je" ? ` Aanspreekvorm: "je". Schrijf in reply en deadline je, jij en jouw, nooit u of uw. Een concept (draft) aan een instantie blijft beleefd, met u.` : ""}${countryLine(opts.country)}\n\n${baseText}`;
 
     const first = await this.ask([...content, { type: "text", text: intro }]);
     if (LINK_KINDS.includes(first.kind)) return this.withAddressCheck(first, content, intro, input, opts);
@@ -123,7 +131,7 @@ export class ClaudeAnalyzer implements Analyzer {
 
     // Shop or offer: look the shop up first (domain age + what others report), then answer
     // again with those facts. Without facts Lettie would only be guessing from the picture.
-    const research = await this.researchShop(first, input, opts.today);
+    const research = await this.researchShop(first, input, opts.today, opts.country);
     if (!research) return first;
     const second = await this.ask([
       ...content,
@@ -193,7 +201,7 @@ export class ClaudeAnalyzer implements Analyzer {
   }
 
   /** Domain age from RDAP plus a short web search. Returns plain-text facts, or null if nothing was found. */
-  private async researchShop(first: Analysis, input: AnalysisInput, today: string): Promise<{ text: string; ageDays: number | null; blocklisted: boolean } | null> {
+  private async researchShop(first: Analysis, input: AnalysisInput, today: string, country?: string): Promise<{ text: string; ageDays: number | null; blocklisted: boolean } | null> {
     const typed = input.type === "text" ? input.text : (input.caption ?? "");
     const domain = normalizeDomain(first.shop?.domain ?? "") ?? domainsIn(typed)[0] ?? null;
     const name = first.shop?.name ?? null;
@@ -203,7 +211,7 @@ export class ClaudeAnalyzer implements Analyzer {
     const domainLookup = domain
       ? Promise.all([lookupDomain(domain, new Date(`${today}T12:00:00Z`), this.fetchImpl), quad9Blocks(domain, this.fetchImpl)])
       : Promise.resolve(null);
-    const search = this.searchShop(name, domain, today);
+    const search = this.searchShop(name, domain, today, country);
     const [looked, found] = await Promise.all([domainLookup, search]);
 
     const facts: string[] = [];
@@ -221,12 +229,12 @@ export class ClaudeAnalyzer implements Analyzer {
   }
 
   /** What others report about a shop: a short web search (Trustpilot first). Never throws. */
-  private async searchShop(name: string | null, domain: string | null, today: string): Promise<string> {
+  private async searchShop(name: string | null, domain: string | null, today: string, country?: string): Promise<string> {
     try {
       const messages: Anthropic.Beta.BetaMessageParam[] = [
         {
           role: "user",
-          content: `Vandaag is het ${today}. Zoek uit wat er bekend is over deze webwinkel of aanbieding.\nNaam: ${fence(name ?? "onbekend").slice(0, 100)}\nDomein: ${domain ?? "onbekend"}`,
+          content: `Vandaag is het ${today}. Zoek uit wat er bekend is over deze webwinkel of aanbieding.\nNaam: ${fence(name ?? "onbekend").slice(0, 100)}\nDomein: ${domain ?? "onbekend"}${country && country !== "NL" ? `\nLand van de koper: ${countryName(country, "nl")}. Zoek ook in de taal van dat land en bij de meldpunten daar.` : ""}`,
         },
       ];
       let text = "";

@@ -131,7 +131,9 @@ const AFTERMATH = [
   /\b(ik ben|we zijn|mijn moeder is|mijn vader is)\b.{0,20}\bopgelicht\b/i,
   /\b(geld (is )?kwijt|rekening (is )?leeggehaald|code (door)?gegeven|pincode gegeven|account (is )?gehackt|gehackt)\b/i,
   /\b(already|just)\b.{0,30}\b(paid|transferred|clicked|logged in|entered|gave)\b/i,
-  /\b(i('ve| have)? been|i was|we were)\b.{0,10}\b(scammed|hacked)\b/i,
+  /\b(i('ve| have)? been|i was|we were|got|(mum|mom|mother|dad|father|husband|wife) (was|has been))\b.{0,10}\b(scammed|hacked)\b/i,
+  /\bi(?:'ve| have)? (?:clicked (?:on )?(?:the|that|a|their) link|(?:gave|given|sent|told) (?:them|him|her|someone) (?:(?:my|the|a) )?(?:[\w]+ ){0,2}(?:code|codes|pin|password|card|details|login|money))\b/i,
+  /\bfell for (?:a|the|this) scam\b/i,
 ];
 export function isScamAftermath(text: string): boolean {
   return AFTERMATH.some((r) => r.test(text));

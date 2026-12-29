@@ -93,7 +93,33 @@ export const BRANDS: Brand[] = [
   { name: "Chase", domains: ["chase.com", "jpmorganchase.com"], keys: ["chase"] },
   { name: "Bank of America", domains: ["bankofamerica.com", "bofa.com"], keys: ["bankofamerica"] },
   { name: "Wells Fargo", domains: ["wellsfargo.com"], keys: ["wellsfargo"] },
+  // United Kingdom
+  { name: "HMRC", domains: ["gov.uk"], keys: ["hmrc"] },
+  { name: "NHS", domains: ["nhs.uk", "nhs.net", "gov.uk"], keys: ["nhs"] },
+  { name: "Royal Mail", domains: ["royalmail.com"], keys: ["royalmail"] },
+  { name: "Evri", domains: ["evri.com"], keys: ["evri"] },
+  { name: "Barclays", domains: ["barclays.co.uk", "barclays.com", "barclays"], keys: ["barclays"] },
+  { name: "Lloyds Bank", domains: ["lloydsbank.com", "lloydsbank.co.uk", "lloydsbankinggroup.com"], keys: ["lloyds", "lloydsbank"] },
+  { name: "NatWest", domains: ["natwest.com"], keys: ["natwest"] },
+  { name: "HSBC", domains: ["hsbc.co.uk", "hsbc.com"], keys: ["hsbc"] },
+  // Canada, Australia
+  { name: "Canada Post", domains: ["canadapost.ca", "canadapost-postescanada.ca"], keys: ["canadapost"] },
+  { name: "Australia Post", domains: ["auspost.com.au"], keys: ["auspost"] },
+  { name: "myGov", domains: ["my.gov.au"], keys: ["mygov"] },
+  { name: "CommBank", domains: ["commbank.com.au", "cba.com.au"], keys: ["commbank"] },
 ];
+
+/**
+ * Companies with their own site in many countries. "vodafone.ie" or "dhl.co.uk" is theirs, so the bare name on
+ * the address of such a country is no lookalike. We don't call it official either: we didn't check them all.
+ */
+const WORLDWIDE = ["ING", "PayPal", "Visa", "Mastercard", "DHL", "DPD", "Vodafone", "Microsoft", "Apple", "Google", "Facebook", "Netflix", "Amazon", "UPS", "FedEx", "HSBC"];
+const COUNTRY_SITES = ["co.uk", "ie", "ca", "com.au", "co.nz", "co.za", "fr", "de", "es", "it", "pt", "at", "ch", "lu", "se", "no", "dk", "fi", "pl", "cz", "nl", "be", "com.br", "co.in", "co.jp", "com.mx", "com.tr"];
+
+function isCountrySite(domain: string, brand: Brand): boolean {
+  const dot = domain.indexOf(".");
+  return WORLDWIDE.includes(brand.name) && brand.keys.includes(domain.slice(0, dot)) && COUNTRY_SITES.includes(domain.slice(dot + 1));
+}
 
 /** Link shorteners: the real destination is hidden. We don't open them to find out. */
 const SHORTENERS = [
@@ -207,7 +233,7 @@ function unconfuse(s: string): string {
 }
 
 /** Names that are also ordinary words; they only count as a whole word. */
-const WHOLE_WORD = ["ideal", "visa", "apple", "chase"];
+const WHOLE_WORD = ["ideal", "visa", "apple", "chase", "lloyds", "mygov"];
 
 /**
  * Does a domain label or sender name use this brand key? Short keys must be a whole word
@@ -263,7 +289,9 @@ export function inspectAddress(raw: string, role: "link" | "sender", claimedSend
     const fromDomain = brandIn(label);
     const sub = host.slice(0, Math.max(0, host.length - domain.length - 1));
     const fromSub = sub ? (brandIn(sub) ?? (BRANDS.find((b) => b.domains.some((d) => sub.includes(d))) || null)) : null;
-    if (fromDomain) {
+    if (fromDomain && isCountrySite(domain, fromDomain)) {
+      finding.brand = fromDomain.name;
+    } else if (fromDomain) {
       finding.brand = fromDomain.name;
       finding.signals.push("lookalike");
     } else if (fromSub) {
@@ -276,7 +304,7 @@ export function inspectAddress(raw: string, role: "link" | "sender", claimedSend
 
   if (role === "sender" && claimedSender) {
     const claimed = brandIn(claimedSender);
-    if (claimed && !isOfficial(domain, claimed)) {
+    if (claimed && !isOfficial(domain, claimed) && !isCountrySite(domain, claimed)) {
       finding.brand = claimed.name;
       finding.signals.push(FREE_MAIL.includes(domain) ? "free_mail_brand" : "sender_mismatch");
     }

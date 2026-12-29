@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { legalPages } from "@/lib/lang";
 import { site } from "@/lib/site";
 import { LettieLogo } from "./logo";
 
@@ -23,6 +24,7 @@ export function Header({ lang = "nl", plain = false }: { lang?: "nl" | "en"; pla
             <>
               <Link href="/en#how">How it works</Link>
               <Link href="/en#price">Price</Link>
+              <Link href="/app">Sign in</Link>
             </>
           )}
         </nav>}
@@ -33,6 +35,7 @@ export function Header({ lang = "nl", plain = false }: { lang?: "nl" | "en"; pla
 
 export function Footer({ lang = "nl" }: { lang?: "nl" | "en" }) {
   const nl = lang === "nl";
+  const legal = legalPages(lang);
   return (
     <footer>
       <div className="wrap">
@@ -44,8 +47,8 @@ export function Footer({ lang = "nl" }: { lang?: "nl" | "en" }) {
           <a href={`mailto:${site.email}`}>{site.email}</a>
         </div>
         <div>
-          <Link href="/privacy">{nl ? "Privacy" : "Privacy (Dutch)"}</Link> ·{" "}
-          <Link href="/voorwaarden">{nl ? "Voorwaarden" : "Terms (Dutch)"}</Link> ·{" "}
+          <Link href={legal.privacy}>Privacy</Link> ·{" "}
+          <Link href={legal.terms}>{nl ? "Voorwaarden" : "Terms"}</Link> ·{" "}
           {nl ? <Link href="/en">English</Link> : <Link href="/">Nederlands</Link>}
         </div>
       </div>

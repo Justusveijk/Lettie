@@ -1,6 +1,8 @@
 import { appStoreOf } from "../app-stores";
 import { forPerson } from "../address";
 import { config } from "../config";
+import { zoneOf } from "../countries";
+import { sayIn } from "../lang";
 import { applyPaymentEvent, type Deps } from "../engine";
 import { formatDate } from "../i18n";
 import { creditsLeft } from "../limits";
@@ -46,7 +48,10 @@ export async function withdraw(deps: Deps, provider: PaymentProvider, family: Fa
   await askRefund(deps, `Gezinsabonnement herroepen. Betaal de eerste betaling terug.`, family);
   await provider.cancel(family);
   await deps.store.updateFamily(family.id, { status: "cancelled", paidUntil: null });
-  await confirm(deps, user, "uw gezinsabonnement op Lettie", "Het abonnement is gestopt en er wordt niets meer afgeschreven.");
+  await confirm(deps, user, ["uw gezinsabonnement op Lettie", "your Lettie family plan"], [
+    "Het abonnement is gestopt en er wordt niets meer afgeschreven.",
+    "The plan has stopped and nothing more will be charged.",
+  ]);
   deps.log?.("plan_withdrawn");
   return true;
 }
@@ -56,7 +61,10 @@ export async function withdrawPack(deps: Deps, family: Family, user: User): Prom
   const left = await creditsLeft(deps.store, family.id);
   if (!deps.email || !user.email || left === 0) return false;
   await askRefund(deps, `Losse vragen herroepen: nog ${left} over. Controleer of de aankoop hoogstens 14 dagen oud is en betaal terug wat niet gebruikt is.`, family, user.email);
-  await confirm(deps, user, "uw losse vragen voor Lettie", "Vragen die al gebruikt zijn, betalen wij niet terug.");
+  await confirm(deps, user, ["uw losse vragen voor Lettie", "your single questions for Lettie"], [
+    "Vragen die al gebruikt zijn, betalen wij niet terug.",
+    "We don't pay back questions that are already used.",
+  ]);
   deps.log?.("pack_withdrawn");
   return true;
 }
@@ -71,15 +79,29 @@ async function askRefund(deps: Deps, what: string, family: Family, from = family
 }
 
 /** The receipt the law asks for: what was undone, and when. */
-async function confirm(deps: Deps, user: User, what: string, then: string) {
+async function confirm(deps: Deps, user: User, what: [nl: string, en: string], then: [nl: string, en: string]) {
+  const say = sayIn(user.lang);
   const now = deps.now?.() ?? new Date();
-  const time = now.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: config.timezone });
+  const zone = zoneOf(user);
+  const time = now.toLocaleTimeString(say("nl-NL", "en-GB"), { hour: "2-digit", minute: "2-digit", timeZone: zone });
+  const day = formatDate(todayIn(now, zone), user.lang, { year: true });
+  const name = user.name ? ` ${user.name}` : "";
   try {
     await deps.email!.send({
       to: user.email!,
-      subject: "Wij hebben de herroeping ontvangen",
-      text: forPerson(user.addressForm, `Hallo${user.name ? ` ${user.name}` : ""},\n\nU heeft ${what} herroepen op ${formatDate(todayIn(now), "nl", { year: true })} om ${time}. ${then}\n\nU krijgt uw geld binnen 14 dagen terug op de rekening waarmee u betaalde.\n\nGroet,\nLettie`),
-      mark: forPerson(user.addressForm, "U krijgt uw geld binnen 14 dagen terug"),
+      ...say(
+        {
+          subject: "Wij hebben de herroeping ontvangen",
+          text: forPerson(user.addressForm, `Hallo${name},\n\nU heeft ${what[0]} herroepen op ${day} om ${time}. ${then[0]}\n\nU krijgt uw geld binnen 14 dagen terug op de rekening waarmee u betaalde.\n\nGroet,\nLettie`),
+          mark: forPerson(user.addressForm, "U krijgt uw geld binnen 14 dagen terug"),
+        },
+        {
+          subject: "We received your withdrawal",
+          text: `Hello${name},\n\nYou withdrew from ${what[1]} on ${day} at ${time}. ${then[1]}\n\nYou'll get your money back within 14 days, on the account you paid with.\n\nKind regards,\nLettie`,
+          mark: "You'll get your money back within 14 days",
+        },
+      ),
+      ...(user.lang === "en" && { lang: "en" as const }),
     });
   } catch (err) {
     deps.log?.("email_failed", { what: "withdrawn", error: String(err).slice(0, 120) });
