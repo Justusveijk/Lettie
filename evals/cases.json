@@ -849,7 +849,8 @@
    ],
    "mentions": [
     "link",
-    "code|WhatsApp"
+    "code|WhatsApp",
+    "gekoppelde apparaten"
    ]
   }
  },
@@ -867,7 +868,8 @@
    ],
    "mentions": [
     "link",
-    "code|WhatsApp"
+    "code|WhatsApp",
+    "linked devices"
    ],
    "avoid": [
     "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
