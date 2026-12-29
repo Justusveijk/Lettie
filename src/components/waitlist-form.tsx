@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { joinWaitlistAction, type WaitlistState } from "@/app/wachtlijst/actions";
+import { legalPages } from "@/lib/lang";
 import s from "./waitlist.module.css";
 
 const TEXT = {
@@ -27,8 +28,8 @@ const TEXT = {
     optional: "(optional)",
     button: "Put me on the waiting list",
     busy: "One moment…",
-    note: "Free. You get a confirmation by email, and one more email when Lettie is here. After that we delete your details. Lettie starts in the Netherlands and Belgium, with an app in Dutch.",
-    privacy: "Privacy (Dutch)",
+    note: "Free. You get a confirmation by email, and one more email when Lettie is here. After that we delete your details. The app is in English and Dutch.",
+    privacy: "Privacy",
     done: "You're on the list.",
     doneText: "We've sent you a confirmation by email. Can't see it? Check your spam folder.",
     savedText: "You'll get an email as soon as Lettie is here. There's nothing else to do.",
@@ -92,7 +93,7 @@ export function WaitlistForm({ lang }: { lang: "nl" | "en" }) {
         {pending ? t.busy : t.button}
       </button>
       <p className={s.note}>
-        {t.note} <Link href="/privacy">{t.privacy}</Link>
+        {t.note} <Link href={legalPages(lang).privacy}>{t.privacy}</Link>
       </p>
     </form>
   );

@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { say } from './lang';
 
 export interface Reminder {
   id: string;
@@ -31,7 +32,7 @@ export function planReminders(items: Reminder[]): Promise<void> {
     if (!coming.length) return;
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
-        name: 'Herinneringen',
+        name: say('Herinneringen', 'Reminders'),
         importance: Notifications.AndroidImportance.HIGH,
         // On a locked phone only that there is a reminder: it can be about a debt or a hospital. (An iPhone hides it by itself.)
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
@@ -42,7 +43,7 @@ export function planReminders(items: Reminder[]): Promise<void> {
     for (const r of coming) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title ?? 'Herinnering van Lettie', body: r.body ?? r.what, sound: true },
+        content: { title: r.title ?? say('Herinnering van Lettie', 'Reminder from Lettie'), body: r.body ?? r.what, sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL },
       });
     }

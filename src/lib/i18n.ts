@@ -9,6 +9,8 @@ import type { ScamVerdict } from "./types";
  * Keep each message short: one WhatsApp message per check (cost and clarity).
  */
 
+const numbered = (steps: string[]) => steps.map((s, i) => `${i + 1}. ${s}`).join("\n");
+
 const nl = {
   welcome: (free: number) =>
     `Hallo, ik ben Lettie, een computerhulp met AI (kunstmatige intelligentie). Ik ben dus geen mens.\n\nKrijgt u een brief die u niet snapt, of een bericht dat niet lekker voelt? Stuur mij een foto, een screenshot of een spraakbericht. Ik vertel u in gewone woorden wat het is en wat u moet doen. Ik kan me vergissen: twijfelt u, bel dan zelf het bedrijf of de instantie.\n\nUw post blijft van u: ik lees alleen mee om u te antwoorden en bewaar geen foto's. Wat ik wel bewaar, staat in Europa. De AI die uw bericht leest, kan in de Verenigde Staten staan. Met WIS ALLES is alles weg.\n\nUw eerste ${free} vragen zijn gratis. Zullen we beginnen?`,
@@ -55,6 +57,12 @@ const nl = {
     "Wat vervelend. Snel handelen helpt, dus doe dit nu:\n\n1. Bel direct uw bank, op het nummer op uw bankpas of de website van de bank. Zeg dat u bent opgelicht; de bank kan betalingen soms nog tegenhouden en uw pas blokkeren.\n2. Heeft u een code, wachtwoord of DigiD gegeven? Verander dat wachtwoord meteen, en meld misbruik van DigiD via digid.nl.\n3. Reageer niet meer op de oplichter en klik nergens meer op.\n4. Doe aangifte bij de politie, via politie.nl of 0900-8844. Bewaar screenshots van de berichten.\n5. Meld het bij de Fraudehelpdesk (fraudehelpdesk.nl). Die helpt ook verder.\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.",
   aftermathBe:
     "Wat vervelend. Snel handelen helpt, dus doe dit nu:\n\n1. Blokkeer uw bankkaarten via Fraudstop: 078 170 170 (dag en nacht). Bel daarna uw bank, op het nummer op uw kaart of de website van de bank.\n2. Heeft u een code, wachtwoord of itsme gegeven? Verander dat wachtwoord meteen, en meld het bij itsme of uw bank.\n3. Reageer niet meer op de oplichter en klik nergens meer op.\n4. Doe aangifte bij de lokale politie. Bewaar screenshots van de berichten.\n5. Stuur verdachte berichten door naar verdacht@safeonweb.be.\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.",
+  aftermathAbroad: (report: string) =>
+    `Wat vervelend. Snel handelen helpt, dus doe dit nu:\n\n${numbered([
+      "Bel direct uw bank, op het nummer op uw bankpas of de website van de bank. Zeg dat u bent opgelicht; de bank kan betalingen soms nog tegenhouden en uw pas blokkeren.",
+      "Heeft u een code of wachtwoord gegeven? Verander dat wachtwoord meteen.",
+      "Reageer niet meer op de oplichter en klik nergens meer op.",
+    ])}\n${report}\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.`,
   shopTaste: "Dit was uw gratis proef van de winkelcheck. Met het gezinsabonnement checkt Lettie elke winkel en aanbieding voor u.",
   shopTeaser: (link: string) =>
     `De volledige winkelcheck (reviews, Trustpilot, hoe oud de website is, waar u veilig kunt kopen) zit in het gezinsabonnement. U heeft uw gratis proef al gebruikt. Abonnement nemen kan hier: ${link}\n\nKoopt u toch? Betaal dan achteraf of met creditcard, nooit met een gewone overboeking.`,
@@ -140,7 +148,7 @@ const en: Messages = {
   intentLetter: "Send me a photo of the letter. Make sure the whole page is in view and there's enough light. More pages? Send them one after another.",
   intentScam: "Forward me the message or send a screenshot, and I'll take a look with you. Meanwhile, don't click anything or pay anything.",
   price: (free) =>
-    `Your first ${free} questions are free, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents)} a month or ${eur(config.priceYearEurCents)} a year: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and ${config.familySeats} people in your family (each extra person is ${eur(config.extraSeatEurCents)} a month). Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
+    `Your first ${free} questions are free, shared by your whole family. Want more? The family plan is ${eur(config.priceEurCents, "en")} a month or ${eur(config.priceYearEurCents, "en")} a year: unlimited questions, reminders, shop checks, letter writing, a bills check, a receipts and warranty list, a monthly overview, and ${config.familySeats} people in your family (each extra person is ${eur(config.extraSeatEurCents, "en")} a month). Cancel any month. A son or daughter can also set it up for you at ${config.siteHost}.`,
   consentThanksPending: "Thank you. I'm looking at what you sent…",
   consentDeclined:
     "That's fine. I haven't read or kept anything. If you change your mind, just send a message.",
@@ -156,7 +164,7 @@ const en: Messages = {
   voiceUnavailable: "I can't listen to voice notes right now. Could you type your question or send a photo?",
   readError: "Sorry, that didn't work. Could you try again? Take the photo in good light with the whole letter in view.",
   paywall: (link, free, done) =>
-    `${helpedEn(done)}The ${free} free questions have been used (a family shares them).\n\nWant to keep going? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• ${config.familySeats} people in your family can join\n\nIt's ${eur(config.priceEurCents)} a month or ${eur(config.priceYearEurCents)} a year. Pay here: ${link}\n\nRather pay as you go? The same link also sells ${config.packQuestions} single questions for ${eur(config.packEurCents)}, no subscription. If you ask more often, the plan is the better deal.\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
+    `${helpedEn(done)}The ${free} free questions have been used (a family shares them).\n\nWant to keep going? With the family plan:\n• ask as much as you like\n• Lettie reminds you of payment dates in time\n• Lettie checks web shops and offers for you\n• Lettie writes replies, objections and cancellation letters\n• Lettie keeps your receipts and warranties\n• ${config.familySeats} people in your family can join\n\nIt's ${eur(config.priceEurCents, "en")} a month or ${eur(config.priceYearEurCents, "en")} a year. Pay here: ${link}\n\nRather pay as you go? The same link also sells ${config.packQuestions} single questions for ${eur(config.packEurCents, "en")}, no subscription. If you ask more often, the plan is the better deal.\n\nA son or daughter can also pay for you at ${config.siteHost}. Already been scammed? Send it anyway, I always help with that for free.`,
   creditsLeft: (n) =>
     n === 0 ? "That was your last single question. With the family plan you ask as much as you like, with your whole family." : `You have ${n} single ${n === 1 ? "question" : "questions"} left.`,
   packDone: (n) => `Done, your payment came through. You have ${n} more single ${n === 1 ? "question" : "questions"}. Go ahead and send your letter or message.`,
@@ -165,6 +173,12 @@ const en: Messages = {
     "I'm sorry. Acting fast helps, so do this now:\n\n1. Call your bank straight away, on the number on your bank card or the bank's website. Say you've been scammed; the bank can sometimes still stop payments and block your card.\n2. Did you give a code, password or DigiD? Change that password now, and report DigiD misuse at digid.nl.\n3. Stop replying to the scammer and don't click anything else.\n4. Report it to the police, at politie.nl or 0900-8844. Keep screenshots of the messages.\n5. Report it to the Fraudehelpdesk (fraudehelpdesk.nl). They help further.\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.",
   aftermathBe:
     "I'm sorry. Acting fast helps, so do this now:\n\n1. Block your bank cards via Fraudstop: 078 170 170 (day and night). Then call your bank, on the number on your card or the bank's website.\n2. Did you give a code, password or itsme? Change that password now, and tell itsme or your bank.\n3. Stop replying to the scammer and don't click anything else.\n4. Report it to the local police. Keep screenshots of the messages.\n5. Forward suspicious messages to suspicious@safeonweb.be.\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.",
+  aftermathAbroad: (report) =>
+    `I'm sorry. Acting fast helps, so do this now:\n\n${numbered([
+      "Call your bank straight away, on the number on your bank card or the bank's website. Say you've been scammed; the bank can sometimes still stop payments and block your card.",
+      "Did you give a code or password? Change that password now.",
+      "Stop replying to the scammer and don't click anything else.",
+    ])}\n${report}\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.`,
   shopTaste: "That was your free try of the shop check. With the family plan Lettie checks every shop and offer for you.",
   shopTeaser: (link) =>
     `The full shop check (reviews, Trustpilot, how old the website is, where to buy safely) is part of the family plan. You've already used your free try. Subscribe here: ${link}\n\nBuying anyway? Pay afterwards or by credit card, never by a plain bank transfer.`,
@@ -244,8 +258,9 @@ export function t(lang: Lang, form?: AddressForm | null): Messages {
   return form === "je" ? nlJe : nl;
 }
 
-export function eur(cents: number): string {
-  return `€${(cents / 100).toFixed(2).replace(".", ",").replace(",00", "")}`;
+export function eur(cents: number, lang: Lang = "nl"): string {
+  const amount = (cents / 100).toFixed(2).replace(".00", "");
+  return `€${lang === "en" ? amount : amount.replace(".", ",")}`;
 }
 
 /** Long readable date, e.g. "vrijdag 15 januari". */

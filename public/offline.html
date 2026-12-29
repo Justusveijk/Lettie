@@ -17,5 +17,16 @@
   <p>Lettie heeft internet nodig. Kijk of wifi of mobiele data aan staat, en probeer het dan opnieuw.</p>
   <button onclick="location.reload()">Opnieuw proberen</button>
 </main>
+<script>
+  // The same choice as on the server: what was picked on this phone, or else the phone's language.
+  var picked = (document.cookie.match(/(?:^|; )lettie_lang=(nl|en)/) || [])[1];
+  if (picked ? picked === "en" : !/^nl/i.test(navigator.language || "nl")) {
+    document.documentElement.lang = "en";
+    document.title = "No internet – Lettie";
+    document.querySelector("h1").textContent = "No internet";
+    document.querySelector("p").textContent = "Lettie needs the internet. Check that Wi-Fi or mobile data is on, then try again.";
+    document.querySelector("button").textContent = "Try again";
+  }
+</script>
 </body>
 </html>

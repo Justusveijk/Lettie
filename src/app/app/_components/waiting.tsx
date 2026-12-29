@@ -1,7 +1,8 @@
 "use client";
 
+import type { Say } from "@/lib/lang";
 import { addressed } from "@/components/addressed";
-import { useAddressForm } from "@/components/address-context";
+import { useAddressForm, useSay } from "@/components/address-context";
 import { useEffect, useState } from "react";
 import { IconCheck } from "./icons";
 
@@ -12,20 +13,20 @@ import { IconCheck } from "./icons";
  * needed to see that something is happening). It says plainly that they may put the phone down.
  */
 
-type Step = { at: number; text: string };
+type Step = { at: number; text: [nl: string, en: string] };
 
 const STEPS: Step[] = [
-  { at: 0, text: "Uw vraag is aangekomen" },
-  { at: 2, text: "Lettie leest alles goed door" },
-  { at: 10, text: "Lettie zoekt uit wat u moet doen" },
-  { at: 20, text: "Lettie schrijft het antwoord voor u op" },
+  { at: 0, text: ["Uw vraag is aangekomen", "Your question has arrived"] },
+  { at: 2, text: ["Lettie leest alles goed door", "Lettie is reading everything carefully"] },
+  { at: 10, text: ["Lettie zoekt uit wat u moet doen", "Lettie is working out what you should do"] },
+  { at: 20, text: ["Lettie schrijft het antwoord voor u op", "Lettie is writing the answer for you"] },
 ];
 
-function note(seconds: number, sending: boolean): string {
-  if (sending) return "Uw foto's en vraag worden verstuurd.";
-  if (seconds < 30) return "Dit duurt meestal 10 tot 30 seconden.";
-  if (seconds < 60) return "Nog even geduld. Bij een webwinkel of aanbieding zoekt Lettie ook op internet, dat duurt wat langer.";
-  return "Dit duurt langer dan normaal. U mag de telefoon wegleggen: het antwoord staat straks ook onder Geschiedenis.";
+function note(seconds: number, sending: boolean, say: Say): string {
+  if (sending) return say("Uw foto's en vraag worden verstuurd.", "Your photos and question are being sent.");
+  if (seconds < 30) return say("Dit duurt meestal 10 tot 30 seconden.", "This usually takes 10 to 30 seconds.");
+  if (seconds < 60) return say("Nog even geduld. Bij een webwinkel of aanbieding zoekt Lettie ook op internet, dat duurt wat langer.", "Just a little longer. For a web shop or an offer, Lettie also searches the internet, which takes more time.");
+  return say("Dit duurt langer dan normaal. U mag de telefoon wegleggen: het antwoord staat straks ook onder Geschiedenis.", "This is taking longer than usual. You can put your phone down: the answer will also be under Earlier.");
 }
 
 /** Fills quickly at first, then slower, and never reaches the end before the answer is there. */
@@ -36,6 +37,7 @@ function progress(seconds: number): number {
 /** `startedAt`: when the question was sent (kept across a reload); without it, from when this screen opened. */
 export function Waiting({ startedAt: given, sending }: { startedAt?: number; sending: boolean }) {
   const form = useAddressForm();
+  const say = useSay();
   const [opened] = useState(() => Date.now());
   const startedAt = given ?? opened;
   const [now, setNow] = useState(() => Date.now());
@@ -51,27 +53,27 @@ export function Waiting({ startedAt: given, sending }: { startedAt?: number; sen
     form,
     <div className="waiting" role="dialog" aria-modal="true" aria-labelledby="waiting-title">
       <div className="waiting-in">
-        <h2 id="waiting-title">Lettie is bezig</h2>
-        <p className="waiting-lede">U hoeft niets te doen. Het antwoord verschijnt vanzelf op dit scherm.</p>
+        <h2 id="waiting-title">{say("Lettie is bezig", "Lettie is on it")}</h2>
+        <p className="waiting-lede">{say("U hoeft niets te doen. Het antwoord verschijnt vanzelf op dit scherm.", "You don’t need to do anything. The answer will appear on this screen.")}</p>
 
         <div className="waiting-bar" aria-hidden="true">
           <span style={{ width: `${pct}%` }} />
         </div>
 
         <ol className="waiting-steps">
-          {(sending ? [{ at: 0, text: "Versturen" }] : STEPS).map((s, i) => {
+          {(sending ? [{ at: 0, text: ["Versturen", "Sending"] as Step["text"] }] : STEPS).map((s, i) => {
             const state = sending ? "now" : i < reached - 1 ? "done" : i === reached - 1 ? "now" : "todo";
             return (
-              <li key={s.text} className={state} aria-current={state === "now" ? "step" : undefined}>
+              <li key={s.at} className={state} aria-current={state === "now" ? "step" : undefined}>
                 <span className="mark">{state === "done" ? <IconCheck /> : null}</span>
-                <span>{s.text}</span>
+                <span>{say(...s.text)}</span>
               </li>
             );
           })}
         </ol>
 
         <p className="waiting-note" role="status" aria-live="polite">
-          {note(seconds, sending)}
+          {note(seconds, sending, say)}
         </p>
       </div>
     </div>,

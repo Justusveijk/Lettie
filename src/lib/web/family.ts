@@ -1,4 +1,4 @@
-import { config } from "../config";
+import { config, type Lang } from "../config";
 import { hasEnded } from "../plan";
 import { seatsFor } from "../seats";
 import { maySignInFor } from "./accounts";
@@ -22,11 +22,11 @@ export interface MemberView {
   warnings: Check[];
 }
 
-export function memberLabel(u: User): string {
+export function memberLabel(u: User, lang: Lang = "nl"): string {
   if (u.name) return u.name;
   if (u.email) return u.email.split("@")[0];
   if (u.phone) return `WhatsApp …${u.phone.slice(-3)}`;
-  return "Familielid";
+  return lang === "en" ? "Family member" : "Familielid";
 }
 
 const WARNING_DAYS = 30;
@@ -49,7 +49,7 @@ export async function familyOverview(deps: WebDeps, me: User): Promise<{ family:
       : [];
     members.push({
       id: u.id,
-      label: memberLabel(u),
+      label: memberLabel(u, me.lang),
       isMe,
       viaWhatsApp: !!u.phone,
       managedByFamily: !!u.managedByFamily,

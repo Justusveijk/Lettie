@@ -11,6 +11,21 @@ import { linkNote, type LinkReport } from "./links";
 
 /** Sites Lettie may point people to as a working link. Everything else is shown unclickable in warnings. */
 const TRUSTED_DOMAINS = [
+  // Where Lettie sends people outside the Netherlands (src/lib/countries.ts).
+  "safeonweb.be",
+  "police.uk",
+  "gov.uk",
+  "ftc.gov",
+  "ic3.gov",
+  "identitytheft.gov",
+  "usa.gov",
+  "antifraudcentre-centreantifraude.ca",
+  "cyber.gov.au",
+  "scamwatch.gov.au",
+  "idcare.org",
+  "police.govt.nz",
+  "netsafe.org.nz",
+  "garda.ie",
   "fraudehelpdesk.nl",
   "politie.nl",
   "juridischloket.nl",

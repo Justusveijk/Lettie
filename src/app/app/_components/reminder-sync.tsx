@@ -15,7 +15,7 @@ export async function ReminderSync({ user }: { user: User | null }) {
   open.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
   // An iPhone keeps at most 64 planned notifications per app.
   const items = open.slice(0, 60).map((r) => {
-    const { title, body } = reminderText(r, new Date(r.dueAt));
+    const { title, body } = reminderText(r, new Date(r.dueAt), user);
     // `what` is all that the first version of the app shows, under its own title.
     return { id: r.id, what: `${title}\n${body}`, title, body, at: r.dueAt };
   });

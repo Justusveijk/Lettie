@@ -62,6 +62,11 @@ export default function Privacy() {
               uw voornaam. Grondslag: uitvoering van de overeenkomst en uw toestemming.
             </li>
             <li>
+              <strong>Uw taal, land en tijdzone</strong>: zodat Lettie uw taal spreekt, de juiste hulp noemt en herinneringen op het
+              goede uur stuurt. Het land stellen wij voor op basis van uw internetverbinding; u kunt het aanpassen. Grondslag:
+              uitvoering van de overeenkomst.
+            </li>
+            <li>
               <strong>Tellingen om Lettie te verbeteren</strong>: wij tellen hoe vaak welk soort vraag wordt gesteld (brief,
               oplichting, webwinkel, gewone vraag) en welke onderdelen van de app worden gebruikt. Dat zijn alleen aantallen,
               zonder namen, nummers of inhoud. Uw berichten lezen wij daarvoor niet en wij gebruiken ze niet om AI te trainen.
@@ -90,7 +95,7 @@ export default function Privacy() {
             <li>Foto’s, PDF’s en spraak: niet bewaard door ons. Foto’s en PDF’s bij Anthropic, dat ze leest: normaal hoogstens 30 dagen, langer alleen bij misbruik of als de wet dat vraagt.</li>
             <li>Technische berichtgegevens (zoals berichtnummers): maximaal {config.retentionDays} dagen.</li>
             <li>
-              Samenvattingen, antwoorden in de app, herinneringen, uw nummer en e-mailadres: zolang u Lettie gebruikt, of tot u
+              Samenvattingen, antwoorden in de app, herinneringen, uw nummer, e-mailadres, taal, land en tijdzone: zolang u Lettie gebruikt, of tot u
               alles wist.
             </li>
             <li>Inlogcodes: 15 minuten. Inloglinks van familie: 3 dagen. Inloggen op een telefoon: maximaal 180 dagen.</li>

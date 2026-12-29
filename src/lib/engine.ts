@@ -1,4 +1,4 @@
-import { APP_STORES, appStoreOf } from "./app-stores";
+import { APP_STORES, appStoreOf, storeTexts } from "./app-stores";
 import { safeReply } from "./ai/guard";
 import { forPerson } from "./address";
 import { AnalyzeError, isSupportedImage, type Analysis, type AnalysisInput, type Analyzer } from "./ai/analyzer";
@@ -667,13 +667,13 @@ async function setReminder(deps: Deps, user: User, checkId: string, now: Date) {
  * When to remind: N days before the deadline at the reminder hour, but never in the past.
  * Returns null if even tomorrow morning would be after the deadline.
  */
-export function reminderTime(deadline: string, now: Date): Date | null {
-  const ideal = atLocalHour(addDays(deadline, -config.reminderDaysBefore), config.reminderHour);
+export function reminderTime(deadline: string, now: Date, tz = config.timezone): Date | null {
+  const ideal = atLocalHour(addDays(deadline, -config.reminderDaysBefore), config.reminderHour, tz);
   if (ideal > now) return ideal;
-  const today = todayIn(now);
-  const todayAt = atLocalHour(today, config.reminderHour);
-  const next = todayAt > new Date(now.getTime() + 60 * 60 * 1000) ? todayAt : atLocalHour(addDays(today, 1), config.reminderHour);
-  return todayIn(next) < deadline ? next : null;
+  const today = todayIn(now, tz);
+  const todayAt = atLocalHour(today, config.reminderHour, tz);
+  const next = todayAt > new Date(now.getTime() + 60 * 60 * 1000) ? todayAt : atLocalHour(addDays(today, 1), config.reminderHour, tz);
+  return todayIn(next, tz) < deadline ? next : null;
 }
 
 // ---------------- scheduled jobs ----------------
@@ -789,10 +789,11 @@ export async function alertFamily(deps: Pick<Deps, "store" | "email" | "log"> & 
       try {
         await deps.email.send({
           to: u.email,
-          subject: `${who} kreeg een verdacht bericht`,
-          text: `Hallo${u.name ? ` ${u.name}` : ""},\n\n${who} kreeg een bericht dat op oplichting lijkt. Lettie heeft gewaarschuwd en gezegd wat nu het beste is.\n\n${forPerson(u.addressForm, "Misschien wilt u even bellen. Wat er in het bericht stond, ziet u niet.")}\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
-          mark: forPerson(u.addressForm, "Misschien wilt u even bellen."),
-          button: { label: "Bekijk in Lettie", url: `${config.baseUrl}/app/familie` },
+          ...(u.lang === "en" && { lang: "en" as const }),
+          subject: u.lang === "en" ? `${who} got a suspicious message` : `${who} kreeg een verdacht bericht`,
+          text: u.lang === "en" ? `Hello${u.name ? ` ${u.name}` : ""},\n\n${who} got a message that looks like a scam. Lettie warned them and said what to do now.\n\nYou may want to give them a call. You can't see what the message said.\n\n${config.baseUrl}/app/familie\n\nKind regards,\nLettie` : `Hallo${u.name ? ` ${u.name}` : ""},\n\n${who} kreeg een bericht dat op oplichting lijkt. Lettie heeft gewaarschuwd en gezegd wat nu het beste is.\n\n${forPerson(u.addressForm, "Misschien wilt u even bellen. Wat er in het bericht stond, ziet u niet.")}\n\n${config.baseUrl}/app/familie\n\nGroet,\nLettie`,
+          mark: u.lang === "en" ? "You may want to give them a call." : forPerson(u.addressForm, "Misschien wilt u even bellen."),
+          button: { label: u.lang === "en" ? "Open Lettie" : "Bekijk in Lettie", url: `${config.baseUrl}/app/familie` },
         });
       } catch (err) {
         deps.log?.("email_failed", { what: "family_alert", error: String(err).slice(0, 120) });
@@ -838,8 +839,9 @@ export async function sendMonthlyOverviews(deps: Deps): Promise<number> {
         try {
           await deps.email!.send({
             to: u.email!,
-            subject: forPerson(u.addressForm, "Uw maand met Lettie"),
-            text: forPerson(u.addressForm, `Hallo${u.name ? ` ${u.name}` : ""},\n\nVorige maand heeft Lettie voor u ${helpedLine(done, "nl")}.\n\nNog te doen: ${todo}.\n\nU vindt alles terug in de app: ${config.baseUrl}/app\nGeen maandoverzicht meer? Zet de mails uit onder Instellingen.\n\nGroet,\nLettie`),
+            ...(u.lang === "en" && { lang: "en" as const }),
+            subject: u.lang === "en" ? "Your month with Lettie" : forPerson(u.addressForm, "Uw maand met Lettie"),
+            text: u.lang === "en" ? `Hello${u.name ? ` ${u.name}` : ""},\n\nLast month Lettie ${helpedLine(done, "en")} for you.\n\nStill to do: ${todo}.\n\nYou'll find everything in the app: ${config.baseUrl}/app\nDon't want this monthly email? Turn emails off under Settings.\n\nKind regards,\nLettie` : forPerson(u.addressForm, `Hallo${u.name ? ` ${u.name}` : ""},\n\nVorige maand heeft Lettie voor u ${helpedLine(done, "nl")}.\n\nNog te doen: ${todo}.\n\nU vindt alles terug in de app: ${config.baseUrl}/app\nGeen maandoverzicht meer? Zet de mails uit onder Instellingen.\n\nGroet,\nLettie`),
             button: { label: "Open Lettie", url: `${config.baseUrl}/app` },
           });
           sent++;
@@ -953,9 +955,10 @@ export async function applyPaymentEvent(deps: Deps, event: PaymentEvent, provide
 async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
   if (!deps.email || !family.payerEmail) return;
   const usd = family.currency === "USD";
-  const date = formatDate(todayIn(until), usd ? "en" : "nl");
   // Someone who uses the app pays there; a payer from WhatsApp or the website gets a link of their own.
   const account = await deps.store.getUserByEmail(family.payerEmail);
+  const english = !usd && account?.lang === "en";
+  const date = formatDate(todayIn(until), usd || english ? "en" : "nl");
   const member = account ? null : (await deps.store.usersInFamily(family.id)).find((u) => u.phone);
   const store = appStoreOf(family);
   const link = member ? paymentLink(member, deps.now?.() ?? new Date()) : `${config.baseUrl}/app/abonnement`;
@@ -968,6 +971,15 @@ async function mailPaymentFailed(deps: Deps, family: Family, until: Date) {
             text: `Hello,\n\nThe payment for your Lettie family plan didn't go through. Nothing changes for now: the plan keeps working until ${date}.\n\nPlease check your card, or reply to ${config.supportEmail} and we'll help.\n\nLettie`,
             lang: "en",
             mark: `the plan keeps working until ${date}`,
+          }
+        : english
+        ? {
+            to: family.payerEmail,
+            subject: "Your payment for Lettie didn't go through",
+            text: `Hello,\n\nThe payment for your Lettie family plan didn't go through. Nothing changes for now: the plan keeps working until ${date}.\n\n${store ? storeTexts(store, "en").howToFixPayment : `You can pay again here:\n${link}`}\n\nQuestions? Email ${config.supportEmail}.\n\nKind regards,\nLettie`,
+            lang: "en",
+            mark: `the plan keeps working until ${date}`,
+            ...(store ? {} : { button: { label: "Pay again", url: link } }),
           }
         : {
             to: family.payerEmail,
