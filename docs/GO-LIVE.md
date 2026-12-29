@@ -75,6 +75,7 @@ All four must pass, or everything moves a week, including the talks.
 1. Put a Mollie **test** key in Vercel (`MOLLIE_API_KEY`, Production) and redeploy. This works while the site is still behind the Vercel login: Mollie's message can't get in then, but the app asks Mollie itself when you come back from the bank.
 2. `/app/abonnement`: pay per month, choose "Paid" on Mollie's test page. The page says it is done within seconds. Try "Failed" once too.
 3. Add a place, cancel, and with a second account try "Overeenkomst herroepen". With Resend connected each step sends a mail.
+   Renewal: `/app/proefbetaling` (test key only, payer only) makes next month's debit now; choose "Paid" or "Failed" on Mollie's page. Change of payer: after "Failed" or a cancellation, pay again from another account in the family, then try a renewal: it must be on the new account.
 4. Before the live key: the public domain is open (`NEXT_PUBLIC_BASE_URL`), because monthly debits reach Lettie only through Mollie's message. `/api/health` shows `mollieMode`: `test` or `live`.
 5. A withdrawal sends a mail to `NEXT_PUBLIC_SUPPORT_EMAIL`. Pay the money back by hand in Mollie, within 14 days.
 

@@ -82,7 +82,11 @@ export class MollieProvider implements PaymentProvider {
   name = "mollie" as const;
   private mollie: MollieClient;
 
+  /** Pretend payments only: the key is Mollie's test key. */
+  private testKey: boolean;
+
   constructor(apiKey: string) {
+    this.testKey = apiKey.startsWith("test_");
     this.mollie = createMollieClient({ apiKey });
   }
 
@@ -234,6 +238,28 @@ export class MollieProvider implements PaymentProvider {
       customerId: family.providerCustomerId,
       amount: { currency: "EUR", value: amount(planEurCents(family.interval ?? "month", extraSeats)) },
     });
+  }
+
+  /**
+   * Tries out next month's debit today: the same kind of payment Mollie makes for the running
+   * subscription, on the same account. Returns Mollie's page where you choose "paid" or "failed".
+   * Test key only, so it can never take real money.
+   */
+  async startTestRenewal(family: Family): Promise<string | null> {
+    if (!this.testKey) throw new Error("only with a Mollie test key");
+    const customerId = family.providerCustomerId;
+    if (!customerId) return null;
+    const running = [...(await this.mollie.customerSubscriptions.page({ customerId }))].find((s) => isLive(s.status));
+    if (!running) return null;
+    const payment = await this.mollie.payments.create({
+      amount: running.amount,
+      description: "Lettie, proef van een verlenging",
+      customerId,
+      ...(running.mandateId ? { mandateId: running.mandateId } : {}),
+      sequenceType: SequenceType.recurring,
+      webhookUrl: this.webhookUrl(),
+    });
+    return payment.getChangePaymentStateUrl();
   }
 
   async findPayments(family: Family): Promise<PaymentEvent[]> {

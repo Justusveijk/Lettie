@@ -23,7 +23,7 @@ function fakeMollie(payments: Pay[]) {
       get: async (id: string) => payments.find((p) => p.id === id),
       create: async (p: Record<string, unknown>) => {
         checkouts.push(p);
-        return { getCheckoutUrl: () => "https://mollie.test/pay" };
+        return { getCheckoutUrl: () => "https://mollie.test/pay", getChangePaymentStateUrl: () => "https://mollie.test/state" };
       },
     },
     customerPayments: { page: async () => payments },
@@ -207,6 +207,38 @@ describe("the yearly plan", () => {
     await f.hook("tr_again");
     expect(f.subs.map((s) => s.status)).toEqual(["canceled", "active"]);
     expect((await f.get()).providerSubscriptionId).toBe("sub_2");
+  });
+});
+
+describe("trying out a renewal with Mollie's test key", () => {
+  const live = (provider: MollieProvider) => {
+    const p = new MollieProvider("live_dummy");
+    (p as unknown as { mollie: unknown }).mollie = (provider as unknown as { mollie: unknown }).mollie;
+    return p;
+  };
+
+  it("debits the account the running plan is on, and says where to choose the outcome", async () => {
+    const f = await paidFamily();
+    // The son paid first; his sister took over, so her account (mandate) is the one to debit.
+    f.all.push(first(f.id, { id: "tr_sister", mandateId: "mdt_sister", createdAt: "2027-01-11T09:00:00Z", paidAt: "2027-01-11T09:00:00Z" }));
+    await f.hook("tr_sister");
+    expect(await f.provider.startTestRenewal(await f.get())).toBe("https://mollie.test/state");
+    expect(f.checkouts).toHaveLength(1);
+    expect(f.checkouts[0]).toMatchObject({ sequenceType: "recurring", customerId: "cst_1", mandateId: "mdt_sister", amount: eur("12.99") });
+    expect(f.checkouts[0].webhookUrl).toContain("/api/payments/mollie/webhook");
+  });
+
+  it("never debits anyone with a live key", async () => {
+    const f = await paidFamily();
+    await expect(live(f.provider).startTestRenewal(await f.get())).rejects.toThrow("test key");
+    expect(f.checkouts).toHaveLength(0);
+  });
+
+  it("does nothing when no plan is running", async () => {
+    const f = await paidFamily();
+    await f.provider.cancel(await f.get());
+    expect(await f.provider.startTestRenewal(await f.get())).toBeNull();
+    expect(f.checkouts).toHaveLength(0);
   });
 });
 
