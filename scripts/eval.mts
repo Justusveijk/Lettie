@@ -103,6 +103,10 @@ function grade(c: Case, a: Analysis): string[] {
 
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 const chosen = only ? cases.filter((c) => only.some((o) => c.id.includes(o))) : cases;
+if (!chosen.length) {
+  console.error("No case matches --only.");
+  process.exit(1);
+}
 
 const results: { id: string; set: string; ok: boolean; problems: string[]; reply: string; verdict?: string | null; kind?: string }[] = [];
 for (const c of chosen) {
