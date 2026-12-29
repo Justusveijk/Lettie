@@ -5,8 +5,8 @@ import { safeReply } from "../ai/guard";
 import { alertFamily } from "../engine";
 import { claimAiBudget, claimFreeCheck, hashKey, refundFreeCheck, withinLimit } from "../limits";
 import { formatDate, t } from "../i18n";
-import { aftermathFor, countryOf, zoneOf } from "../countries";
-import { claimFeature, entitlement, isPaying as familyPays, isScamAftermath, shopAnswer } from "../plan";
+import { countryOf, urgentHelpFor, zoneOf } from "../countries";
+import { claimFeature, entitlement, isPaying as familyPays, shopAnswer, urgentHelp } from "../plan";
 import { newId, redact } from "../privacy";
 import { addDays, atLocalHour, isIsoDate, todayIn } from "../time";
 import type { Check, ThreadTurn, User } from "../types";
@@ -108,11 +108,15 @@ export async function askLettie(
 
   const now = deps.now?.() ?? new Date();
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI (same as WhatsApp).
-  if (text && isScamAftermath(text)) {
+  const need = text ? urgentHelp(text) : null;
+  if (need) {
     // The steps are always the same: reuse today's answer rather than store a new one each time.
-    const summary = user.lang === "en" ? "Help after a scam" : "Hulp na oplichting";
+    const summary =
+      need === "whatsapp"
+        ? user.lang === "en" ? "Help with a hacked WhatsApp" : "Hulp bij gehackte WhatsApp"
+        : user.lang === "en" ? "Help after a scam" : "Hulp na oplichting";
     const recent = (await deps.store.listChecks(user.id, 20)).find(
-      (c) => c.summary === summary && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
+      (c) => c.summary === summary && c.reply === urgentHelpFor(need, countryOf(user), user.lang, user.addressForm) && c.channel === "web" && now.getTime() - new Date(c.createdAt).getTime() < 24 * 3600 * 1000,
     );
     // Reuse it only without a request id: with one, the browser may need to find this answer by
     // that id after a dropped connection, so it gets its own copy (no AI, no cost).
@@ -127,7 +131,7 @@ export async function askLettie(
       deadlineWhat: null,
       createdAt: now.toISOString(),
       channel: "web",
-      reply: aftermathFor(countryOf(user), user.lang, user.addressForm),
+      reply: urgentHelpFor(need, countryOf(user), user.lang, user.addressForm),
       thread: [],
     });
     deps.log?.("aftermath_help", { channel: "web" });
