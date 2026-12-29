@@ -90,3 +90,7 @@ On a real iPhone, with a sandbox account:
 - Airplane mode shows the offline screen; a family link from Mail opens in the app
 - Delete the account in Instellingen
 - Largest text size and VoiceOver on the first screen
+
+## The opening (from build 3)
+
+The launch screen is plain navy without a logo (`mobile/assets/splash.png` is empty on purpose). After it, `mobile/src/Opening.tsx` builds the logo once on the same navy, without needing the internet, and leaves when the logo is finished and the first page is ready. Its folding rules are a copy of `src/components/logo-fold.css`; `tests/opening.test.ts` keeps them equal.
