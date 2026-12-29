@@ -610,6 +610,14 @@ describe("answers survive a dropped connection", () => {
 });
 
 describe("separate questions (packs), 16 Dec", () => {
+  it("adds bought questions to the free ones that are left", async () => {
+    const { questionsLeft } = await import("@/lib/web/plan-view");
+    expect(questionsLeft({ freeLeft: 2, creditsLeft: 3 }, true)).toEqual({ total: 5, label: "vragen, samen met uw gezin", made: "2 gratis en 3 gekocht." });
+    expect(questionsLeft({ freeLeft: 2, creditsLeft: 3 }, false, "en")).toEqual({ total: 5, label: "questions", made: "2 free and 3 bought." });
+    expect(questionsLeft({ freeLeft: 1, creditsLeft: 0 }, false)).toEqual({ total: 1, label: "gratis vraag", made: "" });
+    expect(questionsLeft({ freeLeft: 0, creditsLeft: 1 }, false, "en")).toEqual({ total: 1, label: "single question", made: "" });
+  });
+
   it("uses bought questions after the free ones, shared by the family, and adds a payment only once", async () => {
     process.env.LETTIE_FREE_CHECKS = "1";
     process.env.LETTIE_PACK_QUESTIONS = "2";
