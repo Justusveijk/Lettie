@@ -78,3 +78,10 @@ export const LINKS_OUTSIDE = `(function(){
     window.ReactNativeWebView.postMessage(JSON.stringify({id:'open',call:'open',args:{url:u.href}}));
   },true);
 })();true;`;
+
+/**
+ * Runs before every page. The app shows its own opening (src/Opening.tsx), so the page is told that
+ * Lettie is already open and leaves out the one it has for older versions of the app.
+ */
+export const BEFORE_PAGE = `try{sessionStorage.setItem('lettie-opened','1')}catch(e){}
+${LINKS_OUTSIDE}`;

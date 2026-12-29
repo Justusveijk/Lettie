@@ -1,0 +1,13 @@
+Lettie helps older people in the Netherlands understand official letters and spot scam messages. The app is in Dutch.
+
+SIGN IN: open the app, tap “Dat is goed, beginnen”, and use the email address and 6-digit code from the sign-in fields. The code is fixed for this account and no email is sent. The app then asks for a first name; any name works.
+
+TRY IT: make or choose a photo of any letter, or type a question such as “Is this text message from my bank real?”. An answer takes up to a minute. You can also share a screenshot to Lettie from Photos.
+
+IN-APP PURCHASES: a family plan per month, the same plan per year, and a pack of 3 questions. They are under “Alles”, then “Abonnement”, with “Aankopen herstellen” to restore. The first 3 questions are free. If they are used up, buy any product in the sandbox to go on.
+
+AI: before anything is sent, the first screen says that content is read by Claude, an AI from Anthropic, and asks for permission. Every answer has a link to report a mistake.
+
+DEVICE FEATURES: document scanner, share extension, local notifications for reminders, in-app purchases. No push notifications, tracking or ads.
+
+DELETE ACCOUNT: “Alles”, then “Instellingen”, then “Alles wissen”.

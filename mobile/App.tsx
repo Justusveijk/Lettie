@@ -6,16 +6,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StatusBar as PhoneStatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { answer, LINKS_OUTSIDE, parseMessage, send } from './src/bridge';
+import { answer, BEFORE_PAGE, parseMessage, send } from './src/bridge';
 import { HOME, isAppPage, PAPER, USER_AGENT } from './src/config';
 import { Offline } from './src/Offline';
+import { Opening } from './src/Opening';
 import { readShared, type Shared } from './src/shared';
 import { Welcome } from './src/Welcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Before anything is drawn, so the clock is not dark on the navy for longer than needed.
+PhoneStatusBar.setBarStyle('light-content');
 
 /** Raise the number when the text on the welcome screen changes in a way people must agree to again. */
 const AGREED = 'lettie-agreed-1';
@@ -26,33 +29,44 @@ const isFamilyLink = (url: string) => url.startsWith(`${HOME}/welkom`) || url.st
 
 export default function App() {
   const [agreed, setAgreed] = useState<boolean | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [welcomed, setWelcomed] = useState(false);
+  const [opening, setOpening] = useState(true);
+  const onSettled = useCallback(() => setSettled(true), []);
+  const onLoaded = useCallback(() => setLoaded(true), []);
+  const onLeave = useCallback(() => setOpening(false), []);
 
   useEffect(() => {
     AsyncStorage.getItem(AGREED)
       .then((v) => setAgreed(!!v))
       .catch(() => setAgreed(false));
   }, []);
-  useEffect(() => {
-    if (agreed === false) SplashScreen.hideAsync().catch(() => {});
-  }, [agreed]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      {agreed === false && (
-        <Welcome
-          onAgree={() => {
-            AsyncStorage.setItem(AGREED, new Date().toISOString()).catch(() => {});
-            setAgreed(true);
-          }}
-        />
+      <StatusBar style={opening ? 'light' : 'dark'} />
+      {agreed && <Lettie onSettled={onSettled} onLoaded={onLoaded} />}
+      {/* Stays on top after the yes until the first page is there, so nobody looks at an empty screen. */}
+      {(agreed === false || (welcomed && !loaded)) && (
+        <View style={StyleSheet.absoluteFill}>
+          <Welcome
+            busy={!!agreed}
+            onAgree={() => {
+              AsyncStorage.setItem(AGREED, new Date().toISOString()).catch(() => {});
+              setWelcomed(true);
+              setAgreed(true);
+            }}
+          />
+        </View>
       )}
-      {agreed && <Lettie />}
+      <Opening settled={agreed === false || settled} ready={agreed === false || loaded} onLeave={onLeave} />
     </SafeAreaProvider>
   );
 }
 
-function Lettie() {
+/** onSettled: the first page is on its way. onLoaded: the first page is there, or the screen that says it can't be reached. */
+function Lettie({ onSettled, onLoaded }: { onSettled: () => void; onLoaded: () => void }) {
   const web = useRef<WebView<object>>(null);
   const [start, setStart] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -154,7 +168,7 @@ function Lettie() {
   };
   const fail = () => {
     setFailed(true);
-    SplashScreen.hideAsync().catch(() => {});
+    onLoaded();
   };
 
   if (!start) return null;
@@ -166,7 +180,7 @@ function Lettie() {
           source={{ uri: start }}
           style={s.page}
           applicationNameForUserAgent={USER_AGENT}
-          injectedJavaScriptBeforeContentLoaded={LINKS_OUTSIDE}
+          injectedJavaScriptBeforeContentLoaded={BEFORE_PAGE}
           onMessage={onMessage}
           onShouldStartLoadWithRequest={(r) => {
             if (isAppPage(r.url) || r.url === 'about:blank') return true;
@@ -175,8 +189,9 @@ function Lettie() {
           }}
           onLoadStart={() => {
             loads.current += 1;
+            onSettled();
           }}
-          onLoadEnd={() => SplashScreen.hideAsync().catch(() => {})}
+          onLoadEnd={onLoaded}
           onNavigationStateChange={(n) => {
             canGoBack.current = n.canGoBack;
             page.current = n.url.split(/[?#]/)[0].replace(/\/$/, '');

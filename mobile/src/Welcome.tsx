@@ -8,7 +8,7 @@ import { say } from './lang';
  * The first screen on a new phone. Says before anything is sent who reads it: Apple (and the law)
  * want a clear yes before letters go to an AI of another company.
  */
-export function Welcome({ onAgree }: { onAgree: () => void }) {
+export function Welcome({ busy, onAgree }: { busy: boolean; onAgree: () => void }) {
   return (
     <SafeAreaView style={s.page}>
       <ScrollView contentContainerStyle={s.scroll}>
@@ -37,8 +37,8 @@ export function Welcome({ onAgree }: { onAgree: () => void }) {
         </View>
       </ScrollView>
       <View style={s.bottom}>
-        <Pressable style={({ pressed }) => [s.button, pressed && { opacity: 0.8 }]} onPress={onAgree} accessibilityRole="button">
-          <Text style={s.buttonText}>{say('Dat is goed, beginnen', 'That’s fine, start')}</Text>
+        <Pressable style={({ pressed }) => [s.button, (pressed || busy) && { opacity: 0.8 }]} onPress={onAgree} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }}>
+          <Text style={s.buttonText}>{busy ? say('Even geduld…', 'One moment…') : say('Dat is goed, beginnen', 'That’s fine, start')}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
