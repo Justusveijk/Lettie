@@ -17,6 +17,20 @@ export const planView = cache(async (user: User): Promise<PlanView> => {
   return { ...ent, month };
 });
 
+/** Everything that can still be asked: free and bought questions together, and what that number is made of. */
+export function questionsLeft(plan: Pick<Entitlement, "freeLeft" | "creditsLeft">, shared: boolean, lang: Lang = "nl"): { total: number; label: string; made: string } {
+  const { freeLeft: free, creditsLeft: bought } = plan;
+  const total = free + bought;
+  const one = total === 1;
+  const say = (nl: string, en: string) => (lang === "en" ? en : nl);
+  const kind = bought === 0 ? say("gratis ", "free ") : free === 0 ? say("losse ", "single ") : "";
+  return {
+    total,
+    label: say(`${kind}${one ? "vraag" : "vragen"}`, `${kind}${one ? "question" : "questions"}`) + (shared ? say(", samen met uw gezin", ", shared with your family") : ""),
+    made: free > 0 && bought > 0 ? say(`${free} gratis en ${bought} gekocht.`, `${free} free and ${bought} bought.`) : "",
+  };
+}
+
 /** "3 brieven uitgelegd, 1 verdacht bericht gecheckt en 2 winkels gecheckt", or "" when nothing yet. */
 export function helpedText(m: MonthSummary, lang: Lang = "nl"): string {
   if (lang === "en") return helpedLine(m, "en");
