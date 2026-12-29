@@ -93,4 +93,4 @@ On a real iPhone, with a sandbox account:
 
 ## The opening (from build 3)
 
-The launch screen is plain navy without a logo (`mobile/assets/splash.png` is empty on purpose). After it, `mobile/src/Opening.tsx` builds the logo once on the same navy, without needing the internet, and leaves when the logo is finished and the first page is ready. Its folding rules are a copy of `src/components/logo-fold.css`; `tests/opening.test.ts` keeps them equal.
+The launch screen is plain navy without a logo (`mobile/assets/splash.png` is empty on purpose). After it, `mobile/src/Opening.tsx` and `Folding.tsx` build the logo once on the same navy, with the phone's own views, and leave when the logo is finished and the first page is ready. The movement is the one in `src/components/logo-fold.css`; change both when you change one.

@@ -28,6 +28,7 @@ const isFamilyLink = (url: string) => url.startsWith(`${HOME}/welkom`) || url.st
 export default function App() {
   const [agreed, setAgreed] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [welcomed, setWelcomed] = useState(false);
   const [opening, setOpening] = useState(true);
   const onLoaded = useCallback(() => setLoaded(true), []);
   const onLeave = useCallback(() => setOpening(false), []);
@@ -41,15 +42,20 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={opening ? 'light' : 'dark'} />
-      {agreed === false && (
-        <Welcome
-          onAgree={() => {
-            AsyncStorage.setItem(AGREED, new Date().toISOString()).catch(() => {});
-            setAgreed(true);
-          }}
-        />
-      )}
       {agreed && <Lettie onLoaded={onLoaded} />}
+      {/* Stays on top after the yes until the first page is there, so nobody looks at an empty screen. */}
+      {(agreed === false || (welcomed && !loaded)) && (
+        <View style={StyleSheet.absoluteFill}>
+          <Welcome
+            busy={!!agreed}
+            onAgree={() => {
+              AsyncStorage.setItem(AGREED, new Date().toISOString()).catch(() => {});
+              setWelcomed(true);
+              setAgreed(true);
+            }}
+          />
+        </View>
+      )}
       <Opening ready={agreed === false || loaded} onLeave={onLeave} />
     </SafeAreaProvider>
   );
