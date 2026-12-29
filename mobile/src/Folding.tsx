@@ -106,6 +106,22 @@ export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: numbe
       {cut && <View style={corner(NAVY, 1)} />}
     </Animated.View>
   );
+  /**
+   * A turning part gets a flat layer of its own. The iPhone sorts neighbours by depth, so a part that
+   * turns away would otherwise vanish behind the paper that lies under it.
+   */
+  const layer = (opacity: ReturnType<typeof track>, part: ReactNode, shadow?: ReactNode): ReactNode => (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
+      <View collapsable={false} style={StyleSheet.absoluteFill}>
+        {part}
+      </View>
+      {shadow && (
+        <View collapsable={false} style={StyleSheet.absoluteFill}>
+          {shadow}
+        </View>
+      )}
+    </Animated.View>
+  );
   const flap = { transform: [{ perspective: 90 * u }, { rotateZ: '45deg' }, { rotateX: m.corner.turn }, { rotateZ: '-45deg' }] };
 
   return (
@@ -116,17 +132,22 @@ export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: numbe
         {paper(box(4, 9, 45, 57, '#FFFFFF'), m.until(26), true)}
         {paper(box(4, 9, 45, 57, '#FFFFFF'), m.until(16), false)}
 
-        <Animated.View style={[corner('#FFFFFF'), flap, { opacity: m.between(16, 28) }]} />
-        <Animated.View style={[corner('#000000'), flap, { opacity: Animated.multiply(m.corner.shade, m.between(16, 28)) }]} />
-
-        <Animated.View style={[box(4, 9, 11.1, 57, '#FFFFFF'), hinge({ rotateY: m.leftOut.turn }, 5.55, 0), { opacity: m.between(26, 38) }]}>{shade(m.leftOut.shade)}</Animated.View>
-        <Animated.View style={[box(15, 54.9, 34, 11.1, '#FFFFFF'), hinge({ rotateX: m.bottomOut.turn }, 0, -5.55), { opacity: m.between(50, 62) }]}>
-          <View style={box(0, 0, 11, 11.1, LIME)} />
-          {shade(m.bottomOut.shade)}
-        </Animated.View>
-        <Animated.View style={[box(15, 9, 11, 57, LIME), hinge({ rotateY: m.leftIn.turn }, -5.5, 0), { opacity: m.between(38, 50) }]}>{shade(m.leftIn.shade)}</Animated.View>
+        {layer(
+          m.between(16, 28),
+          <Animated.View style={[corner('#FFFFFF'), flap]} />,
+          <Animated.View style={[corner('#000000'), flap, { opacity: m.corner.shade }]} />,
+        )}
+        {layer(m.between(26, 38), <Animated.View style={[box(4, 9, 11.1, 57, '#FFFFFF'), hinge({ rotateY: m.leftOut.turn }, 5.55, 0)]}>{shade(m.leftOut.shade)}</Animated.View>)}
+        {layer(
+          m.between(50, 62),
+          <Animated.View style={[box(15, 54.9, 34, 11.1, '#FFFFFF'), hinge({ rotateX: m.bottomOut.turn }, 0, -5.55)]}>
+            <View style={box(0, 0, 11, 11.1, LIME)} />
+            {shade(m.bottomOut.shade)}
+          </Animated.View>,
+        )}
+        {layer(m.between(38, 50), <Animated.View style={[box(15, 9, 11, 57, LIME), hinge({ rotateY: m.leftIn.turn }, -5.5, 0)]}>{shade(m.leftIn.shade)}</Animated.View>)}
         <Animated.View style={[box(15, 9, 11, 46, LIME), { opacity: m.from(50) }]} />
-        <Animated.View style={[box(15, 44, 34, 11, LIME), hinge({ rotateX: m.bottomIn.turn }, 0, 5.5), { opacity: m.from(62) }]}>{shade(m.bottomIn.shade)}</Animated.View>
+        {layer(m.from(62), <Animated.View style={[box(15, 44, 34, 11, LIME), hinge({ rotateX: m.bottomIn.turn }, 0, 5.5)]}>{shade(m.bottomIn.shade)}</Animated.View>)}
 
         <Animated.View style={[box(26, 8, 3, 36, NAVY), { transform: [{ translateX: -1.5 * u }, { scaleX: m.gap }, { translateX: 1.5 * u }] }]} />
         <Animated.View style={[box(26, 41, 24, 3, NAVY), { transform: [{ translateY: 1.5 * u }, { scaleY: m.gap }, { translateY: -1.5 * u }] }]} />

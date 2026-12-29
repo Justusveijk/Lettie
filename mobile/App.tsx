@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StatusBar as PhoneStatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { answer, BEFORE_PAGE, parseMessage, send } from './src/bridge';
@@ -17,6 +17,8 @@ import { readShared, type Shared } from './src/shared';
 import { Welcome } from './src/Welcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Before anything is drawn, so the clock is not dark on the navy for longer than needed.
+PhoneStatusBar.setBarStyle('light-content');
 
 /** Raise the number when the text on the welcome screen changes in a way people must agree to again. */
 const AGREED = 'lettie-agreed-1';
@@ -28,8 +30,10 @@ const isFamilyLink = (url: string) => url.startsWith(`${HOME}/welkom`) || url.st
 export default function App() {
   const [agreed, setAgreed] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [welcomed, setWelcomed] = useState(false);
   const [opening, setOpening] = useState(true);
+  const onSettled = useCallback(() => setSettled(true), []);
   const onLoaded = useCallback(() => setLoaded(true), []);
   const onLeave = useCallback(() => setOpening(false), []);
 
@@ -42,7 +46,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={opening ? 'light' : 'dark'} />
-      {agreed && <Lettie onLoaded={onLoaded} />}
+      {agreed && <Lettie onSettled={onSettled} onLoaded={onLoaded} />}
       {/* Stays on top after the yes until the first page is there, so nobody looks at an empty screen. */}
       {(agreed === false || (welcomed && !loaded)) && (
         <View style={StyleSheet.absoluteFill}>
@@ -56,13 +60,13 @@ export default function App() {
           />
         </View>
       )}
-      <Opening ready={agreed === false || loaded} onLeave={onLeave} />
+      <Opening settled={agreed === false || settled} ready={agreed === false || loaded} onLeave={onLeave} />
     </SafeAreaProvider>
   );
 }
 
-/** onLoaded: the first page is there, or the screen that says it can't be reached. */
-function Lettie({ onLoaded }: { onLoaded: () => void }) {
+/** onSettled: the first page is on its way. onLoaded: the first page is there, or the screen that says it can't be reached. */
+function Lettie({ onSettled, onLoaded }: { onSettled: () => void; onLoaded: () => void }) {
   const web = useRef<WebView<object>>(null);
   const [start, setStart] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -185,6 +189,7 @@ function Lettie({ onLoaded }: { onLoaded: () => void }) {
           }}
           onLoadStart={() => {
             loads.current += 1;
+            onSettled();
           }}
           onLoadEnd={onLoaded}
           onNavigationStateChange={(n) => {
