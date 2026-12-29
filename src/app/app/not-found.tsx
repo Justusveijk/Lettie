@@ -17,7 +17,7 @@ export default function AppNotFound() {
           {say("Naar het beginscherm", "Go to the home screen")}
         </Link>
         <Link className="lbtn quiet wide" href="/app/geschiedenis">
-          {say("Naar Geschiedenis", "See earlier questions")}
+          {say("Naar Eerder", "See earlier questions")}
         </Link>
       </div>
     </div>

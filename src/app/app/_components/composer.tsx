@@ -2,11 +2,13 @@
 
 import { addressed } from "@/components/addressed";
 import { useAddressForm, useSay } from "@/components/address-context";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { AskWay } from "./features";
 import { IconCamera, IconFile, IconMic, IconStop, IconType } from "./icons";
 import { hasNative, native, toFile } from "./native-bridge";
+import { GIVE_UP_MS, readLastAsk, saveLastAsk } from "./pending-ask";
 import { Waiting } from "./waiting";
 
 const MAX_BYTES = 4 * 1024 * 1024; // all pages together
@@ -15,36 +17,6 @@ const MAX_RECORD_SECONDS = 120;
 
 type Picked = { file: File; preview: string | null };
 
-/**
- * A question that is on its way. Kept in the browser, so that when the phone drops the connection
- * (screen locked, app in the background, bad signal) the answer still shows up when they return.
- */
-const PENDING_KEY = "lettie-pending-ask";
-/** The server gives up after 2 minutes; a little longer here before saying it didn't work. */
-const GIVE_UP_MS = 150_000;
-type Pending = { rid: string; at: number };
-
-function readPending(): Pending | null {
-  try {
-    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
-    if (!p?.rid || typeof p.at !== "number") return null;
-    if (Date.now() - p.at > GIVE_UP_MS + 60_000) {
-      localStorage.removeItem(PENDING_KEY);
-      return null;
-    }
-    return p;
-  } catch {
-    return null;
-  }
-}
-function savePending(p: Pending | null) {
-  try {
-    if (p) localStorage.setItem(PENDING_KEY, JSON.stringify(p));
-    else localStorage.removeItem(PENDING_KEY);
-  } catch {
-    /* private mode: no resume, the normal path still works */
-  }
-}
 function newRequestId(): string {
   // randomUUID needs a secure context and a recent browser; older iPads only have getRandomValues.
   const c = globalThis.crypto as Crypto & { randomUUID?: () => string };
@@ -108,6 +80,10 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
   const [busy, setBusy] = useState<null | "sending" | "listening">(null);
   /** Set while Lettie works on a question: when it started, and whether the upload is still going. */
   const [waiting, setWaiting] = useState<null | { rid: string; at: number; uploading: boolean }>(null);
+  /** The question from just now, when they came back to this screen: it only gets a line, never the waiting screen. */
+  const [earlier, setEarlier] = useState<null | { rid: string; at: number; state: "working" | "ready" | "failed" }>(null);
+  /** The question this screen is working on; null once they left the screen. */
+  const current = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -133,43 +109,67 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
     if (recording && seconds >= MAX_RECORD_SECONDS) recorder.current?.stop();
   }, [recording, seconds]);
 
-  // Came back to the app while a question was on its way (or the page was reloaded): pick it up.
+  // Next keeps this screen alive (hidden) when they go to another one. Once a question was sent, clear
+  // it on the way out, so that coming back means a new question. A question not sent yet stays put.
+  useLayoutEffect(
+    () => () => {
+      if (!current.current) return;
+      current.current = null;
+      setWaiting(null);
+      setBusy(null);
+      setError(null);
+      setPicked([]);
+      setText("");
+      setTyping(false);
+    },
+    [],
+  );
+
+  // Opened, or came back to (this also runs when a hidden screen shows again): was there a question just now?
   useEffect(() => {
-    const p = readPending();
+    const p = readLastAsk();
     // Reading localStorage has to happen in the browser, after the first render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (p) setWaiting({ rid: p.rid, at: p.at, uploading: false });
+    setEarlier(p && { rid: p.rid, at: p.at, state: p.done ? "ready" : "working" });
   }, []);
 
-  // While waiting, ask now and then whether the answer is ready. That covers a dropped connection:
-  // the server keeps working and saves the answer under this request's id.
+  // Ask now and then whether the answer is ready. That covers a dropped connection: the server keeps
+  // working and saves the answer under this request's id. On the waiting screen the answer then opens;
+  // for a question from before they left, only the line on this screen changes.
+  const here = !!waiting;
+  const rid = waiting ? (waiting.uploading ? null : waiting.rid) : earlier?.state === "working" ? earlier.rid : null;
+  const at = waiting?.at ?? earlier?.at ?? 0;
   useEffect(() => {
-    if (!waiting || waiting.uploading) return;
+    if (!rid) return;
     let stopped = false;
     async function check() {
-      if (stopped || !waiting) return;
-      if (Date.now() - waiting.at > GIVE_UP_MS) {
-        savePending(null);
-        setWaiting(null);
-        setBusy(null);
-        setError(say("Het antwoord kwam niet door. Kijk even onder Geschiedenis, of probeer het nog eens. Er is geen gratis vraag voor gebruikt als het niet lukte.", "The answer didn’t come through. Look under Earlier, or try again. If it didn’t work, no free question was used."));
-        return;
-      }
       try {
-        const res = await fetch(`/api/app/ask?rid=${waiting.rid}`, { cache: "no-store" });
+        const res = await fetch(`/api/app/ask?rid=${rid}`, { cache: "no-store" });
         const json = (await res.json().catch(() => ({}))) as { status?: string; checkId?: string };
         if (stopped) return;
         if (json.status === "ok" && json.checkId) {
-          savePending(null);
-          router.push(`/app/vraag/${json.checkId}`);
-        } else if (json.status === "signed_out") {
-          savePending(null);
+          saveLastAsk({ rid: rid!, at, done: true });
+          if (here) router.push(`/app/vraag/${json.checkId}`);
+          else setEarlier({ rid: rid!, at, state: "ready" });
+          return;
+        }
+        if (json.status === "signed_out") {
+          saveLastAsk(null);
           router.push("/app/inloggen");
+          return;
         }
       } catch {
         /* no internet for a moment: try again on the next tick */
       }
+      if (stopped || Date.now() - at <= GIVE_UP_MS) return;
+      saveLastAsk(null);
+      if (!here) return setEarlier({ rid: rid!, at, state: "failed" });
+      current.current = null;
+      setWaiting(null);
+      setBusy(null);
+      setError(say("Het antwoord kwam niet door. Kijk even bij Eerder, of probeer het nog eens. Er is geen gratis vraag voor gebruikt als het niet lukte.", "The answer didn’t come through. Look under Earlier, or try again. If it didn’t work, no free question was used."));
     }
+    if (!here) void check();
     const id = setInterval(check, 4000);
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);
@@ -180,7 +180,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", check);
     };
-  }, [waiting, router, say]);
+  }, [rid, at, here, router, say]);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
@@ -306,9 +306,13 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
     setBusy("sending");
     const rid = newRequestId();
     const startedAt = Date.now();
+    current.current = rid;
+    setEarlier(null);
     setWaiting({ rid, at: startedAt, uploading: true });
+    const left = () => current.current !== rid;
     const stopWaiting = () => {
-      savePending(null);
+      current.current = null;
+      saveLastAsk(null);
       setWaiting(null);
     };
     let sent = false;
@@ -329,14 +333,16 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
         return;
       }
       // From here on the question is on its way: remember it, so it can be picked up after a dropped connection.
-      savePending({ rid, at: startedAt });
+      saveLastAsk({ rid, at: startedAt });
       sent = true;
       const upload = fetch("/api/app/ask", { method: "POST", body: form });
-      setWaiting({ rid, at: startedAt, uploading: false });
+      if (!left()) setWaiting({ rid, at: startedAt, uploading: false });
       const res = await upload;
       const json = (await res.json().catch(() => ({}))) as { status?: string; checkId?: string; reason?: string };
+      // They went to another screen meanwhile: don't pull them away from it. The line on this screen follows the answer.
+      if (left()) return;
       if (json.status === "ok" && json.checkId) {
-        savePending(null);
+        saveLastAsk({ rid, at: startedAt, done: true });
         router.push(`/app/vraag/${json.checkId}`);
         return;
       }
@@ -364,7 +370,7 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
       );
       setBusy(null);
     } catch {
-      if (sent) {
+      if (sent || left()) {
         // The connection dropped (phone locked, app in the background, bad signal). Lettie keeps
         // working on the server; the waiting screen keeps asking until the answer is there.
         return;
@@ -394,6 +400,23 @@ export function Composer({ voiceAvailable, title, lede, second = false, way = "p
 
       {step === "start" && (
         <>
+          {earlier && (
+            <Link className="ask-earlier" href="/app/geschiedenis" role="status">
+              {earlier.state === "ready" ? (
+                <>
+                  {say("Zoekt u het antwoord van net?", "Looking for your last answer?")} <strong>{say("Kijk bij Eerder", "Check Earlier")}</strong>
+                </>
+              ) : earlier.state === "working" ? (
+                <>
+                  {say("Lettie is nog bezig met uw vraag van net.", "Lettie is still working on your last question.")} <strong>{say("Het antwoord komt bij Eerder", "The answer will be under Earlier")}</strong>
+                </>
+              ) : (
+                <>
+                  {say("Het antwoord op uw vraag van net kwam niet door. Vraag het nog eens, of", "The answer to your last question didn’t come through. Ask again, or")} <strong>{say("kijk bij Eerder", "check Earlier")}</strong>
+                </>
+              )}
+            </Link>
+          )}
           <Title className={second ? undefined : "home-title"}>{title}</Title>
           <p className="home-lede">{lede}</p>
           <button type="button" className={`lbtn wide ${second ? "quiet" : "ask-main"}`} onClick={ways[way].start} disabled={!!busy}>

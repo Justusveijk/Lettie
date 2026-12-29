@@ -26,7 +26,7 @@ function note(seconds: number, sending: boolean, say: Say): string {
   if (sending) return say("Uw foto's en vraag worden verstuurd.", "Your photos and question are being sent.");
   if (seconds < 30) return say("Dit duurt meestal 10 tot 30 seconden.", "This usually takes 10 to 30 seconds.");
   if (seconds < 60) return say("Nog even geduld. Bij een webwinkel of aanbieding zoekt Lettie ook op internet, dat duurt wat langer.", "Just a little longer. For a web shop or an offer, Lettie also searches the internet, which takes more time.");
-  return say("Dit duurt langer dan normaal. U mag de telefoon wegleggen: het antwoord staat straks ook onder Geschiedenis.", "This is taking longer than usual. You can put your phone down: the answer will also be under Earlier.");
+  return say("Dit duurt langer dan normaal. U mag de telefoon wegleggen: het antwoord staat straks ook bij Eerder.", "This is taking longer than usual. You can put your phone down: the answer will also be under Earlier.");
 }
 
 /** Fills quickly at first, then slower, and never reaches the end before the answer is there. */
