@@ -253,6 +253,21 @@ html:has(.lapp-top) {
 .ask {
   margin-bottom: 1rem;
 }
+.ask-earlier {
+  display: block;
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 1.125rem;
+  text-decoration: none;
+}
+.ask-earlier strong {
+  display: block;
+  text-decoration: underline;
+}
 .lbtn.ask-main {
   flex-direction: column;
   gap: 0.4rem;
