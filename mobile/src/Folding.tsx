@@ -15,17 +15,17 @@ import { LIME, NAVY } from './config';
  * pieces side by side. Pieces that touch show a hairline where they meet, and pieces that tilt get
  * ragged edges on an iPhone. So nothing here turns, and what comes next always overlaps what it covers.
  */
-export const FOLD_TIME = 2100;
+export const FOLD_TIME = 2400;
 
 type Ease = [number, number, number, number];
 /** A moment (0 to 100, like the percentages in the CSS), the value then, and how it moves on from there. */
 type Key = [at: number, value: number, ease?: Ease];
 
-const IN_OUT: Ease = [0.42, 0, 0.58, 1];
-/** An edge folding away: slow at first. Its back landing on the paper: slow at the end. */
-const LEAVE: Ease = [0.6, 0, 0.95, 0.55];
-const LAND: Ease = [0.05, 0.5, 0.3, 1];
-const GAP: Ease = [0.2, 0.8, 0.3, 1];
+const IN_OUT: Ease = [0.37, 0, 0.63, 1];
+/** The two halves of one fold, like an edge going round: LAND starts at the speed LEAVE ends with. */
+const LEAVE: Ease = [0.12, 0, 0.39, 0];
+const LAND: Ease = [0.61, 1, 0.88, 1];
+const MOVE: Ease = [0.45, 0, 0.25, 1];
 
 /** CSS cubic-bezier. */
 function bezier([x1, y1, x2, y2]: Ease, x: number): number {
@@ -49,9 +49,9 @@ function track(clock: Animated.Value, keys: Key[]) {
     values.push(value);
     const next = keys[i + 1];
     if (!ease || !next) return;
-    for (let step = 1; step < 12; step++) {
-      inputRange.push((at + ((next[0] - at) * step) / 12) / 100);
-      values.push(value + (next[1] - value) * bezier(ease, step / 12));
+    for (let step = 1; step < 24; step++) {
+      inputRange.push((at + ((next[0] - at) * step) / 24) / 100);
+      values.push(value + (next[1] - value) * bezier(ease, step / 24));
     }
   });
   return clock.interpolate({ inputRange, outputRange: values, extrapolate: 'clamp' });
@@ -70,42 +70,48 @@ const SHADE = {
 export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: number }) {
   const m = useMemo(() => {
     const t = (keys: Key[]) => track(clock, keys);
-    /** The whole logo: comes in small from below, and grows to its own size while it folds. */
-    const stage = (start: number, small: number, end: number): Key[] => [[0, start, [0.2, 0.9, 0.3, 1.2]], [16, small], [28, small, [0.5, 0, 0.3, 1]], [76, end], [100, end]];
+    // The corner goes from 8 to 24, the left edge from 20 to 50 and the bottom edge from 42 to 72: each
+    // one starts before the last has come to rest, so the paper never stands still.
     return {
+      // The whole logo grows and moves to its place in one go, while it folds.
       stage: {
-        opacity: t([[0, 0], [6, 1], [100, 1]]),
-        transform: [{ translateX: t(stage(3.3 * u, 4.4 * u, 0)) }, { translateY: t(stage(8.2 * u, -4.4 * u, 0)) }, { scale: t(stage(0.6, 0.8, 1)) }],
+        opacity: t([[0, 0, IN_OUT], [12, 1], [100, 1]]),
+        transformOrigin: [26.5 * u, 37.5 * u, 0],
+        transform: [
+          { translateX: t([[0, 5.5 * u, MOVE], [84, 0], [100, 0]]) },
+          { translateY: t([[0, -4 * u, MOVE], [84, 0], [100, 0]]) },
+          { scale: t([[0, 0.76, MOVE], [84, 1], [100, 1]]) },
+        ],
       },
-      // The paper follows each fold, and then draws back under the lime a moment after it.
-      paperX: t([[0, 1], [26, 1, LEAVE], [38, 34 / 45], [39.5, 34 / 45, LAND], [50, 24 / 45], [100, 24 / 45]]),
-      paperY: t([[0, 1], [50, 1, LEAVE], [62, 46 / 57], [63.5, 46 / 57, LAND], [75, 36 / 57], [100, 36 / 57]]),
-      corner: t([[0, 0], [16, 0, IN_OUT], [28, 1], [100, 1]]),
-      leftX: t([[0, 0], [38, 0, LAND], [50, 1], [100, 1]]),
-      leftY: t([[0, 1], [50, 1, LEAVE], [62, 46 / 57], [100, 46 / 57]]),
-      bottomY: t([[0, 0], [62, 0, LAND], [75, 1], [100, 1]]),
-      gap: t([[0, 0], [77, 0, GAP], [90, 1], [100, 1]]),
+      // The paper follows each fold, and then draws back under the lime just behind its edge.
+      paperX: t([[0, 1], [20, 1, LEAVE], [35, 34 / 45, LAND], [50, 24 / 45], [100, 24 / 45]]),
+      paperY: t([[0, 1], [42, 1, LEAVE], [57, 46 / 57, LAND], [72, 36 / 57], [100, 36 / 57]]),
+      corner: t([[0, 0], [8, 0, IN_OUT], [24, 1], [100, 1]]),
+      leftX: t([[0, 0], [35, 0, LAND], [50, 1], [100, 1]]),
+      leftY: t([[0, 1], [42, 1, LEAVE], [57, 46 / 57], [100, 46 / 57]]),
+      bottomY: t([[0, 0], [57, 0, LAND], [72, 1], [100, 1]]),
+      gap: t([[0, 0], [66, 0, IN_OUT], [84, 1], [100, 1]]),
       // An edge that lifts: its shade shrinks with it, towards the fold.
-      liftX: t([[0, 1], [26, 1, LEAVE], [38, 0], [100, 0]]),
-      liftY: t([[0, 1], [50, 1, LEAVE], [62, 0], [100, 0]]),
-      liftLeft: t([[0, 0], [26, 0], [37, 0.6], [100, 0.6]]),
-      liftBottom: t([[0, 0], [50, 0], [61, 0.6], [100, 0.6]]),
-      // The shadow that runs ahead of a landing edge, shorter as the edge comes down.
-      castLeft: t([[0, 0], [37, 0], [39.5, 0.55], [50, 0.38], [76, 0.38], [88, 0], [100, 0]]),
-      castLeftX: t([[0, 0], [38, 0, LAND], [50, 11 * u], [100, 11 * u]]),
-      castBottom: t([[0, 0], [61, 0], [63.5, 0.55], [75, 0.38], [77, 0.38], [88, 0], [100, 0]]),
-      castBottomY: t([[0, 0], [62, 0, LAND], [75, -11 * u], [100, -11 * u]]),
-      castSizeLeft: t([[0, 1], [38, 1, LAND], [50, 0.5], [100, 0.5]]),
-      castSizeBottom: t([[0, 1], [62, 1, LAND], [75, 0.5], [100, 0.5]]),
+      liftX: t([[0, 1], [20, 1, LEAVE], [35, 0], [100, 0]]),
+      liftY: t([[0, 1], [42, 1, LEAVE], [57, 0], [100, 0]]),
+      liftLeft: t([[0, 0], [20, 0, IN_OUT], [35, 0.6], [100, 0.6]]),
+      liftBottom: t([[0, 0], [42, 0, IN_OUT], [57, 0.6], [100, 0.6]]),
+      // The shadow that runs ahead of a landing edge: it grows from nothing, and gets shorter as the edge comes down.
+      castLeft: t([[0, 0], [30, 0, IN_OUT], [39, 0.5, IN_OUT], [52, 0.34], [66, 0.34, IN_OUT], [84, 0], [100, 0]]),
+      castLeftX: t([[0, 0], [35, 0, LAND], [50, 11 * u], [100, 11 * u]]),
+      castBottom: t([[0, 0], [52, 0, IN_OUT], [61, 0.5, IN_OUT], [73, 0.3, IN_OUT], [84, 0], [100, 0]]),
+      castBottomY: t([[0, 0], [57, 0, LAND], [72, -11 * u], [100, -11 * u]]),
+      castSizeLeft: t([[0, 1], [35, 1, LAND], [50, 0.5], [100, 0.5]]),
+      castSizeBottom: t([[0, 1], [57, 1, LAND], [72, 0.5], [100, 0.5]]),
       // The lime back: in its own shade while it comes over.
-      backLeft: t([[0, 0.6], [38, 0.6], [50, 0.14], [77, 0.14], [88, 0], [100, 0]]),
-      backBottom: t([[0, 0.6], [62, 0.6], [75, 0.14], [77, 0.14], [88, 0], [100, 0]]),
+      backLeft: t([[0, 0.6], [35, 0.6, IN_OUT], [52, 0.14], [66, 0.14, IN_OUT], [84, 0], [100, 0]]),
+      backBottom: t([[0, 0.6], [57, 0.6, IN_OUT], [73, 0.12, IN_OUT], [84, 0], [100, 0]]),
       // The paper bends away at the corner before it is gone.
-      bend: t([[0, 0], [16, 0], [22, 0.5], [28, 0.4], [44, 0], [100, 0]]),
-      bendX: t([[0, 0], [16, 0, IN_OUT], [28, -5.6 * u], [100, -5.6 * u]]),
-      bendY: t([[0, 0], [16, 0, IN_OUT], [28, 5.6 * u], [100, 5.6 * u]]),
-      light: t([[0, 0.11], [76, 0.11], [88, 0], [100, 0]]),
-      done: t([[0, 0], [90, 0], [96, 1], [100, 1]]),
+      bend: t([[0, 0], [8, 0, IN_OUT], [20, 0.45, IN_OUT], [42, 0], [100, 0]]),
+      bendX: t([[0, 0], [8, 0, IN_OUT], [24, -5.6 * u], [100, -5.6 * u]]),
+      bendY: t([[0, 0], [8, 0, IN_OUT], [24, 5.6 * u], [100, 5.6 * u]]),
+      light: t([[0, 0.11], [60, 0.11, IN_OUT], [84, 0], [100, 0]]),
+      done: t([[0, 0], [84, 0, IN_OUT], [95, 1], [100, 1]]),
     };
   }, [clock, u]);
 
