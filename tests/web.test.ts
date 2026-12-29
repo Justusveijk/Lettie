@@ -610,6 +610,12 @@ describe("answers survive a dropped connection", () => {
 });
 
 describe("separate questions (packs), 16 Dec", () => {
+  it("counts free and bought questions together for the counter in the top bar", async () => {
+    const { counterOf } = await import("@/lib/web/plan-view");
+    expect(counterOf({ paying: false, freeLeft: 1, creditsLeft: 3 })).toEqual({ unlimited: false, left: 4 });
+    expect(counterOf({ paying: true, freeLeft: 3, creditsLeft: 0 }).unlimited).toBe(true);
+  });
+
   it("adds bought questions to the free ones that are left", async () => {
     const { questionsLeft } = await import("@/lib/web/plan-view");
     expect(questionsLeft({ freeLeft: 2, creditsLeft: 3 }, true)).toEqual({ total: 5, label: "vragen, samen met uw gezin", made: "2 gratis en 3 gekocht." });

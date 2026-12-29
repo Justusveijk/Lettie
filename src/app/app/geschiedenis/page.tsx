@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getWebDeps } from "@/lib/web/deps";
 import { requireUser } from "@/lib/web/session";
 import { kindLabel, shortDate } from "../_components/format";
+import { IconChevron } from "../_components/icons";
 import { KindBadge } from "../_components/kind-badge";
 
 export const generateMetadata = titled("Eerder gevraagd", "Asked earlier");
@@ -34,7 +35,7 @@ export default async function History() {
                     {c.channel === "whatsapp" ? " · via WhatsApp" : ""}
                   </span>
                 </span>
-                <span className="chev">›</span>
+                <IconChevron className="chev" />
               </Link>
             </li>
           ))}

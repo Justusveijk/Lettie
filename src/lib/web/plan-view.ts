@@ -17,6 +17,17 @@ export const planView = cache(async (user: User): Promise<PlanView> => {
   return { ...ent, month };
 });
 
+/** The counter in the top bar of the app. */
+export interface Counter {
+  unlimited: boolean;
+  /** Free and bought questions together. */
+  left: number;
+}
+
+export function counterOf(plan: Pick<Entitlement, "paying" | "freeLeft" | "creditsLeft">): Counter {
+  return { unlimited: plan.paying, left: plan.freeLeft + plan.creditsLeft };
+}
+
 /** Everything that can still be asked: free and bought questions together, and what that number is made of. */
 export function questionsLeft(plan: Pick<Entitlement, "freeLeft" | "creditsLeft">, shared: boolean, lang: Lang = "nl"): { total: number; label: string; made: string } {
   const { freeLeft: free, creditsLeft: bought } = plan;

@@ -22,6 +22,7 @@ import { requireUser } from "@/lib/web/session";
 import { seatsAction } from "../actions";
 import { PackForm, PaidExtras, PaidList } from "../_components/upgrade";
 import { AppPlans, ManageAtStore } from "./app-plans";
+import { BackLink } from "../_components/back-link";
 import { PaymentCheck } from "./payment-check";
 
 export const generateMetadata = titled("Abonnement", "Plan");
@@ -72,6 +73,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   return addressed(
     formOf(user),
     <>
+      <BackLink href="/app/alles">{say("Alles", "All")}</BackLink>
       <h1>{say("Abonnement", "Plan")}</h1>
       {betaald && !active && <PaymentCheck kind="plan" />}
       {betaald && active && <p className="ok">{say("Bedankt, het is geregeld. Iedereen in uw gezin kan nu onbeperkt vragen stellen.", "Thank you, it’s all set. Everyone in your family can now ask as much as they like.")}</p>}

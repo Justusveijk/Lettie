@@ -10,6 +10,7 @@ import { deleteReminderAction, toggleReminderAction } from "../actions";
 import { whenText } from "../_components/format";
 import { FeatureUpsell } from "../_components/upgrade";
 import { ReminderSync } from "../_components/reminder-sync";
+import { BackLink } from "../_components/back-link";
 import { AddReminder } from "./add-reminder";
 
 export const generateMetadata = titled("Herinneringen", "Reminders");
@@ -25,6 +26,7 @@ export default async function Reminders() {
   return addressed(
     formOf(user),
     <>
+      <BackLink href="/app/alles">{say("Alles", "All")}</BackLink>
       <h1>{say("Herinneringen", "Reminders")}</h1>
       <ReminderSync user={user} />
       <p className="lapp-lede">

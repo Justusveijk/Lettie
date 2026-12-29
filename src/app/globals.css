@@ -41,6 +41,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Phones lay a gray box over whatever is tapped. Every button has its own pressed look instead. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -212,22 +214,49 @@ p {
   text-decoration: none;
   cursor: pointer;
 }
-.btn:hover {
-  background: var(--marker-hover);
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--marker-hover);
+  }
 }
 .btn.secondary {
   background: var(--soft);
   color: var(--ink);
 }
-.btn.secondary:hover {
-  background: var(--soft-hover);
+@media (hover: hover) {
+  .btn.secondary:hover {
+    background: var(--soft-hover);
+  }
 }
 .btn.dark {
   background: var(--ink);
   color: #fff;
 }
-.btn.dark:hover {
+@media (hover: hover) {
+  .btn.dark:hover {
+    background: var(--go-hover);
+  }
+}
+
+.btn {
+  transition: background-color 0.15s, transform 0.15s;
+}
+.btn:active {
+  background: var(--marker-hover);
+  transform: scale(0.98);
+}
+.btn.secondary:active {
+  background: var(--soft-hover);
+}
+.btn.dark:active {
   background: var(--go-hover);
+}
+a:active,
+summary:active {
+  opacity: 0.7;
+}
+.btn:active {
+  opacity: 1;
 }
 
 /* ---------- hero ---------- */

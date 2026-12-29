@@ -4,11 +4,12 @@ import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
-import { planView, questionsLeft } from "@/lib/web/plan-view";
+import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
 import { askTopic } from "./_components/features";
 import { whenText } from "./_components/format";
+import { IconChevron } from "./_components/icons";
 import { ReminderSync } from "./_components/reminder-sync";
 import { OutOfFreeCard } from "./_components/upgrade";
 
@@ -25,7 +26,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const { paying, freeLeft: left } = plan;
   const credits = plan.creditsLeft;
   const blocked = !paying && left === 0 && credits === 0;
-  const asks = questionsLeft(plan, !!user.familyId, user.lang);
   const next = reminders[0];
   const when = next && whenText(next.deadline, user);
 
@@ -61,18 +61,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
                       {when.label}
                     </span>
                   </span>
-                  <span className="chev">›</span>
+                  <IconChevron className="chev" />
                 </Link>
               </li>
             </ul>
           </>
-        )}
-
-        {!paying && !blocked && (
-          <p className="hint">
-            {say(`U heeft nog ${asks.total} ${asks.label}.`, `You still have ${asks.total} ${asks.label}.`)}
-            {asks.made && ` ${asks.made}`}
-          </p>
         )}
       </div>
     </>,

@@ -139,3 +139,13 @@ export const IconAll = (p: P) => (
     <rect x="14" y="14" width="6" height="6" rx="1.5" />
   </svg>
 );
+export const IconChevron = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />
+  </svg>
+);
+export const IconBack = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M14.5 5.5 8 12l6.5 6.5" />
+  </svg>
+);

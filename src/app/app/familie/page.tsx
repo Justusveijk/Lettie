@@ -14,6 +14,7 @@ import { shortDate, verdictFor, whenText } from "../_components/format";
 import { KindBadge } from "../_components/kind-badge";
 import { FeatureUpsell } from "../_components/upgrade";
 import { InviteForm, MemberLinkButton } from "./forms";
+import { BackLink } from "../_components/back-link";
 import { ShareLink } from "./share-link";
 
 export const generateMetadata = titled("Familie", "Family");
@@ -56,6 +57,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   return addressed(
     formOf(user),
     <>
+      <BackLink href="/app/alles">{say("Alles", "All")}</BackLink>
       <h1>{say("Familie", "Family")}</h1>
       <p className="lapp-lede">
         {say("Gebruik Lettie samen. Uw brieven en antwoorden blijven privé.", "Use Lettie together. Your letters and answers stay private.")}

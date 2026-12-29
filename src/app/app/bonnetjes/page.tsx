@@ -8,6 +8,7 @@ import { todayIn } from "@/lib/time";
 import { getWebDeps } from "@/lib/web/deps";
 import { planView } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
+import { BackLink } from "../_components/back-link";
 import { FeatureUpsell } from "../_components/upgrade";
 
 export const generateMetadata = titled("Bonnetjes en garanties", "Receipts and warranties");
@@ -23,9 +24,7 @@ export default async function Receipts() {
   return addressed(
     formOf(user),
     <>
-      <p className="hint" style={{ marginTop: 0 }}>
-        <Link href="/app/geschiedenis">{say("‹ Eerder gevraagd", "‹ Asked earlier")}</Link>
-      </p>
+      <BackLink href="/app/alles">{say("Alles", "All")}</BackLink>
       <h1>{say("Bonnetjes en garanties", "Receipts and warranties")}</h1>
       <p className="lapp-lede">
         {say("Stuur Lettie een foto van de bon. U krijgt een seintje voordat de garantie afloopt.", "Send Lettie a photo of the receipt. You’ll hear from Lettie before the warranty ends.")}
