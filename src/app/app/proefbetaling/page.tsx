@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { addressed } from "@/components/addressed";
 import { getDeps, mollieMode } from "@/lib/deps";
 import { formOf, sayIn } from "@/lib/lang";
 import { titled } from "@/lib/web/page-lang";
+import { BackLink } from "../_components/back-link";
 import { requireUser } from "@/lib/web/session";
 
 export const generateMetadata = titled("Verlenging uitproberen", "Try a renewal");
@@ -27,9 +27,7 @@ export default async function TestRenewal({ searchParams }: { searchParams: Prom
   return addressed(
     formOf(user),
     <>
-      <p className="hint" style={{ marginTop: 0 }}>
-        <Link href="/app/abonnement">{say("‹ Abonnement", "‹ Plan")}</Link>
-      </p>
+      <BackLink href="/app/abonnement">{say("Abonnement", "Plan")}</BackLink>
       <h1>{say("Verlenging uitproberen", "Try a renewal")}</h1>
       <p className="lapp-lede">{say("Dit doet de volgende betaling nu al. Er gaat geen echt geld om.", "This makes the next payment now. No real money moves.")}</p>
       {fout && WHY[fout] && (

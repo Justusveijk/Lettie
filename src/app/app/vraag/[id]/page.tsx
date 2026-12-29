@@ -16,6 +16,7 @@ import { CopyDraft } from "./copy-draft";
 import { FollowUp } from "./follow-up";
 import { ReportAnswer } from "./report-answer";
 import { spokenParts, spokenText } from "../../_components/spoken";
+import { BackLink } from "../../_components/back-link";
 import { ReadAloud } from "./read-aloud";
 
 export const generateMetadata = titled("Antwoord", "Answer");
@@ -42,9 +43,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
     formOf(user),
     <>
       <ReminderSync user={user} />
-      <p className="hint" style={{ marginTop: 0 }}>
-        <Link href="/app/geschiedenis">{say("‹ Eerder gevraagd", "‹ Asked earlier")}</Link>
-      </p>
+      <BackLink href="/app/geschiedenis">{say("Eerder gevraagd", "Asked earlier")}</BackLink>
       <h1 style={{ fontSize: "1.8rem" }} data-verbatim>{check.summary}</h1>
 
       {check.verdict && (

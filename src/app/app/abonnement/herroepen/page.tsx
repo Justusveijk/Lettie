@@ -6,6 +6,7 @@ import { getDeps, getPaymentProvider } from "@/lib/deps";
 import { creditsLeft } from "@/lib/limits";
 import { mayWithdraw } from "@/lib/web/payments";
 import { requireUser } from "@/lib/web/session";
+import { BackLink } from "../../_components/back-link";
 import { withdrawAction } from "../../actions";
 
 export const generateMetadata = titled("Overeenkomst herroepen", "Withdraw from the contract");
@@ -23,9 +24,7 @@ export default async function Withdraw({ searchParams }: { searchParams: Promise
   return addressed(
     formOf(user),
     <>
-      <p className="hint" style={{ marginTop: 0 }}>
-        <Link href="/app/abonnement">{say("‹ Abonnement", "‹ Plan")}</Link>
-      </p>
+      <BackLink href="/app/abonnement">{say("Abonnement", "Plan")}</BackLink>
       <h1>{say("Overeenkomst herroepen", "Withdraw from the contract")}</h1>
       {fout && (
         <p className="error" role="alert">

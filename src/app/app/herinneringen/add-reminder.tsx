@@ -19,10 +19,12 @@ export function AddReminder({ trial = false }: { trial?: boolean }) {
 
   if (!open) {
     return (
-      <button type="button" className="lbtn quiet wide" onClick={() => setOpen(true)}>
-        {say("Zelf een herinnering maken", "Make your own reminder")}
-        {trial ? say(" (1 keer gratis)", " (1 free try)") : ""}
-      </button>
+      <>
+        <button type="button" className="lbtn quiet wide" onClick={() => setOpen(true)}>
+          {say("Zelf een herinnering maken", "Make your own reminder")}
+        </button>
+        {trial && <p className="hint center">{say("Eén keer gratis", "One free try")}</p>}
+      </>
     );
   }
 

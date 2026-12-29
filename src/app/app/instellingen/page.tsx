@@ -13,6 +13,7 @@ import { isPayer } from "@/lib/seats";
 import { memberLabel } from "@/lib/web/family";
 import { requireUser } from "@/lib/web/session";
 import { site } from "@/lib/site";
+import { BackLink } from "../_components/back-link";
 import { deleteAccountAction, logoutAction, settingsAction, signOutElsewhereAction } from "../actions";
 
 export const generateMetadata = titled("Instellingen", "Settings");
@@ -31,6 +32,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return addressed(
     formOf(user),
     <>
+      <BackLink href="/app/alles">{say("Alles", "All")}</BackLink>
       <h1>{say("Instellingen", "Settings")}</h1>
       {opgeslagen && <p className="ok">{say("Opgeslagen.", "Saved.")}</p>}
 

@@ -32,133 +32,76 @@
 }
 
 /*
-  The sheet with every edge folded, and on top of it the sheet as it was before each fold. Each one
-  leaves the moment its edge starts to fold, so no seams show beforehand. Only opacity and transform
-  move in this file: Safari on the iPhone does not follow sizes and clip-paths that change halfway.
+  No creases: a fold is one flat shape getting smaller and the next one growing over it, never two
+  pieces side by side. Pieces that touch show a hairline where they meet, and pieces that tilt get
+  ragged edges on an iPhone. So nothing turns, and what comes next always overlaps what it covers.
+  Only opacity and transform move: Safari on the iPhone does not follow sizes and clip-paths that
+  change halfway. The phone app draws the same movement in mobile/src/Folding.tsx.
 */
-.lfold-sheet {
-  left: calc(var(--u) * 15);
+.lfold-paper {
+  left: calc(var(--u) * 4);
   top: calc(var(--u) * 9);
-  width: calc(var(--u) * 34);
-  height: calc(var(--u) * 46);
+  width: calc(var(--u) * 45);
+  height: calc(var(--u) * 57);
   background: #fff;
-  clip-path: polygon(0 0, calc(100% - var(--u) * 12) 0, 100% calc(var(--u) * 12), 100% 100%, 0 100%);
+  transform-origin: 100% 0;
+  animation-name: lfold-paper;
 }
 
-/* before the bottom folds */
-.lfold-sheet-3 {
-  height: calc(var(--u) * 57);
-  animation-name: lfold-sheet-3;
-}
-
-/* before the left side folds */
-.lfold-sheet-2 {
-  left: calc(var(--u) * 4);
-  width: calc(var(--u) * 45);
-  height: calc(var(--u) * 57);
-  animation-name: lfold-sheet-2;
-}
-
-/* before the corner folds: the whole sheet */
-.lfold-sheet-1 {
-  left: calc(var(--u) * 4);
-  width: calc(var(--u) * 45);
-  height: calc(var(--u) * 57);
-  clip-path: none;
-  animation-name: lfold-sheet-1;
-}
-
+/* The cut corner, reaching well past the paper's edges; it grows out of the paper's own corner. */
 .lfold-corner {
-  left: calc(var(--u) * 37);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 12);
-  height: calc(var(--u) * 12);
-  background: #fff;
+  left: calc(var(--u) * 33);
+  top: calc(var(--u) * 5);
+  width: calc(var(--u) * 20);
+  height: calc(var(--u) * 20);
+  background: #16214f;
   clip-path: polygon(0 0, 100% 0, 100% 100%);
+  transform-origin: calc(var(--u) * 16) calc(var(--u) * 4);
   animation-name: lfold-corner;
 }
 
-.lfold-left-out {
-  left: calc(var(--u) * 4);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 11.1);
-  height: calc(var(--u) * 57);
-  background: #fff;
-  transform-origin: 100% 50%;
-  animation-name: lfold-left-out;
-}
-
-.lfold-left-in {
-  left: calc(var(--u) * 15);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 11);
-  height: calc(var(--u) * 57);
-  background: #e4ff3a;
-  transform-origin: 0 50%;
-  animation-name: lfold-left-in;
-}
-
-/* The left fold without its bottom end, which from then on moves with the bottom edge. */
-.lfold-left-done {
-  left: calc(var(--u) * 15);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 11);
-  height: calc(var(--u) * 46);
-  background: #e4ff3a;
-  animation-name: lfold-from-half;
-}
-
-.lfold-bottom-out {
-  left: calc(var(--u) * 15);
-  top: calc(var(--u) * 54.9);
-  width: calc(var(--u) * 34);
-  height: calc(var(--u) * 11.1);
-  background: #fff;
-  transform-origin: 50% 0;
-  animation-name: lfold-bottom-out;
-}
-
-/* The bottom end of the left fold, which goes along when the bottom edge folds up. */
-.lfold-bottom-out i {
-  left: 0;
-  top: 0;
-  width: calc(var(--u) * 11);
-  height: 100%;
-  background: #e4ff3a;
-  animation-name: lfold-from-half;
-}
-
-.lfold-bottom-in {
-  left: calc(var(--u) * 15);
-  top: calc(var(--u) * 44);
-  width: calc(var(--u) * 34);
-  height: calc(var(--u) * 11);
-  background: #e4ff3a;
-  transform-origin: 50% 100%;
-  animation-name: lfold-bottom-in;
-}
-
+/* The gap lies under the lime, so no white shows between them. */
 .lfold-gap-left,
 .lfold-gap-bottom {
   background: #16214f;
 }
 
 .lfold-gap-left {
-  left: calc(var(--u) * 26);
+  left: calc(var(--u) * 25);
   top: calc(var(--u) * 8);
-  width: calc(var(--u) * 3);
-  height: calc(var(--u) * 36);
-  transform-origin: 0 50%;
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 37);
+  transform-origin: 0 0;
   animation-name: lfold-gap-left;
 }
 
 .lfold-gap-bottom {
-  left: calc(var(--u) * 26);
+  left: calc(var(--u) * 25);
   top: calc(var(--u) * 41);
-  width: calc(var(--u) * 24);
-  height: calc(var(--u) * 3);
-  transform-origin: 50% 100%;
+  width: calc(var(--u) * 25);
+  height: calc(var(--u) * 4);
+  transform-origin: 0 100%;
   animation-name: lfold-gap-bottom;
+}
+
+.lfold-left {
+  left: calc(var(--u) * 15);
+  top: calc(var(--u) * 9);
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 57);
+  background: #e4ff3a;
+  transform-origin: 0 0;
+  animation-name: lfold-left;
+}
+
+.lfold-bottom {
+  left: calc(var(--u) * 20);
+  top: calc(var(--u) * 44);
+  width: calc(var(--u) * 29);
+  height: calc(var(--u) * 11);
+  background: #e4ff3a;
+  transform-origin: 0 100%;
+  animation-name: lfold-bottom;
 }
 
 /* The real logo takes over at the end, so the last frame is exactly the logo. */
@@ -173,56 +116,32 @@
   76%, 100% { opacity: 1; transform: none; }
 }
 
-@keyframes lfold-sheet-1 {
-  0%, 16% { opacity: 1; }
-  16.1%, 100% { opacity: 0; }
+/* Follows each fold, and then draws back under the lime a moment after it. */
+@keyframes lfold-paper {
+  0% { transform: scale(1, 1); animation-timing-function: linear; }
+  26% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
+  38% { transform: scale(0.7556, 1); }
+  39.5% { transform: scale(0.7556, 1); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
+  50% { transform: scale(0.5333, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
+  62% { transform: scale(0.5333, 0.807); }
+  63.5% { transform: scale(0.5333, 0.807); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
+  75%, 100% { transform: scale(0.5333, 0.6316); }
 }
 
-@keyframes lfold-sheet-2 {
-  0%, 26% { opacity: 1; }
-  26.1%, 100% { opacity: 0; }
-}
-
-@keyframes lfold-sheet-3 {
-  0%, 50% { opacity: 1; }
-  50.1%, 100% { opacity: 0; }
-}
-
-/* A part that stands on its edge is also made invisible: Safari still draws a thin line there. */
 @keyframes lfold-corner {
-  0%, 16% { opacity: 1; transform: perspective(calc(var(--u) * 90)) rotate3d(1, 1, 0, 0deg); filter: brightness(1); animation-timing-function: ease-in-out; }
-  28% { opacity: 1; transform: perspective(calc(var(--u) * 90)) rotate3d(1, 1, 0, 90deg); filter: brightness(0.8); }
-  28.1%, 100% { opacity: 0; transform: perspective(calc(var(--u) * 90)) rotate3d(1, 1, 0, 90deg); filter: brightness(0.8); }
+  0%, 16% { transform: scale(0); animation-timing-function: ease-in-out; }
+  28%, 100% { transform: scale(1); }
 }
 
-@keyframes lfold-left-out {
-  0%, 26% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateY(0deg); filter: brightness(1); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  38% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateY(90deg); filter: brightness(0.82); }
-  38.1%, 100% { opacity: 0; transform: perspective(calc(var(--u) * 60)) rotateY(90deg); filter: brightness(0.82); }
+@keyframes lfold-left {
+  0%, 38% { transform: scale(0, 1); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
+  50% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
+  62%, 100% { transform: scale(1, 0.807); }
 }
 
-@keyframes lfold-left-in {
-  0%, 38% { opacity: 0; transform: perspective(calc(var(--u) * 60)) rotateY(-90deg); filter: brightness(0.8); }
-  38.1% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateY(-90deg); filter: brightness(0.8); animation-timing-function: cubic-bezier(0.1, 0.4, 0.4, 1); }
-  50% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateY(0deg); filter: brightness(1); }
-  50.1%, 100% { opacity: 0; transform: perspective(calc(var(--u) * 60)) rotateY(0deg); filter: brightness(1); }
-}
-
-@keyframes lfold-from-half {
-  0%, 50% { opacity: 0; }
-  50.1%, 100% { opacity: 1; }
-}
-
-@keyframes lfold-bottom-out {
-  0%, 50.1% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateX(0deg); filter: brightness(1); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  62% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateX(90deg); filter: brightness(0.82); }
-  62.1%, 100% { opacity: 0; transform: perspective(calc(var(--u) * 60)) rotateX(90deg); filter: brightness(0.82); }
-}
-
-@keyframes lfold-bottom-in {
-  0%, 62% { opacity: 0; transform: perspective(calc(var(--u) * 60)) rotateX(-90deg); filter: brightness(0.8); }
-  62.1% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateX(-90deg); filter: brightness(0.8); animation-timing-function: cubic-bezier(0.1, 0.4, 0.4, 1); }
-  75%, 100% { opacity: 1; transform: perspective(calc(var(--u) * 60)) rotateX(0deg); filter: brightness(1); }
+@keyframes lfold-bottom {
+  0%, 62% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
+  75%, 100% { transform: scaleY(1); }
 }
 
 @keyframes lfold-gap-left {

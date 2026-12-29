@@ -25,7 +25,7 @@
     },
     "ios": {
       "bundleIdentifier": "app.numinalabs.lettie",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "supportsTablet": true,
       "associatedDomains": [
         "applinks:lettie.numinalabs.app"
