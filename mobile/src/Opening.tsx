@@ -5,8 +5,10 @@ import { WebView } from 'react-native-webview';
 import { NAVY } from './config';
 import { OPENING_PAGE, OPENING_TIME } from './opening-page';
 
-/** Should the opening never report that it is there, it starts to leave after this time by itself. */
-const TOO_LONG = 3000;
+/** On a slow start the launch screen makes way after this time. Nothing shows: both are the same navy. */
+const SLOW = 3000;
+/** Should the opening never report that it is there, the app goes on without it. */
+const GIVE_UP = 10000;
 
 /**
  * Covers the app while it opens. The phone's own launch screen is plain navy without a logo; this one
@@ -21,6 +23,7 @@ export function Opening({ ready, onLeave }: { ready: boolean; onLeave: () => voi
   const [opacity] = useState(() => new Animated.Value(1));
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  /** The opening has loaded, however late that is: only now can the logo start to build. */
   const begin = useCallback(async () => {
     if (started.current) return;
     started.current = true;
@@ -31,12 +34,16 @@ export function Opening({ ready, onLeave }: { ready: boolean; onLeave: () => voi
   }, []);
 
   useEffect(() => {
-    const late = setTimeout(begin, TOO_LONG);
+    const slow = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), SLOW);
+    const giveUp = setTimeout(() => {
+      if (!started.current) setBuilt(true);
+    }, GIVE_UP);
     return () => {
-      clearTimeout(late);
+      clearTimeout(slow);
+      clearTimeout(giveUp);
       clearTimeout(timer.current);
     };
-  }, [begin]);
+  }, []);
 
   useEffect(() => {
     if (!built || !ready) return;
