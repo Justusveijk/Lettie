@@ -3,10 +3,17 @@
   edges fold over and show their lime back, which forms the L. Ends on the exact logo.
 
   Everything runs on one clock of --fold-time, so a video can show any moment by setting --fold-at
-  (seconds) and pausing. --u is one unit of the logo's 64-unit grid.
+  (seconds) and pausing. --u is one unit of the logo's 64-unit grid. The pieces are in logo-fold.tsx;
+  the phone app draws the same movement in mobile/src/Folding.tsx.
+
+  It reads as paper through its creases: thin lines where it will fold, and flat sides that change
+  tone and spread a little as they stand up. No gap: every flap runs on under the paper next to it.
+  Nothing turns in 3D, because tilted pieces get ragged edges and hairlines between them on an
+  iPhone. Only opacity, transform and scale move: Safari does not follow sizes and clip-paths that
+  change halfway. Size goes through `scale` and slant through `transform`, as each has its own pace.
 */
 .lfold {
-  --fold-time: 1.7s;
+  --fold-time: 2.2s;
   position: relative;
   display: inline-block;
   flex: none;
@@ -25,83 +32,31 @@
   animation-fill-mode: both;
 }
 
-.lfold-stage {
+.lfold-stage,
+.lfold-group {
   inset: 0;
+}
+
+.lfold-stage {
   transform-origin: calc(var(--u) * 26.5) calc(var(--u) * 37.5);
-  animation-name: lfold-stage;
+  animation-name: lfold-appear, lfold-stage;
 }
 
-/*
-  No creases: a fold is one flat shape getting smaller and the next one growing over it, never two
-  pieces side by side. Pieces that touch show a hairline where they meet, and pieces that tilt get
-  ragged edges on an iPhone. So nothing turns, and what comes next always overlaps what it covers.
-  Only opacity and transform move: Safari on the iPhone does not follow sizes and clip-paths that
-  change halfway. The phone app draws the same movement in mobile/src/Folding.tsx.
-*/
 .lfold-paper {
-  left: calc(var(--u) * 4);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 45);
-  height: calc(var(--u) * 57);
   background: #fff;
-  transform-origin: 100% 0;
-  animation-name: lfold-paper;
 }
 
-/* The cut corner, reaching well past the paper's edges; it grows out of the paper's own corner. */
+.lfold-lime {
+  background: #e4ff3a;
+}
+
+.lfold-navy {
+  background: #16214f;
+}
+
 .lfold-corner {
-  left: calc(var(--u) * 33);
-  top: calc(var(--u) * 5);
-  width: calc(var(--u) * 20);
-  height: calc(var(--u) * 20);
   background: #16214f;
   clip-path: polygon(0 0, 100% 0, 100% 100%);
-  transform-origin: calc(var(--u) * 16) calc(var(--u) * 4);
-  animation-name: lfold-corner;
-}
-
-/* The gap lies under the lime, so no white shows between them. */
-.lfold-gap-left,
-.lfold-gap-bottom {
-  background: #16214f;
-}
-
-.lfold-gap-left {
-  left: calc(var(--u) * 25);
-  top: calc(var(--u) * 8);
-  width: calc(var(--u) * 4);
-  height: calc(var(--u) * 37);
-  transform-origin: 0 0;
-  animation-name: lfold-gap-left;
-}
-
-.lfold-gap-bottom {
-  left: calc(var(--u) * 25);
-  top: calc(var(--u) * 41);
-  width: calc(var(--u) * 25);
-  height: calc(var(--u) * 4);
-  transform-origin: 0 100%;
-  animation-name: lfold-gap-bottom;
-}
-
-.lfold-left {
-  left: calc(var(--u) * 15);
-  top: calc(var(--u) * 9);
-  width: calc(var(--u) * 11);
-  height: calc(var(--u) * 57);
-  background: #e4ff3a;
-  transform-origin: 0 0;
-  animation-name: lfold-left;
-}
-
-.lfold-bottom {
-  left: calc(var(--u) * 20);
-  top: calc(var(--u) * 44);
-  width: calc(var(--u) * 29);
-  height: calc(var(--u) * 11);
-  background: #e4ff3a;
-  transform-origin: 0 100%;
-  animation-name: lfold-bottom;
 }
 
 /* The real logo takes over at the end, so the last frame is exactly the logo. */
@@ -110,52 +65,146 @@
   animation-name: lfold-final;
 }
 
-@keyframes lfold-stage {
-  0% { opacity: 0; transform: translate(calc(var(--u) * 5.5), calc(var(--u) * 6)) scale(0.6); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-  16%, 28% { opacity: 1; transform: translate(calc(var(--u) * 5.5), calc(var(--u) * -5.5)) scale(0.8); animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
-  76%, 100% { opacity: 1; transform: none; }
+/*
+  The corner goes from 6% to 22%, the left edge from 16% to 45% and the bottom edge from 45% to 74%.
+  An edge stands straight up halfway: its paper side is gone (up) and its lime back begins (over).
+*/
+@keyframes lfold-left-up {
+  0%, 16% { scale: 1 1; animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  30.5%, 100% { scale: 0 1; }
 }
 
-/* Follows each fold, and then draws back under the lime a moment after it. */
-@keyframes lfold-paper {
-  0% { transform: scale(1, 1); animation-timing-function: linear; }
-  26% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
-  38% { transform: scale(0.7556, 1); }
-  39.5% { transform: scale(0.7556, 1); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
-  50% { transform: scale(0.5333, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
-  62% { transform: scale(0.5333, 0.807); }
-  63.5% { transform: scale(0.5333, 0.807); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
-  75%, 100% { transform: scale(0.5333, 0.6316); }
+@keyframes lfold-left-over {
+  0%, 30.5% { scale: 0 1; animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  45%, 100% { scale: 1 1; }
+}
+
+@keyframes lfold-left-spread {
+  0%, 16% { transform: skewY(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  30.5% { transform: skewY(13.5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  45%, 100% { transform: skewY(0deg); }
+}
+
+@keyframes lfold-left-back {
+  0%, 16% { transform: skewY(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  30.5% { transform: skewY(-13.5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  45%, 100% { transform: skewY(0deg); }
+}
+
+@keyframes lfold-left-shade {
+  0%, 16% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  30.5% { opacity: 0.32; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-left-crease {
+  0%, 27.5% { opacity: 0.3; }
+  30.5%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-bottom-up {
+  0%, 45% { scale: 1 1; animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  59.5%, 100% { scale: 1 0; }
+}
+
+@keyframes lfold-bottom-over {
+  0%, 59.5% { scale: 1 0; animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  74%, 100% { scale: 1 1; }
+}
+
+@keyframes lfold-bottom-spread {
+  0%, 45% { transform: skewX(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  59.5% { transform: skewX(13.5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  74%, 100% { transform: skewX(0deg); }
+}
+
+@keyframes lfold-bottom-back {
+  0%, 45% { transform: skewX(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  59.5% { transform: skewX(-13.5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+  74%, 100% { transform: skewX(0deg); }
+}
+
+@keyframes lfold-bottom-shade {
+  0%, 45% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  59.5% { opacity: 0.32; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  74%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-bottom-crease {
+  0%, 56.5% { opacity: 0.3; }
+  59.5%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-appear {
+  0% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  10%, 100% { opacity: 1; }
+}
+
+@keyframes lfold-stage {
+  0% { transform: translate(calc(var(--u) * 5.5), calc(var(--u) * -4)) scale(0.76); animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
+  84%, 100% { transform: none; }
+}
+
+@keyframes lfold-left-flap {
+  0%, 30.5% { opacity: 1; }
+  30.51%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-strip {
+  0%, 45% { opacity: 1; }
+  45.01%, 100% { opacity: 0; }
+}
+
+@keyframes lfold-strip-flap {
+  0%, 44.99% { opacity: 0; }
+  45%, 59.5% { opacity: 1; }
+  59.51%, 100% { opacity: 0; }
+}
+
+/* The paper draws back under the lime, just behind its edge. */
+@keyframes lfold-paper-x {
+  0%, 30.5% { transform: scaleX(1); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  45%, 100% { transform: scaleX(0.7059); }
+}
+
+@keyframes lfold-paper-y {
+  0%, 59.5% { scale: 1 1; animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+  74%, 100% { scale: 1 0.7826; }
+}
+
+@keyframes lfold-lime-crease {
+  0%, 40% { opacity: 0; }
+  45%, 56.5% { opacity: 0.3; }
+  59.5%, 100% { opacity: 0; }
 }
 
 @keyframes lfold-corner {
-  0%, 16% { transform: scale(0); animation-timing-function: ease-in-out; }
-  28%, 100% { transform: scale(1); }
+  0%, 6% { transform: scale(0); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  22%, 100% { transform: scale(1); }
 }
 
-@keyframes lfold-left {
-  0%, 38% { transform: scale(0, 1); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
-  50% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.95, 0.55); }
-  62%, 100% { transform: scale(1, 0.807); }
+@keyframes lfold-corner-shade {
+  0%, 6% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  22%, 100% { opacity: 0.32; }
 }
 
-@keyframes lfold-bottom {
-  0%, 62% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.05, 0.5, 0.3, 1); }
-  75%, 100% { transform: scaleY(1); }
+@keyframes lfold-corner-crease {
+  0%, 18% { opacity: 0.3; }
+  22%, 100% { opacity: 0; }
 }
 
-@keyframes lfold-gap-left {
-  0%, 77% { transform: scaleX(0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
-  90%, 100% { transform: scaleX(1); }
+@keyframes lfold-gap-x {
+  0%, 68% { transform: scaleX(0); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  86%, 100% { transform: scaleX(1); }
 }
 
-@keyframes lfold-gap-bottom {
-  0%, 77% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
-  90%, 100% { transform: scaleY(1); }
+@keyframes lfold-gap-y {
+  0%, 68% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  86%, 100% { transform: scaleY(1); }
 }
 
 @keyframes lfold-final {
-  0%, 90% { opacity: 0; }
+  0%, 86% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
   96%, 100% { opacity: 1; }
 }
 
@@ -176,7 +225,7 @@
     place-items: center;
     background: #f8f7f2;
     pointer-events: none;
-    animation: lsplash 0.3s ease-in 1.75s both;
+    animation: lsplash 0.3s ease-in 2.25s both;
   }
 }
 
@@ -200,7 +249,7 @@
 }
 
 .lsplash-go .lsplash-phone {
-  animation: lsplash-go 0.3s ease-in 1.95s both;
+  animation: lsplash-go 0.3s ease-in 2.45s both;
 }
 
 /* A moment later than the page, while the phone's own opening screen fades out. */
