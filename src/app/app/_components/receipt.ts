@@ -9,3 +9,10 @@ export async function registerReceipt(receipt: string): Promise<{ ok: boolean; r
   if (json.ok || json.reason === "ended") await native("finish", { receipt });
   return json;
 }
+
+/** Purchases that were paid but never reached Lettie, now registered. */
+export async function settlePending(): Promise<{ ok: boolean; reason?: string }[]> {
+  const results = [];
+  for (const receipt of await native("pending")) results.push(await registerReceipt(receipt));
+  return results;
+}

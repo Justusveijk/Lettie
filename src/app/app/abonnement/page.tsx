@@ -14,7 +14,7 @@ import { todayIn } from "@/lib/time";
 import { getPaymentProvider } from "@/lib/deps";
 import { getWebDeps } from "@/lib/web/deps";
 import { mayWithdraw } from "@/lib/web/payments";
-import { helpedText, planView } from "@/lib/web/plan-view";
+import { helpedText, planView, questionsLeft } from "@/lib/web/plan-view";
 import { APP_STORES, appStoreOf, storeTexts } from "@/lib/app-stores";
 import { productIds } from "@/lib/store-products";
 import { inPhoneApp } from "@/lib/web/native";
@@ -64,7 +64,7 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
   const cancelToken = cancelTokenFor(user.id);
   const plan = await planView(user);
   const helped = helpedText(plan.month, user.lang);
-  const left = plan.freeLeft;
+  const asks = questionsLeft(plan, !!user.familyId, user.lang);
   // Asks the payment service, so only for the payer. When it doesn't answer, the button stays: the page behind it checks again.
   const withdrawable =
     !!family && isPayer(family, user) && plan.paying && (await mayWithdraw(deps, getPaymentProvider(family.currency), family, user).catch(() => true));
@@ -152,22 +152,11 @@ export default async function Subscription({ searchParams }: { searchParams: Pro
           )}
           {!plan.paying && (
           <div className="lcard">
-            <p className="stat">{left}</p>
-            <p>
-              {say(
-                `gratis ${left === 1 ? "vraag" : "vragen"} over${user.familyId ? ", samen met uw gezin" : ""}`,
-                `free ${left === 1 ? "question" : "questions"} left${user.familyId ? ", shared with your family" : ""}`,
-              )}
-            </p>
-            {plan.creditsLeft > 0 && (
+            <p className="stat">{asks.total}</p>
+            <p>{asks.label}</p>
+            {asks.made && (
               <p>
-                <strong>
-                  {say(
-                    `En nog ${plan.creditsLeft} losse ${plan.creditsLeft === 1 ? "vraag" : "vragen"}`,
-                    `And ${plan.creditsLeft} single ${plan.creditsLeft === 1 ? "question" : "questions"}`,
-                  )}
-                </strong>{" "}
-                {say("die u heeft gekocht.", "that you bought.")}
+                <strong>{asks.made}</strong>
               </p>
             )}
             {helped && <p>{user.lang === "en" ? `This month Lettie ${helped} for you.` : `Deze maand heeft Lettie voor u ${helped}.`}</p>}

@@ -4,7 +4,7 @@ import { addressed } from "@/components/addressed";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWebDeps } from "@/lib/web/deps";
-import { planView } from "@/lib/web/plan-view";
+import { planView, questionsLeft } from "@/lib/web/plan-view";
 import { requireUser } from "@/lib/web/session";
 import { Composer } from "./_components/composer";
 import { askTopic } from "./_components/features";
@@ -25,6 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const { paying, freeLeft: left } = plan;
   const credits = plan.creditsLeft;
   const blocked = !paying && left === 0 && credits === 0;
+  const asks = questionsLeft(plan, !!user.familyId, user.lang);
   const next = reminders[0];
   const when = next && whenText(next.deadline, user);
 
@@ -69,15 +70,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
 
         {!paying && !blocked && (
           <p className="hint">
-            {left > 0
-              ? say(
-                  `U heeft nog ${left} gratis ${left === 1 ? "vraag" : "vragen"}${user.familyId ? ", samen met uw gezin" : ""}.`,
-                  `You have ${left} free ${left === 1 ? "question" : "questions"} left${user.familyId ? ", shared with your family" : ""}.`,
-                )
-              : say(
-                  `U heeft nog ${credits} losse ${credits === 1 ? "vraag" : "vragen"}.`,
-                  `You have ${credits} single ${credits === 1 ? "question" : "questions"} left.`,
-                )}
+            {say(`U heeft nog ${asks.total} ${asks.label}.`, `You still have ${asks.total} ${asks.label}.`)}
+            {asks.made && ` ${asks.made}`}
           </p>
         )}
       </div>

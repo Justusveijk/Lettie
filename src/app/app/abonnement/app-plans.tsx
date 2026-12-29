@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { storeAccountAction } from "../actions";
-import { registerReceipt } from "../_components/receipt";
+import { registerReceipt, settlePending } from "../_components/receipt";
 import { APP_STORES, type AppStore } from "@/lib/app-stores";
 import type { ProductIds } from "@/lib/store-products";
 import { native, type NativeProduct } from "../_components/native-bridge";
@@ -68,8 +68,9 @@ export function AppPlans({ store, ids, packQuestions, offerPlan, offerPack, chil
       const account = await storeAccountAction(kind === "subs");
       if (!account) return router.refresh(); // somebody in the family was first
       const receipt = await native("buy", { id, kind, account });
-      if (!receipt) return;
-      const res = await registerReceipt(receipt);
+      // No receipt: they closed the sheet, or the store has it but the phone didn't hand it over. Look once more.
+      const res = receipt ? await registerReceipt(receipt) : (await settlePending()).find((r) => r.ok);
+      if (!res) return setError(say("De aankoop is niet afgerond. Heeft u wel betaald? Kies dan 'Aankopen herstellen'. U betaalt niet nog eens.", "The purchase wasn’t completed. Did you pay after all? Then choose 'Restore purchases'. You won’t pay again."));
       if (!res.ok) return setError(say(...(PROBLEM[res.reason ?? ""] ?? ["De betaling is nog niet verwerkt. Kies straks 'Aankopen herstellen'. U betaalt niet nog eens.", "The payment isn’t processed yet. Choose 'Restore purchases' in a moment. You won’t pay again."])));
       setDone(kind === "subs" ? say("Bedankt, het is geregeld. Uw hele gezin kan nu onbeperkt vragen stellen.", "Thank you, it’s all set. Your whole family can now ask as much as they like.") : say(`Bedankt! U heeft ${packQuestions} losse vragen erbij.`, `Thank you! You have ${packQuestions} more single questions.`));
       router.refresh();
@@ -78,7 +79,8 @@ export function AppPlans({ store, ids, packQuestions, offerPlan, offerPack, chil
   const restore = () =>
     run(async () => {
       await storeAccountAction(false);
-      const results = [];
+      // A pack that is paid but not registered yet is only in the first list, a running plan only in the second.
+      const results = await settlePending();
       for (const receipt of await native("restore")) results.push(await registerReceipt(receipt));
       if (results.some((r) => r.ok)) {
         setDone(say("Gelukt, uw aankoop is hersteld.", "Done, your purchase is restored."));
