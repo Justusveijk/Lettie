@@ -7,7 +7,11 @@ import { LIME, NAVY } from './config';
  * with the phone's own views so it can start at once. It must stand on navy: the cut corner and the
  * gap are navy shapes on top of the paper. All measures are in units of the logo's 64-unit grid.
  *
- * No creases: a fold is one flat shape getting smaller and the next one growing over it, never two
+ * It reads as paper through soft shade, not through tilting: an edge darkens as it lifts, its lime back
+ * gets lighter as it lands, and a shadow runs ahead of it. The shade is see-through navy, so where it
+ * reaches past the paper nobody sees it.
+ *
+ * No splits: a fold is one flat shape getting smaller and the next one growing over it, never two
  * pieces side by side. Pieces that touch show a hairline where they meet, and pieces that tilt get
  * ragged edges on an iPhone. So nothing here turns, and what comes next always overlaps what it covers.
  */
@@ -55,6 +59,14 @@ function track(clock: Animated.Value, keys: Key[]) {
 
 type Track = ReturnType<typeof track>;
 
+/** Navy running out: `fold` stays a little dark, `cast` ends in nothing. x: dark on the left, y: dark at the bottom. */
+const SHADE = {
+  foldX: require('../assets/fold-x.png'),
+  foldY: require('../assets/fold-y.png'),
+  castX: require('../assets/cast-x.png'),
+  castY: require('../assets/cast-y.png'),
+};
+
 export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: number }) {
   const m = useMemo(() => {
     const t = (keys: Key[]) => track(clock, keys);
@@ -73,6 +85,26 @@ export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: numbe
       leftY: t([[0, 1], [50, 1, LEAVE], [62, 46 / 57], [100, 46 / 57]]),
       bottomY: t([[0, 0], [62, 0, LAND], [75, 1], [100, 1]]),
       gap: t([[0, 0], [77, 0, GAP], [90, 1], [100, 1]]),
+      // An edge that lifts: its shade shrinks with it, towards the fold.
+      liftX: t([[0, 1], [26, 1, LEAVE], [38, 0], [100, 0]]),
+      liftY: t([[0, 1], [50, 1, LEAVE], [62, 0], [100, 0]]),
+      liftLeft: t([[0, 0], [26, 0], [37, 0.6], [100, 0.6]]),
+      liftBottom: t([[0, 0], [50, 0], [61, 0.6], [100, 0.6]]),
+      // The shadow that runs ahead of a landing edge, shorter as the edge comes down.
+      castLeft: t([[0, 0], [37, 0], [39.5, 0.55], [50, 0.38], [76, 0.38], [88, 0], [100, 0]]),
+      castLeftX: t([[0, 0], [38, 0, LAND], [50, 11 * u], [100, 11 * u]]),
+      castBottom: t([[0, 0], [61, 0], [63.5, 0.55], [75, 0.38], [77, 0.38], [88, 0], [100, 0]]),
+      castBottomY: t([[0, 0], [62, 0, LAND], [75, -11 * u], [100, -11 * u]]),
+      castSizeLeft: t([[0, 1], [38, 1, LAND], [50, 0.5], [100, 0.5]]),
+      castSizeBottom: t([[0, 1], [62, 1, LAND], [75, 0.5], [100, 0.5]]),
+      // The lime back: in its own shade while it comes over.
+      backLeft: t([[0, 0.6], [38, 0.6], [50, 0.14], [77, 0.14], [88, 0], [100, 0]]),
+      backBottom: t([[0, 0.6], [62, 0.6], [75, 0.14], [77, 0.14], [88, 0], [100, 0]]),
+      // The paper bends away at the corner before it is gone.
+      bend: t([[0, 0], [16, 0], [22, 0.5], [28, 0.4], [44, 0], [100, 0]]),
+      bendX: t([[0, 0], [16, 0, IN_OUT], [28, -5.6 * u], [100, -5.6 * u]]),
+      bendY: t([[0, 0], [16, 0, IN_OUT], [28, 5.6 * u], [100, 5.6 * u]]),
+      light: t([[0, 0.11], [76, 0.11], [88, 0], [100, 0]]),
       done: t([[0, 0], [90, 0], [96, 1], [100, 1]]),
     };
   }, [clock, u]);
@@ -93,10 +125,32 @@ export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: numbe
     />
   );
 
+  /** A soft shade over (or ahead of) a piece; `x` and `y` say from which point it changes size. */
+  const shade = (left: number, top: number, width: number, height: number, source: number, x: number, y: number, opacity: Track, transform: object[]) => (
+    <Animated.Image
+      source={source}
+      resizeMode="stretch"
+      fadeDuration={0}
+      style={{
+        position: 'absolute',
+        left: left * u,
+        top: top * u,
+        width: width * u,
+        height: height * u,
+        opacity,
+        transformOrigin: [x * width * u, y * height * u, 0],
+        transform: transform as never,
+      }}
+    />
+  );
+
   return (
     <View style={{ width: 64 * u, height: 64 * u }}>
       <Animated.View style={[StyleSheet.absoluteFill, m.stage]}>
         {piece(4, 9, 45, 57, '#FFFFFF', 1, 0, { x: m.paperX, y: m.paperY })}
+        {shade(3, 8, 47, 59, SHADE.castY, 0, 0, m.light, [])}
+        {shade(3, 8, 12, 59, SHADE.foldX, 1, 0, m.liftLeft, [{ scaleX: m.liftX }])}
+        {shade(49, -13, 11, 44, SHADE.castX, 0, 0.5, m.bend, [{ translateX: m.bendX }, { translateY: m.bendY }, { rotate: '135deg' }])}
         {/* The cut corner, reaching well past the paper's edges; it grows out of the paper's own corner. */}
         <Animated.View
           style={{
@@ -113,11 +167,16 @@ export function Folding({ clock, unit: u }: { clock: Animated.Value; unit: numbe
             transform: [{ scale: m.corner }],
           }}
         />
+        {shade(14, 8, 12, 59, SHADE.castX, 0, 0, m.castLeft, [{ translateX: m.castLeftX }, { scaleX: m.castSizeLeft }])}
         {/* The gap lies under the lime, so no white shows between them. */}
         {piece(25, 8, 4, 37, NAVY, 0, 0, { x: m.gap })}
         {piece(25, 41, 25, 4, NAVY, 0, 1, { y: m.gap })}
         {piece(15, 9, 11, 57, LIME, 0, 0, { x: m.leftX, y: m.leftY })}
-        {piece(20, 44, 29, 11, LIME, 0, 1, { y: m.bottomY })}
+        {shade(14, 8, 13, 59, SHADE.foldX, 1 / 13, 0, m.backLeft, [{ scaleX: m.leftX }])}
+        {shade(3, 55, 47, 12, SHADE.foldY, 0, 0, m.liftBottom, [{ scaleY: m.liftY }])}
+        {shade(14, 44, 36, 12, SHADE.castY, 0, 1, m.castBottom, [{ translateY: m.castBottomY }, { scaleY: m.castSizeBottom }])}
+        {piece(15, 44, 34, 11, LIME, 0, 1, { y: m.bottomY })}
+        {shade(14, 43, 36, 13, SHADE.foldY, 0, 12 / 13, m.backBottom, [{ scaleY: m.bottomY }])}
       </Animated.View>
       {/* The real logo takes over at the end, with its rounded corners. */}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: NAVY, opacity: m.done }]}>

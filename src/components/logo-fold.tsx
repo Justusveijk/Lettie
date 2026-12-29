@@ -10,11 +10,19 @@ export function LettieFold({ size = 40 }: { size?: number }) {
     <span className="lfold" aria-hidden="true" style={{ "--u": `${size / 64}px` } as CSSProperties}>
       <span className="lfold-stage">
         <span className="lfold-paper" />
+        <span className="lfold-light" />
+        <span className="lfold-lift-left" />
+        <span className="lfold-bend" />
         <span className="lfold-corner" />
+        <span className="lfold-cast-left" />
         <span className="lfold-gap-left" />
         <span className="lfold-gap-bottom" />
         <span className="lfold-left" />
+        <span className="lfold-back-left" />
+        <span className="lfold-lift-bottom" />
+        <span className="lfold-cast-bottom" />
         <span className="lfold-bottom" />
+        <span className="lfold-back-bottom" />
       </span>
       <LettieMark size={size} />
     </span>
