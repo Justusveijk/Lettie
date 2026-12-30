@@ -5,7 +5,7 @@ import { addressed } from "@/components/addressed";
 import { useAddressForm, useLang, useSay } from "@/components/address-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { storeAccountAction } from "../actions";
 import { registerReceipt, settlePending } from "../_components/receipt";
 import { APP_STORES, type AppStore } from "@/lib/app-stores";
@@ -42,6 +42,12 @@ export function AppPlans({ store, ids, packQuestions, offerPlan, offerPack, chil
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const outcome = useRef<HTMLParagraphElement>(null);
+
+  // The buttons are far below this message, so without scrolling it looks as if nothing happened.
+  useEffect(() => {
+    if (done || error) outcome.current?.scrollIntoView({ block: "center" });
+  }, [done, error]);
 
   useEffect(() => {
     native("products", { ids: [ids.month, ids.year, ids.pack] })
@@ -100,12 +106,12 @@ export function AppPlans({ store, ids, packQuestions, offerPlan, offerPack, chil
     form,
     <>
       {done && (
-        <p className="ok" role="status">
+        <p className="ok" role="status" ref={outcome}>
           {done}
         </p>
       )}
       {error && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" ref={outcome}>
           {error}
         </p>
       )}
