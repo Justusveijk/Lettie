@@ -78,3 +78,20 @@ export function aftermathFor(country: string, lang: Lang, form?: AddressForm | n
   // The first three steps are the same everywhere.
   return m.aftermathAbroad((REPORT[country] ?? ELSEWHERE)[lang].map((step, i) => `${i + 4}. ${step}`).join("\n"));
 }
+
+const REPORT_NEAR: Record<string, Record<Lang, string>> = {
+  NL: { nl: "Meld het bij de Fraudehelpdesk (fraudehelpdesk.nl of 088 786 73 72).", en: "Report it to the Fraudehelpdesk (fraudehelpdesk.nl or 088 786 73 72)." },
+  BE: { nl: "Meld het bij de lokale politie. Stuur verdachte berichten door naar verdacht@safeonweb.be.", en: "Report it to the local police. Forward suspicious messages to suspicious@safeonweb.be." },
+};
+
+/** The steps for someone whose own WhatsApp was taken over. */
+export function whatsappHelpFor(country: string, lang: Lang, form?: AddressForm | null): string {
+  return t(lang, form).whatsappHacked(REPORT_NEAR[country]?.[lang] ?? (REPORT[country] ?? ELSEWHERE)[lang][0]);
+}
+
+/** The help Lettie gives at once, free and without the AI. The bank comes first when money is gone. */
+export function urgentHelpFor(need: "scam" | "whatsapp" | "both", country: string, lang: Lang, form?: AddressForm | null): string {
+  if (need === "whatsapp") return whatsappHelpFor(country, lang, form);
+  if (need === "scam") return aftermathFor(country, lang, form);
+  return `${aftermathFor(country, lang, form)}\n\n${t(lang, form).whatsappToo}\n\n${whatsappHelpFor(country, lang, form)}`;
+}

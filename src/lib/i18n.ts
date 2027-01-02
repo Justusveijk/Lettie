@@ -63,6 +63,16 @@ const nl = {
       "Heeft u een code of wachtwoord gegeven? Verander dat wachtwoord meteen.",
       "Reageer niet meer op de oplichter en klik nergens meer op.",
     ])}\n${report}\n\nU bent niet de enige, en het is niet uw schuld. Wilt u, stuur me dan een screenshot van het bericht, dan kijk ik mee.`,
+  whatsappHacked: (report: string) =>
+    `Wat vervelend. Zo zet u een ander uit uw WhatsApp:\n\n${numbered([
+      "Open WhatsApp. Tik op Instellingen rechtsonder (iPhone) of op de drie puntjes rechtsboven (Android). Kies Gekoppelde apparaten en meld alles af wat u niet kent.",
+      "Bel uw familie en vrienden. Zeg dat ze geen geld overmaken en op geen link tikken. U ziet de berichten van de oplichter misschien zelf niet.",
+      "Zet in WhatsApp bij Instellingen, Account de verificatie in twee stappen aan. Geef uw codes nooit aan iemand.",
+      "Installeer de updates van uw telefoon en van WhatsApp. Start uw telefoon daarna opnieuw op.",
+      "Gaat het door, of kunt u er niet meer in? Installeer WhatsApp opnieuw en log in met uw eigen nummer en de nieuwe sms-code. Maak eerst een back-up (Instellingen, Chats), want anders zijn uw gesprekken weg.",
+      report,
+    ])}\n\nHeeft iemand al geld overgemaakt? Bel dan direct de bank. Het is niet uw schuld. Lukt een stap niet, vraag het me gerust.`,
+  whatsappToo: "Is ook uw WhatsApp overgenomen?",
   shopTaste: "Dit was uw gratis proef van de winkelcheck. Met het gezinsabonnement checkt Lettie elke winkel en aanbieding voor u.",
   shopTeaser: (link: string) =>
     `De volledige winkelcheck (reviews, Trustpilot, hoe oud de website is, waar u veilig kunt kopen) zit in het gezinsabonnement. U heeft uw gratis proef al gebruikt. Abonnement nemen kan hier: ${link}\n\nKoopt u toch? Betaal dan achteraf of met creditcard, nooit met een gewone overboeking.`,
@@ -179,6 +189,16 @@ const en: Messages = {
       "Did you give a code or password? Change that password now.",
       "Stop replying to the scammer and don't click anything else.",
     ])}\n${report}\n\nYou're not the only one, and it's not your fault. If you like, send me a screenshot of the message and I'll take a look.`,
+  whatsappHacked: (report) =>
+    `I'm sorry. Here's how to get someone else out of your WhatsApp:\n\n${numbered([
+      "Open WhatsApp. Tap Settings at the bottom right (iPhone) or the three dots at the top right (Android). Choose Linked devices and log out everything you don't know.",
+      "Phone your family and friends. Tell them not to send money and not to tap any link. You may not see the scammer's messages yourself.",
+      "In WhatsApp, under Settings, Account, turn on two-step verification. Never give your codes to anyone.",
+      "Install the updates for your phone and for WhatsApp. Then restart your phone.",
+      "Does it go on, or can't you get in? Install WhatsApp again and log in with your own number and the new code you get by text. Make a backup first (Settings, Chats), or you'll lose your chats.",
+      report,
+    ])}\n\nHas anyone already sent money? They should call their bank right away. It's not your fault. If a step doesn't work, just ask me.`,
+  whatsappToo: "Was your WhatsApp taken over too?",
   shopTaste: "That was your free try of the shop check. With the family plan Lettie checks every shop and offer for you.",
   shopTeaser: (link) =>
     `The full shop check (reviews, Trustpilot, how old the website is, where to buy safely) is part of the family plan. You've already used your free try. Subscribe here: ${link}\n\nBuying anyway? Pay afterwards or by credit card, never by a plain bank transfer.`,

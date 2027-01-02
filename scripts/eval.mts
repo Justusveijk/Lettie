@@ -7,6 +7,7 @@
  *
  *   npm run eval            (needs ANTHROPIC_API_KEY; costs roughly $0.01-0.03 per case)
  *   npm run eval -- --mock  (offline dry run of the grading itself)
+ *   npm run eval -- --only=hacked,vote   (only cases whose id contains one of these; no launch verdict)
  *
  * Photo cases: put evals/photos/<name>.jpg (or .png/.pdf) next to <name>.json holding
  * { "set": "letter", "today": "...", "expect": { ... } }. Black out names, BSNs and addresses first.
@@ -100,8 +101,15 @@ function grade(c: Case, a: Analysis): string[] {
   return problems;
 }
 
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
+const chosen = only ? cases.filter((c) => only.some((o) => c.id.includes(o))) : cases;
+if (!chosen.length) {
+  console.error("No case matches --only.");
+  process.exit(1);
+}
+
 const results: { id: string; set: string; ok: boolean; problems: string[]; reply: string; verdict?: string | null; kind?: string }[] = [];
-for (const c of cases) {
+for (const c of chosen) {
   try {
     const a = await analyzer.analyze(input(c), { lang: c.lang ?? "nl", today: c.today, country: c.country });
     const problems = grade(c, a);
@@ -144,6 +152,10 @@ for (const set of ["reply", "bills", "receipt", "tech"]) {
 if (topOpener) console.log(`Variety: most common opening "${topOpener[0]}…" in ${topOpener[1]}/${replies.length}; "what to do" heading in ${headings}/${replies.length}`);
 writeFileSync("evals/last-run.json", JSON.stringify({ at: new Date().toISOString(), mock, results }, null, 2));
 
+if (only) {
+  for (const r of results) console.log(`\n--- ${r.id} (${r.verdict})\n${r.reply}`);
+  process.exit(results.every((r) => r.ok) || mock ? 0 : 1);
+}
 const passed = letterPct >= 95 && !scamCalledSafe;
 console.log(passed ? "\nLAUNCH GATE: PASS" : "\nLAUNCH GATE: FAIL");
 process.exit(passed || mock ? 0 : 1);

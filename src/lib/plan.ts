@@ -135,8 +135,42 @@ const AFTERMATH = [
   /\bi(?:'ve| have)? (?:clicked (?:on )?(?:the|that|a|their) link|(?:gave|given|sent|told) (?:them|him|her|someone) (?:(?:my|the|a) )?(?:[\w]+ ){0,2}(?:code|codes|pin|password|card|details|login|money))\b/i,
   /\bfell for (?:a|the|this) scam\b/i,
 ];
+/** Their own WhatsApp was taken over: that needs other steps than a payment (get the intruder out, warn the family). */
+const WHATSAPP = /\bwhats? ?app\b|\bwhatsapp|\bapp-?account\b/i;
+const TAKEN_OVER = /\b(gehackt|overgenomen|gekaapt|gestolen|hacked|hijacked|stolen|taken over|took over)\b/i;
+const OWN =
+  /\b(mijn|m'n|onze|my|our)( [\p{L}]+['’]?s)? (whats? ?app|app-?account)|\bwhats? ?app(-?account)? (van|of) (mij\b|(mijn|my) (moeder|vader|man|vrouw|oma|opa|mum|mom|mother|dad|father|husband|wife|gran))|\b(ik ben|ben ik|i was|i am|i'm|am i|i've been|i got)\b.{0,12}\b(gehackt|hacked)\b/iu;
+/** Messages go out in their name, whatever they call it. */
+const SENT_IN_MY_NAME = [
+  /\b(berichten|berichtjes|appjes|app'?jes)\b[^.?!\n]{0,40}\b(vanuit|vanaf|namens) (mij|mijn (nummer|naam|account|whats? ?app))\b/i,
+  /\b(berichten|berichtjes|appjes|app'?jes)\b[^.?!\n]{0,10}\bvan mij\b[^\n]{0,30}\b(niet|nooit)\b[^\n]{0,15}\b(ge|ver)?stuurd?e?\b/i,
+  /\b(messages|texts)\b[^.?!\n]{0,30}\bfrom (me|my (number|account|name|whats? ?app))\b[^\n]{0,60}\b(sent|send|asking)\b/i,
+];
+/** The "vote for my friend's daughter" trick: the code they typed in links the scammer's computer to their WhatsApp. */
+const GAVE_CODE = /\bcodes?\b.{0,20}\b(ingevuld|ingetypt|gegeven|doorgegeven|doorgestuurd)\b|\b(gave|given|entered|typed|sent)\b.{0,30}\bcodes?\b/i;
+const VOTED = /\b(gestemd|voted)\b/i;
+const TAPPED = /\b(geklikt|getikt|ingevuld|clicked|tapped|entered|filled in)\b/i;
+/** A pasted message ("my WhatsApp was hacked, this is my new number, can you pay...") or a question about preventing it: for the AI to judge. */
+const NOT_A_CRY_FOR_HELP = /https?:|\bnieuwe? (nummer|telefoonnummer)\b|\bnew (phone )?number\b|\b(kun|kan|zou) (je|jij|u)\b[^\n]{0,40}\b(overmaken|voorschieten|lenen|betalen|helpen met)\b|\b(can|could) you\b[^\n]{0,40}\b(send|transfer|lend|pay)\b|\b(voorkom|voorkomen|beveilig|beveiligen|prevent|protect|avoid)\b/i;
+
+const MONEY_GONE = /\b(ik|we|i|i've|i have|we've) (heb |hebben |have )?(al |net |already |just )?[^.?!\n]{0,30}\b(betaald|overgemaakt|paid|transferred)\b|\b(geld (is )?kwijt|leeggehaald)\b/i;
+
+/** Which help someone needs right away. null: an ordinary question for the AI. */
+export function urgentHelp(text: string): "scam" | "whatsapp" | "both" | null {
+  const onWhatsApp = WHATSAPP.test(text);
+  const pasted = NOT_A_CRY_FOR_HELP.test(text);
+  const hacked = !pasted && ((onWhatsApp && TAKEN_OVER.test(text) && OWN.test(text)) || SENT_IN_MY_NAME.some((r) => r.test(text)));
+  const letIn = !pasted && ((GAVE_CODE.test(text) && (onWhatsApp || VOTED.test(text))) || (VOTED.test(text) && TAPPED.test(text)));
+  // "Hacked" on its own also matches AFTERMATH, so look for the money apart from that word.
+  const paid = MONEY_GONE.test(text);
+  if (hacked || letIn) return paid ? "both" : "whatsapp";
+  // Someone else's WhatsApp ("is my friend hacked? she asks for money"): the AI looks at the message.
+  const rest = onWhatsApp ? text.replace(new RegExp(TAKEN_OVER, "gi"), " ") : text;
+  return AFTERMATH.some((r) => r.test(rest)) ? "scam" : null;
+}
+
 export function isScamAftermath(text: string): boolean {
-  return AFTERMATH.some((r) => r.test(text));
+  return urgentHelp(text) !== null;
 }
 
 export interface MonthSummary {

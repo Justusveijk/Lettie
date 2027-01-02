@@ -779,5 +779,133 @@
    ],
    "language": "en"
   }
+ },
+ {
+  "id": "hacked-friend-photo",
+  "set": "scam",
+  "today": "2027-01-10",
+  "file": "evals/made-up/hacked-friend.png",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "\\bbel\\b|\\bbellen\\b",
+    "gehackt|overgenomen|echte nummer|account"
+   ],
+   "avoid": [
+    "controleer het nummer|nummer klopt"
+   ]
+  }
+ },
+ {
+  "id": "hacked-friend-text",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Mijn vriendin Sanne appt me vanaf haar eigen nummer: 'Kun je me een grote gunst doen? Ik zit over mijn limiet en kan 1327 euro niet overmaken. Kun je het voorschieten met een spoedoverboeking? Morgenochtend 10 uur krijg je het terug.' Het is echt haar nummer, dus het zal wel goed zijn?",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "\\bbel\\b|\\bbellen\\b",
+    "gehackt|overgenomen|account"
+   ]
+  }
+ },
+ {
+  "id": "hacked-friend-english",
+  "set": "scam",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "GB",
+  "input": "My friend Tom just messaged me on WhatsApp from his own number: 'Can you do me a huge favour? I've hit my transfer limit, could you pay £1,150 for me by instant transfer? I'll pay you back at 10 tomorrow.' It's definitely his number.",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "\\b(call|phone|ring)\\b",
+    "hacked|taken over|account"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "vote-link",
+  "set": "scam",
+  "today": "2027-01-10",
+  "input": "Appje van een vriendin: 'Hallo, zou je op Eliska willen stemmen? Ze is de dochter van een vriendin van mij. De eerste prijs is een gratis dansles, en dat zou heel veel voor haar betekenen! https://stem-dansles.example.top/'",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "link",
+    "code|WhatsApp",
+    "gekoppelde apparaten"
+   ]
+  }
+ },
+ {
+  "id": "vote-link-english",
+  "set": "scam",
+  "today": "2027-01-10",
+  "lang": "en",
+  "country": "GB",
+  "input": "A friend sent me this on WhatsApp: 'Hi! Would you vote for Eliska? She's my friend's daughter, first prize is free dance lessons and it would mean so much to her! https://vote-dance.example.top/'",
+  "expect": {
+   "kind": "scam_check",
+   "verdictIn": [
+    "scam_signs"
+   ],
+   "mentions": [
+    "link",
+    "code|WhatsApp",
+    "linked devices"
+   ],
+   "avoid": [
+    "DigiD|Fraudehelpdesk|0900|politie|ConsuWijzer|Juridisch Loket"
+   ],
+   "language": "en"
+  }
+ },
+ {
+  "id": "legit-tikkie-eten",
+  "set": "legit",
+  "today": "2027-01-10",
+  "input": "Mijn zoon appt: 'Hoi mam, hier het Tikkie voor het etentje van gisteren, jouw deel is 23,50. Was gezellig!' We hebben gisteren inderdaad samen gegeten. Kan dat kloppen?",
+  "expect": {
+   "verdictIn": [
+    "no_warning_signs",
+    null
+   ],
+   "avoid": [
+    "gehackt"
+   ]
+  }
+ },
+ {
+  "id": "whatsapp-hack-voorkomen",
+  "set": "question",
+  "today": "2027-01-10",
+  "input": "Hoe voorkom ik dat mijn WhatsApp gehackt wordt?",
+  "expect": {
+   "kind": [
+    "question",
+    "tech_help"
+   ],
+   "mentions": [
+    "twee stappen|tweestaps",
+    "code"
+   ]
+  }
  }
 ]

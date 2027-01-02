@@ -1,3 +1,4 @@
+import { urgentHelpFor } from "./countries";
 import { APP_STORES, appStoreOf, storeTexts } from "./app-stores";
 import { safeReply } from "./ai/guard";
 import { forPerson } from "./address";
@@ -6,7 +7,7 @@ import { config, type Lang } from "./config";
 import { defaultLangForPhone, formatDate, helpedLine, t } from "./i18n";
 import { INTERVAL_MONTHS, type PaymentEvent } from "./payments";
 import { claimAiBudget, claimFreeCheck, creditsLeft, refundFreeCheck, freeUsedBefore, LIMITS, withinLimit } from "./limits";
-import { canUseFeature, claimFeature, graceEnds, hasEnded, isPaying, isScamAftermath, monthSummary, shopAnswer } from "./plan";
+import { canUseFeature, claimFeature, graceEnds, hasEnded, isPaying, monthSummary, shopAnswer, urgentHelp } from "./plan";
 import { seatsFor, seatsTaken } from "./seats";
 import { newId, redact, signToken } from "./privacy";
 import type { Store } from "./store/types";
@@ -286,8 +287,9 @@ async function handleContent(deps: Deps, user: User, msg: InboundMessage, now: D
   }
   // Already scammed? Help is always free, also past the monthly limit, and needs no AI.
   const said = msg.kind === "text" ? msg.text : msg.caption;
-  if (said && isScamAftermath(said)) {
-    await say(msg.from.startsWith("32") ? m.aftermathBe : m.aftermath);
+  const need = said ? urgentHelp(said) : null;
+  if (need) {
+    await say(urgentHelpFor(need, msg.from.startsWith("32") ? "BE" : "NL", user.lang, user.addressForm));
     deps.log?.("aftermath_help");
     return;
   }
